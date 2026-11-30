@@ -1,0 +1,701 @@
+# Queen Requiem — Language Specification
+
+**Version:** 0.1 (matches implementation `queen` 0.1.0)
+**Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
+
+> This document has two equal editions, English and Russian. Section numbers (§) are identical
+> in both, so the same rule can be found in either language by its number. If the two editions
+> ever disagree, the English edition is normative (the same way English is the canonical core of
+> the language itself), and the disagreement is a bug to be fixed in the other edition.
+
+---
+
+## §1 Introduction
+
+### §1.1 Goals
+
+Queen Requiem (short name **QUEEN**) is a general-purpose, dynamically typed, interpreted
+programming language. It is designed around three principles:
+
+1. **Freedom.** The language does not forbid things for your own good.
+2. **No silent surprises.** When something is ambiguous or wrong, the language stops and says so,
+   instead of guessing (e.g. `"5" + 3` is an error, not `"53"`).
+3. **Honest feedback.** Every error explains what happened, where, and how to fix it, and runtime
+   errors show what was in memory at the moment of failure (§11.3).
+
+### §1.2 Components
+
+| Name | Role |
+|---|---|
+| **Queen Requiem** | the language described here |
+| **KING** | the execution engine (v0.1: tree-walking interpreter) |
+| **Weathergirl** | the standard library (§12) |
+| **identity** | the inspection facility (`inspect`, §8.12) |
+| **BRAIN** | a future JIT compiler (not part of v0.1) |
+
+### §1.3 Notation
+
+- `code` marks literal source text.
+- *MUST*, *MUST NOT*, *MAY* are used in their usual normative sense.
+- Examples show English keywords first and Russian keywords second where useful.
+- The grammar in Appendix A uses EBNF: `{ x }` = zero or more, `[ x ]` = optional, `|` = choice.
+
+### §1.4 Versioning
+
+The specification version has the form `MAJOR.MINOR`. While `MAJOR` is `0`, any change may be
+incompatible. An implementation states which specification version it follows.
+
+---
+
+## §2 Source text
+
+### §2.1 Encoding
+
+A source file is UTF-8 text. A leading byte-order mark (U+FEFF) is ignored. The conventional file
+extension is `.qn`.
+
+### §2.2 Lines
+
+Lines end with LF (`\n`); a CR (`\r`) directly before LF is ignored. A statement normally occupies
+one line. A line may continue onto following lines only while a `(` or `[` is open (§3.7).
+
+### §2.3 Comments
+
+`#` outside a text literal starts a comment that runs to the end of the line. Comments are ignored.
+
+---
+
+## §3 Lexical structure
+
+The source is split into tokens: **names**, **keywords**, **numbers**, **texts**, **operators**,
+and the structural tokens **NEWLINE**, **INDENT**, **DEDENT**.
+
+### §3.1 Names
+
+A name starts with a Unicode letter or `_` and continues with Unicode letters, digits or `_`.
+Names are **case-sensitive**: `score` and `Score` are different names. Cyrillic and other scripts
+are allowed: `счётчик`, `ёжик`, `x_2`.
+
+A word that matches a keyword (§4) is a keyword, not a name, and can't be used as a name.
+
+### §3.2 Keywords
+
+Keywords are written using any language map (§4). Keyword matching is **case-insensitive**
+(`IF`, `If`, `if` are the same keyword). A keyword may consist of several words separated by
+spaces or tabs on the same line (e.g. `for each`, `для каждого`). When several keyword phrases
+could match at the same position, the **longest** one wins.
+
+### §3.3 Numbers
+
+```
+number = digit { digit | "_" } [ "." digit { digit } ]
+```
+
+`_` may be used to group digits and is ignored (`1_000_000`). A number without a `.` is an
+**integer**, with a `.` it is a **fraction**. There is no exponent form and no leading-dot form
+(`.5` is not valid; write `0.5`). A negative number is written with unary minus (§6.4).
+
+### §3.4 Texts
+
+A text literal is enclosed in one of the quote pairs:
+
+| opening | closing |
+|---|---|
+| `"` | `"` |
+| `'` | `'` |
+| `«` | `»` |
+| `“` | `”` |
+| `„` | `“` |
+
+A text literal MUST end on the same line it starts on.
+
+Escape sequences: `\n` (newline), `\t` (tab), `\\`, `\"`, `\'`. A backslash followed by any other
+character is kept as-is (both characters).
+
+### §3.5 Interpolation
+
+Inside a text literal, `{expression}` is replaced at run time by the value of the expression,
+formatted as by `say` (§10.2). `{{` produces a literal `{` and `}}` produces a literal `}`.
+An unclosed `{` or an invalid expression inside braces is a compile-time error.
+
+```
+say "you have {score * 2} points"
+скажи "у тебя {очки} очков, {{это скобки}}"
+```
+
+### §3.6 Operators and punctuation
+
+```
+**  ==  !=  <=  >=  +=  -=  *=  /=
++  -  *  /  %  <  >  =  (  )  [  ]  ,  :
+```
+
+When several operators could match, the longest one is taken (`**` before `*`). Any other
+character outside a text or comment is a compile-time error.
+
+### §3.7 Brackets and line continuation
+
+`(` must be closed by `)` and `[` by `]`. While a bracket is open, line ends, indentation and blank
+lines are ignored, so lists and calls may span several lines. A closing bracket without an opener,
+a mismatched pair, or a bracket left open at the end of the file is a compile-time error.
+
+### §3.8 Indentation
+
+Outside brackets, the leading whitespace of every non-blank, non-comment line is its **indent**.
+A tab counts as 4 columns, a space as 1. A single indent MUST NOT mix tabs and spaces.
+
+- An indent larger than the current level opens a block (INDENT).
+- A smaller indent closes blocks (DEDENT) until it equals an enclosing level; if it matches no
+  enclosing level, it is a compile-time error.
+- Blank lines and comment-only lines don't affect indentation.
+
+The recommended indent is 4 spaces.
+
+---
+
+## §4 Language maps
+
+### §4.1 Principle
+
+The language has one canonical core whose keywords are English. Every human language is a
+**map** from its own words onto the canonical keywords. Maps are applied by the lexer, once per
+word; everything after the lexer sees only canonical keywords. Therefore programs in different
+languages have identical meaning.
+
+### §4.2 Map files
+
+Maps live in `lang/<code>.map` (v0.1: `en`, `ru`). Each line has the form:
+
+```
+canonical = word | another word | ...
+```
+
+`#` starts a comment. The left side is a canonical keyword or a canonical Weathergirl function
+name; the right side lists the accepted spellings. Map files are the **normative source** of the
+accepted spellings; the tables in §4.4 are informative copies.
+
+### §4.3 Mixing
+
+All maps are active at the same time. A program may mix languages freely, even inside one line.
+Consequently, every keyword spelling of every map is reserved everywhere (e.g. `и`, `в`, `да`
+can't be used as names even in an English program).
+
+### §4.4 Canonical keywords (informative)
+
+| canonical | English | Русский |
+|---|---|---|
+| `let` | `let` | `запомни`, `пусть` |
+| `if` | `if` | `если` |
+| `else` | `else` | `иначе` |
+| `while` | `while` | `пока` |
+| `for` | `for each`, `for` | `для каждого`, `для` |
+| `in` | `in` | `в`, `из` |
+| `not` | `not` | `не` |
+| `and` | `and` | `и` |
+| `or` | `or` | `или` |
+| `true` | `true`, `yes` | `правда`, `да` |
+| `false` | `false`, `no` | `ложь` |
+| `nothing` | `nothing` | `ничего` |
+| `func` | `func` | `функция` |
+| `return` | `return` | `верни` |
+| `break` | `break` | `хватит`, `прервать` |
+| `continue` | `continue` | `дальше` |
+| `say` | `say` | `скажи` |
+| `ask` | `ask` | `спроси` |
+| `repeat` | `repeat` | `повтори` |
+| `times` | `times` | `раз`, `раза` |
+| `inspect` | `inspect` | `лупа` |
+| `use` | `use` | `используй` |
+
+Weathergirl function names are listed in §12. Unlike keywords, they are **not** reserved:
+they are ordinary names that may be shadowed with `let` (§9.2).
+
+### §4.5 Display language
+
+Each program run has a **display language** used for error messages and for showing `true`,
+`false`, `nothing` and type names. It is chosen by the `--lang` option; otherwise it is `en` if
+the program contains more English-only keyword spellings than Russian-only ones, and `ru`
+otherwise. (Note: because `say true` prints `true` or `правда` depending on the display language,
+programs SHOULD NOT compare such displayed words.)
+
+### §4.6 Translation
+
+Because maps are bijective at the level of canonical keywords, an implementation MAY show a
+program in another language by replacing keyword and Weathergirl spellings and leaving all other
+text untouched (`queen show`, §13).
+
+---
+
+## §5 Values and types
+
+Every value has exactly one of these types:
+
+| type | values | notes |
+|---|---|---|
+| **number** | integers and fractions | integers have unlimited size; fractions are IEEE 754 64-bit |
+| **text** | sequences of Unicode characters | immutable |
+| **true/false** | `true`, `false` | not numbers: `true` is not `1` |
+| **list** | ordered, mutable sequence of any values | may contain mixed types |
+| **nothing** | `nothing` | the absence of a value |
+| **function** | user functions and Weathergirl functions | |
+
+There is no implicit conversion between types. Conversions are explicit: `number(x)`, `text(x)`.
+
+---
+
+## §6 Expressions
+
+### §6.1 Precedence
+
+From lowest to highest:
+
+| level | operators | associativity |
+|---|---|---|
+| 1 | `or` | left |
+| 2 | `and` | left |
+| 3 | `not` (prefix) | — |
+| 4 | `=` `==` `!=` `<` `>` `<=` `>=` `in` `not in` | left, see §6.6 |
+| 5 | `+` `-` | left |
+| 6 | `*` `/` `%` | left |
+| 7 | `-` (prefix) | — |
+| 8 | `**` | right |
+| 9 | call `f(...)`, index `x[...]` | left |
+
+Parentheses `( )` group.
+
+### §6.2 Primary expressions
+
+- number literal, text literal (with interpolation, §3.5)
+- `true`, `false`, `nothing`
+- a name (its value is looked up as in §9.3)
+- a list: `[a, b, c]` (a trailing comma is allowed; `[]` is empty)
+- `ask` with an optional prompt (§6.10)
+
+### §6.3 Arithmetic
+
+| expression | allowed operands | result |
+|---|---|---|
+| `a + b` | number+number, text+text, list+list | sum / joined text / joined list |
+| `a - b` | numbers | difference |
+| `a * b` | numbers | product |
+| `a * n`, `n * a` | text or list, and a whole number `n ≥ 0` | `a` repeated `n` times |
+| `a / b` | numbers, `b ≠ 0` | if both are integers and the division is exact, an integer; otherwise a fraction (`7 / 2` → `3.5`, `6 / 2` → `3`) |
+| `a % b` | numbers, `b ≠ 0` | remainder; its sign follows `b` |
+| `a ** b` | numbers | power; `0 ** negative` is a division-by-zero error |
+
+Any other combination is a runtime error (e.g. `"5" + 3`, `true + 1`). Division or remainder by
+zero is a runtime error.
+
+### §6.4 Unary minus
+
+`-x` requires a number.
+
+### §6.5 Logic
+
+`and`, `or`, `not` require **true/false** operands; any other type is a runtime error (there is
+no "truthiness": `0`, `""`, `[]` are not false). `and` and `or` short-circuit: the right operand is
+evaluated only when needed.
+
+### §6.6 Comparison
+
+- `a == b` and `a = b` (inside an expression `=` means "equals") are **true** when `a` and `b` have
+  the same type and equal values. Values of different types are never equal: `1 == true` and
+  `"1" == 1` are both `false`. Lists are equal when they have equal lengths and pairwise equal
+  items. Functions are equal only to themselves.
+- `a != b` is the negation of `a == b`.
+- `<`, `>`, `<=`, `>=` work only on two numbers or two texts (texts compare by character codes).
+  Any other combination is a runtime error.
+- Comparisons do not chain: `1 < x < 5` compares the result of `1 < x` with `5` and fails.
+  Write `1 < x and x < 5`.
+
+### §6.7 Membership
+
+- `x in list` is true if some item of the list equals `x` (§6.6).
+- `x in text` (where `x` is a text) is true if `x` occurs in the text.
+- `x not in y` is `not (x in y)`.
+- Any other right operand is a runtime error.
+
+### §6.8 Indexing
+
+`x[i]` takes an item of a list or a character of a text (as a one-character text).
+`i` must be a whole number (an integral fraction like `2.0` is accepted). Numbering starts at
+**0**. Negative indices count from the end: `-1` is the last item. An index outside
+`-length … length-1` is a runtime error.
+
+### §6.9 Calls
+
+`f(a, b, ...)` evaluates `f`, then the arguments left to right, then calls `f`. Calling a value
+that is not a function is a runtime error. Calling with the wrong number of arguments is a runtime
+error (see §8.10 and §12).
+
+### §6.10 `ask`
+
+`ask` or `ask prompt` shows the prompt (formatted as by `say`, followed by a space if it doesn't
+end with one), reads one line from the user and returns it as **text**. At end of input it returns
+`""`. To get a number, convert explicitly: `number(ask "Age?")`.
+
+### §6.11 Evaluation order
+
+Operands and arguments are evaluated left to right, each exactly once (except where §6.5
+short-circuits).
+
+---
+
+## §7 Program structure
+
+A program is a sequence of statements. Statements are executed in order, top to bottom.
+
+### §7.1 Blocks
+
+Compound statements (`if`, `while`, `for`, `repeat`, `func`) end their header with `:` followed by
+a **block**, which is either:
+
+- a NEWLINE followed by one or more indented statements, or
+- exactly one statement on the same line after the `:` (an *inline block*):
+
+```
+if lives = 0: say "game over"
+```
+
+A missing `:` or a missing indented block after `:` is a compile-time error.
+
+### §7.2 Compile time and run time
+
+The whole file is lexed and parsed before anything runs. If any compile-time error is found, the
+program does not start and the first error is reported (§11.1).
+
+---
+
+## §8 Statements
+
+### §8.1 `let`
+
+```
+let name = expression
+запомни имя = выражение
+```
+
+Evaluates the expression and binds `name` to it in the **current scope** (§9). If `name` already
+exists in the current scope it is rebound. `let` is the only way to create a variable.
+
+### §8.2 Assignment
+
+```
+target = expression
+target += expression      # also -=  *=  /=
+```
+
+`target` is a name or an index expression `x[i]`.
+
+- For a name: the nearest scope containing the name is updated (§9.3). If no scope contains it,
+  it is a runtime error (*"not remembered yet"*) — assignment never creates variables, so a typo
+  can't silently create a new one. Assigning to a Weathergirl name without `let` is a runtime error.
+- For `x[i]`: `x` must be a list (texts are immutable) and `i` a valid index (§6.8).
+- `a op= b` means `a = a op b`, with `a` evaluated once.
+
+### §8.3 Expression statement
+
+An expression on its own line is evaluated and its value discarded (useful for calls). In the
+interactive mode (§13) a non-`nothing` value is displayed.
+
+### §8.4 `say`
+
+```
+say expr, expr, ...
+```
+
+Formats each value as in §10.2 and prints them separated by single spaces, followed by a newline.
+`say` with no values prints an empty line.
+
+### §8.5 `if`
+
+```
+if condition:
+    ...
+else if condition:
+    ...
+else:
+    ...
+```
+
+The condition MUST evaluate to true/false (otherwise a runtime error). `else if` is `else`
+followed by a nested `if`; any number of them may follow. `else` MUST directly follow the block
+of an `if` at the same indent.
+
+### §8.6 `while`
+
+```
+while condition:
+    ...
+```
+
+Repeats the block while the condition (true/false, checked before each round) is true.
+
+### §8.7 `for each`
+
+```
+for each item in collection:
+    ...
+для каждого пункт в коллекция:
+    ...
+```
+
+`collection` must be a list (its items) or a text (its characters). The loop walks over a
+**copy** taken when the loop starts, so changing the list inside the loop doesn't affect the
+rounds. Before each round the item is bound to the name in the current scope, as by `let`; the
+name keeps its last value after the loop.
+
+### §8.8 `repeat`
+
+```
+repeat count [times]:
+    ...
+```
+
+`count` must be a whole number ≥ 0 (an integral fraction is accepted). The block runs `count`
+times. `times` / `раз` / `раза` is optional decoration.
+
+### §8.9 `break` and `continue`
+
+Inside a loop (`while`, `for`, `repeat`), `break` ends the innermost loop and `continue` skips to
+its next round. Using them outside a loop — including inside a function body that is itself inside
+a loop — is a compile-time error.
+
+### §8.10 `func` and `return`
+
+```
+func name(param1, param2):
+    ...
+    return value
+```
+
+Executing a `func` statement binds `name` in the current scope to a new function. A function is
+defined when its statement runs, so it must run before the function is called (recursion works,
+because by the time the body runs, the name exists).
+
+A call creates a new scope whose parent is the scope where the function was **defined** (a
+closure, §9.4), binds parameters to arguments, and runs the body. The number of arguments MUST
+equal the number of parameters. `return expr` ends the call with that value; `return` alone or
+reaching the end of the body gives `nothing`. `return` outside a function is a compile-time error.
+
+Nested calls deeper than 400 are a runtime error (runaway recursion).
+
+### §8.11 `use`
+
+```
+use module
+```
+
+Declares that the program uses a Weathergirl module (§12.2). Modules already in the core are a
+no-op. An unknown or not-yet-implemented module is a runtime error.
+
+### §8.12 `inspect`
+
+```
+inspect expression
+```
+
+Prints a description of the value, down to its representation in memory: the type, and for
+numbers their binary/byte form (IEEE 754 fields and the exact stored value for fractions), for
+texts every character with its code and UTF-8 bytes, for lists every item with its type. The
+exact layout of this output is informative and may change between versions.
+
+---
+
+## §9 Names and scopes
+
+### §9.1 Scopes
+
+There are three kinds of scopes:
+
+1. the **Weathergirl scope**, containing the built-in functions (§12);
+2. the **main scope** of the program, whose parent is the Weathergirl scope;
+3. a **function scope** for each call, whose parent is the scope where the function was defined.
+
+Blocks (`if`, loops) do **not** create scopes.
+
+### §9.2 Shadowing
+
+`let` with a Weathergirl name creates a variable in the current scope that hides the built-in
+function there.
+
+### §9.3 Lookup
+
+A name is looked up in the current scope, then in its parent, and so on up to the Weathergirl
+scope. If it isn't found anywhere, it is a runtime error.
+
+### §9.4 Closures
+
+A function keeps a reference to the scope where it was defined. It can read and (with plain
+assignment) change variables of that scope, even after the defining call has finished.
+
+---
+
+## §10 Displaying values
+
+### §10.1 Rules
+
+| value | displayed as |
+|---|---|
+| integer | decimal digits: `42`, `-7` |
+| fraction | integral fractions below 10¹⁶ as integers (`2.0` → `2`); otherwise the shortest representation that reads back as the same number (`0.1 + 0.2` → `0.30000000000000004`) |
+| text | its characters as they are; **inside a list** in double quotes: `["a", "b"]` |
+| true/false | `true`/`false` or `правда`/`ложь` (display language, §4.5) |
+| nothing | `nothing` / `ничего` |
+| list | `[` items separated by `, ` `]` |
+| function | `<function name(params)>` |
+
+### §10.2 Where these rules apply
+
+`say`, interpolation (§3.5), `text(x)` and `join` use these rules.
+
+---
+
+## §11 Errors
+
+### §11.1 Compile-time errors
+
+Errors found while lexing or parsing (unknown character, unclosed text or bracket, bad indent,
+missing `:`, keyword used as a name, `return`/`break`/`continue` in the wrong place, etc.).
+The program does not run.
+
+### §11.2 Runtime errors
+
+Errors found while running (unknown name, assignment without `let`, type mismatch, division by
+zero, index out of range, non-true/false condition, wrong argument count, runaway recursion,
+etc.). Execution stops at the first runtime error. v0.1 has no way to catch errors.
+
+### §11.3 Error reports
+
+Every error report MUST contain:
+
+1. the file name and line number;
+2. the source line with a marker under the place of the error;
+3. an explanation in the display language;
+4. zero or more hints on how to fix it (e.g. *did you mean…*, ё/е confusion, how to convert);
+
+and every runtime error report additionally contains an **autopsy** (when non-empty):
+
+5. the variables visible at the moment of failure with their values;
+6. the chain of function calls that led there (repeated calls are collapsed: `f ×399`).
+
+### §11.4 Exit status
+
+`0` — the program finished; `1` — an error (compile-time, runtime, or file not found);
+`2` — wrong command-line usage. Interrupting with Ctrl+C prints a short notice and exits with `1`.
+
+---
+
+## §12 Weathergirl (standard library)
+
+### §12.1 Core functions
+
+Available without `use`. Each has an English and a Russian name (both always work). A wrong
+number of arguments or an argument of a wrong type is a runtime error.
+
+| English | Русский | arguments | result |
+|---|---|---|---|
+| `length(x)` | `длина` | text or list | number of characters / items |
+| `split(t)` | `разрежь` | text | list of words split by whitespace |
+| `split(t, sep)` | | text, text | list split by `sep`; `sep = ""` splits into characters |
+| `join(list)` / `join(list, sep)` | `склей` | list[, text] | items displayed (§10) and joined with `sep` (default `""`) |
+| `number(x)` | `число` | number or text | the number. A text may use `,` or `.` as decimal separator and may contain spaces (`"1 000"`, `"3,5"`). A non-numeric text is an error |
+| `text(x)` | `текст` | any | the value displayed as text (§10) |
+| `random()` | `случайное`, `случайно` | — | fraction in `[0, 1)` |
+| `random(list)` | | list | a random item; an empty list is an error |
+| `random(a, b)` | | two integers | random integer from `a` to `b` inclusive (order doesn't matter) |
+| `push(list, x)` | `добавь` | list, any | appends `x` to the end; returns `nothing` |
+| `remove(list, x)` | `убери` | list, any | removes the first item equal to `x`; an error if there is none |
+| `range(n)` | `диапазон` | integer | `[0, 1, …, n-1]` — exactly `n` numbers, matching list indices |
+| `range(a, b)` | | two integers | from `a` to `b` **inclusive**; descending if `b < a` |
+| `round(x)` / `round(x, d)` | `округли` | number[, integer ≥ 0] | rounded half away from zero (`2.5` → `3`, `-2.5` → `-3`); without `d` the result is an integer |
+| `min(...)` / `max(...)` | `минимум` / `максимум` | one list, or several values | smallest / largest; all numbers or all texts |
+| `sum(list)` | `сумма` | list of numbers | the sum |
+| `type(x)` | `тип` | any | the type name as text, in the display language |
+| `wait(s)` | `подожди` | number ≥ 0 | pauses for `s` seconds |
+
+### §12.2 Modules
+
+| module | Русский | status in v0.1 |
+|---|---|---|
+| `text` | `текст` | in the core (no-op `use`) |
+| `math` | `математика` | in the core (no-op `use`) |
+| `random` | `случайное` | in the core (no-op `use`) |
+| `files` | `файлы` | reserved, not implemented |
+| `window` | `окно` | reserved, not implemented |
+| `sound` | `звук` | reserved, not implemented |
+
+---
+
+## §13 Command line (informative)
+
+```
+queen                         interactive mode
+queen file.qn                 run a program (also: queen run file.qn)
+queen show file.qn --to en    show the program in another language
+queen version | help
+--lang en|ru                  set the display language
+```
+
+In interactive mode each line is run immediately in one persistent main scope; a line ending
+with `:` starts a block that ends with an empty line.
+
+---
+
+## §14 Not in v0.1 (reserved for the future)
+
+Dictionaries / records; catching errors; files, graphics and sound modules; a bridge to C
+libraries and an `unsafe` (`опасно`) block with manual memory; the bytecode KING VM and the BRAIN
+JIT. Behaviour not described in this document is unspecified.
+
+---
+
+## Appendix A — Grammar (EBNF)
+
+Keywords are written in canonical form; any spelling from a language map may be used (§4).
+`NEWLINE`, `INDENT`, `DEDENT`, `NAME`, `NUMBER`, `TEXT` are tokens from §3.
+
+```ebnf
+program     = { NEWLINE | statement } ;
+
+statement   = compound | simple NEWLINE ;
+compound    = if_stmt | while_stmt | for_stmt | repeat_stmt | func_stmt ;
+simple      = let_stmt | assign | return_stmt | "break" | "continue"
+            | say_stmt | inspect_stmt | use_stmt | expression ;
+
+block       = ":" ( NEWLINE INDENT statement { statement } DEDENT | statement ) ;
+
+if_stmt     = "if" expression block [ "else" ( if_stmt | block ) ] ;
+while_stmt  = "while" expression block ;
+for_stmt    = "for" NAME "in" expression block ;
+repeat_stmt = "repeat" expression [ "times" ] block ;
+func_stmt   = "func" NAME "(" [ NAME { "," NAME } ] ")" block ;
+
+let_stmt    = "let" NAME "=" expression ;
+assign      = target ( "=" | "+=" | "-=" | "*=" | "/=" ) expression ;
+target      = NAME { call_suffix | index_suffix } ;        (* must end as a name or an index *)
+return_stmt = "return" [ expression ] ;
+say_stmt    = "say" [ expression { "," expression } ] ;
+inspect_stmt= "inspect" expression ;
+use_stmt    = "use" NAME ;
+
+expression  = or_expr ;
+or_expr     = and_expr { "or" and_expr } ;
+and_expr    = not_expr { "and" not_expr } ;
+not_expr    = "not" not_expr | comparison ;
+comparison  = sum { ( "==" | "=" | "!=" | "<" | ">" | "<=" | ">=" | "in" | "not" "in" ) sum } ;
+sum         = product { ( "+" | "-" ) product } ;
+product     = unary { ( "*" | "/" | "%" ) unary } ;
+unary       = "-" unary | power ;
+power       = postfix [ "**" unary ] ;
+postfix     = primary { call_suffix | index_suffix } ;
+call_suffix = "(" [ expression { "," expression } ] ")" ;
+index_suffix= "[" expression "]" ;
+primary     = NUMBER | TEXT | "true" | "false" | "nothing" | NAME
+            | "(" expression ")"
+            | "[" [ expression { "," expression } [ "," ] ] "]"
+            | "ask" [ unary ] ;
+```
+
+A statement is recognised as an assignment when, after a name and any call/index suffixes, the
+next token is an assignment operator; otherwise it is an expression statement.

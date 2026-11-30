@@ -465,6 +465,8 @@ def run_source(source, filename="<code>", lang=None, scope=None, ctx=None):
         report(e, source, filename)
     except KeyboardInterrupt:
         print("\n" + errors.t(errors.UI, "interrupted"), file=sys.stderr)
+    except BrokenPipeError:   # output was cut off (e.g. `queen x.qn | head`) — not an error
+        sys.stderr.close()
     except Exception as ex:   # a bug in QUEEN itself, not in the user's code
         if os.environ.get("QUEEN_DEBUG"):
             traceback.print_exc()

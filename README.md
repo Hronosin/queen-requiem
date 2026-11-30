@@ -1,137 +1,112 @@
 # 👑 Queen Requiem
 
-> Язык, который даёт выстрелить себе в ногу — а потом показывает, куда улетела пуля.
+**Languages:** [English](README.md) · [Русский](README.ru.md) · 📜 Specification: [EN](docs/spec.en.md) · [RU](docs/spec.ru.md)
 
-Queen Requiem (коротко QUEEN) — язык программирования для тех, кто «не понимает программирование».
-Пишешь на русском или английском (или вперемешку), а при ошибке язык объясняет, что случилось,
-человеческими словами и делает **вскрытие**: что лежало в памяти в момент смерти.
+> A language that lets you shoot yourself in the foot — and then shows you exactly where the bullet went.
 
-Анти-Gold Experience Requiem: ты **всегда** достигаешь истины о том, почему умер.
+Queen Requiem (QUEEN for short) is a programming language for people who "don't get programming".
+Write in English or Russian (or mix them), and when something breaks, the language explains what
+happened in plain words and performs an **autopsy**: what was in memory at the moment of death.
 
-## Экосистема
+The anti–Gold Experience Requiem: you **always** reach the truth of why you died.
 
-| Имя | Что это | Статус |
+## Ecosystem
+
+| Name | What it is | Status |
 |---|---|---|
-| **Queen Requiem** | сам язык | v0.1 ✅ |
-| **KING** | движок, который выполняет код | v0: обход дерева ✅ → потом байткод-VM |
-| **Weathergirl** | стандартная библиотека | ядро ✅, `window`/`sound`/`files` — позже |
-| **identity** | лупа: показывает, из чего сделано любое значение | ✅ |
-| **BRAIN** | JIT-компилятор | 🌙 в мечтах |
+| **Queen Requiem** | the language | v0.1 ✅ |
+| **KING** | the engine that runs your code | v0: tree-walker ✅ → later a bytecode VM |
+| **Weathergirl** | the standard library | core ✅, `window`/`sound`/`files` later |
+| **identity** | the magnifying glass: shows what any value is made of | ✅ |
+| **BRAIN** | JIT compiler | 🌙 someday |
 
-## Запуск (Fedora)
+## Running
 
-Нужен только Python 3.8+, он на Fedora уже есть. Никаких зависимостей.
+Only Python 3.8+ is needed. No dependencies.
 
 ```bash
 cd queen-requiem
-./queen examples/02_покупки.qn     # запустить программу
-./queen                             # интерактивный режим
+./queen examples/07_hello_en.qn    # run a program
+./queen                            # interactive mode
 ```
 
-Чтобы команда `queen` работала из любой папки:
+To use `queen` from any folder:
 
 ```bash
 mkdir -p ~/.local/bin
 ln -s "$PWD/queen" ~/.local/bin/queen
 ```
 
-## Шпаргалка
+## Cheat sheet
 
 ```
-# комментарий
+# a comment
 
-запомни очки = 0                 # создать переменную
-очки = очки + 10                 # изменить (только уже созданную!)
-очки += 5                        # то же, короче
+let score = 0                    # create a variable
+score = score + 10               # change it (only an existing one!)
+score += 5                       # same, shorter
 
-скажи "привет"                   # вывести на экран
-скажи "очки:", очки              # несколько значений через запятую
-скажи "у тебя {очки} очков"      # значение прямо внутри текста
-запомни имя = спроси "Имя?"      # спросить у человека (всегда возвращает текст)
+say "hello"                      # print
+say "score:", score              # several values, separated by commas
+say "you have {score} points"    # a value right inside the text
+let name = ask "Name?"           # ask the user (always returns text)
 
-если очки > 10:
-    скажи "много"
-иначе если очки = 10:            # внутри условия можно и = и ==
-    скажи "ровно"
-иначе:
-    скажи "мало"
+if score > 10:
+    say "a lot"
+else if score = 10:              # inside a condition both = and == work
+    say "exactly"
+else:
+    say "not much"
 
-пока очки < 100:
-    очки += 1
+while score < 100:
+    score += 1
 
-для каждого пункт в ["а", "б"]:
-    скажи пункт
+for each item in ["a", "b"]:
+    say item
 
-повтори 3 раза:
-    скажи "QUEEN"
+repeat 3 times:
+    say "QUEEN"
 
-функция сложить(a, b):
-    верни a + b
+func add(a, b):
+    return a + b
 
-лупа "абоба"                     # заглянуть под капот: буквы → коды → байты
+inspect "aboba"                  # look under the hood: letters → codes → bytes
 ```
 
-В циклах работают `хватит` (выйти из цикла) и `дальше` (перейти к следующему кругу).
-Логика: `и`, `или`, `не`, `в`, `не в`. Значения: `правда`, `ложь`, `ничего`.
-Числа: `+ - * / % **`. Текст: `+` склеивает, `*` повторяет (`"а" * 3` → `ааа`).
-Списки: `[1, 2, 3]`, элемент по номеру `список[0]` (нумерация с 0, `список[-1]` — последний).
+Loops support `break` and `continue`. Logic: `and`, `or`, `not`, `in`, `not in`.
+Values: `true`, `false`, `nothing`. Numbers: `+ - * / % **`.
+Text: `+` joins, `*` repeats (`"a" * 3` → `aaa`). Lists: `[1, 2, 3]`, `list[0]` (numbering starts at 0, `list[-1]` is the last).
 
-### Weathergirl: встроенные функции (без подключения)
+Built-in functions (Weathergirl): `length`, `split`, `join`, `number`, `text`, `random`, `push`,
+`remove`, `range`, `round`, `min`, `max`, `sum`, `type`, `wait` — see [§12 of the spec](docs/spec.en.md#12-weathergirl-standard-library).
 
-| русский | english | что делает |
-|---|---|---|
-| `длина(x)` | `length` | длина текста или списка |
-| `разрежь(текст, разделитель)` | `split` | текст → список слов (по пробелам, если без разделителя) |
-| `склей(список, разделитель)` | `join` | список → текст |
-| `число(x)` | `number` | текст → число (`"3,5"` тоже понимает) |
-| `текст(x)` | `text` | что угодно → текст |
-| `случайное(1, 6)` / `случайное(список)` | `random` | случайное число / элемент |
-| `добавь(список, x)` / `убери(список, x)` | `push` / `remove` | изменить список |
-| `диапазон(5)` / `диапазон(1, 5)` | `range` | `[0..4]` (ровно 5 штук) / `[1..5]` включительно |
-| `округли(x, знаков)` | `round` | округлить |
-| `минимум`, `максимум`, `сумма` | `min`, `max`, `sum` | по списку или значениям |
-| `тип(x)` | `type` | какого типа значение |
-| `подожди(секунды)` | `wait` | пауза |
+## Languages
 
-## Языки
-
-Каждый человеческий язык — это просто словарь в `queen_requiem/lang/*.map` поверх английского ядра.
-Хочешь своё слово, например `кинь` вместо `скажи`? Допиши его в `ru.map` через `|`, и всё.
-
-Одну и ту же программу можно **показать** на другом языке:
+Every human language is just a dictionary in `queen_requiem/lang/*.map` on top of the English core.
+All dictionaries work at once, so you can mix languages. Show the same program in another language:
 
 ```bash
 ./queen show examples/02_покупки.qn --to en
 ```
 
-## Философия
+## Philosophy
 
-- **Свобода.** Язык не отбирает пистолет. Но и не притворяется, что выстрела не было.
-- **Никаких тихих сюрпризов.** `"5" + 3` — ошибка с объяснением, а не `"53"` как в JavaScript.
-  `1` не равно `правда`. В условии нужна правда или ложь, а не «что-нибудь похожее».
-- **Ошибка — это урок.** Где, что, почему, как починить, и что было в памяти.
-- **Лупа на всём.** Любое значение можно разобрать до байтов.
+- **Freedom.** The language doesn't take the gun away. But it doesn't pretend the shot never happened.
+- **No silent surprises.** `"5" + 3` is an explained error, not `"53"` like in JavaScript.
+  `1` is not `true`. A condition needs true or false, not "something truthy".
+- **An error is a lesson.** Where, what, why, how to fix it, and what was in memory.
+- **A magnifying glass on everything.** Any value can be taken apart down to its bytes.
 
-## Устройство (для любопытных)
+## Documentation
 
-```
-текст программы
-   │  lexer.py      — слова → токены; тут русский/английский превращаются в одно ядро
-   ▼
-токены
-   │  parser.py     — токены → дерево (AST)
-   ▼
-дерево
-   │  king.py       — KING обходит дерево и выполняет его
-   ▼
-результат  (а при ошибке — errors.py рисует вскрытие)
-```
+- 📜 [Language specification (EN)](docs/spec.en.md) · [Спецификация (RU)](docs/spec.ru.md)
+- The English and Russian editions have identical section numbers (§). English is normative.
 
-## Что дальше (roadmap)
+## Roadmap
 
-1. ~~Ядро: переменные, условия, циклы, функции, учительские ошибки, лупа~~ ✅ v0.1
-2. Словари (`{"имя": "Хронос"}`), работа с файлами
-3. `используй окно` — графика через raylib, мини-игры
-4. KING v1: байткод и виртуальная машина (в разы быстрее)
-5. Мост к C-библиотекам и блок `опасно:` для ручной памяти
-6. BRAIN — JIT. Когда-нибудь. Королева терпелива.
+1. ~~Core: variables, conditions, loops, functions, teacher-style errors, inspect~~ ✅ v0.1
+2. Dictionaries (`{"name": "Hronos"}`), files
+3. `use window` — graphics via raylib, mini-games
+4. KING v1: bytecode and a virtual machine
+5. A bridge to C libraries and an `unsafe` block with manual memory
+6. BRAIN — JIT. Someday. The Queen is patient.

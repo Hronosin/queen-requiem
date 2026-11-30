@@ -3,6 +3,7 @@ Core functions live here and need no 'use'. Big modules (window, sound...) come 
 
 import random as _random
 import time as _time
+from decimal import Decimal, ROUND_HALF_UP
 
 from .errors import QueenError
 from .langs import BUILTIN_ALIASES
@@ -141,10 +142,14 @@ def _range(a, node, fname):
 @builtin("round", 1, 2)
 def _round(a, node, fname):
     want(node, fname, 1, a[0], is_num(a[0]), "number")
-    if len(a) == 1:
-        return int(round(a[0]))
-    want(node, fname, 2, a[1], is_int(a[1]), "number")
-    return round(a[0], a[1])
+    digits = 0
+    if len(a) == 2:
+        want(node, fname, 2, a[1], is_int(a[1]) and a[1] >= 0, "number")
+        digits = a[1]
+    # school rounding: 2.5 -> 3, -2.5 -> -3 (not Python's "banker's" 2.5 -> 2)
+    q = Decimal(1).scaleb(-digits)
+    r = Decimal(str(a[0])).quantize(q, rounding=ROUND_HALF_UP)
+    return int(r) if digits == 0 else float(r)
 
 
 @builtin("type", 1)
