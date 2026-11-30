@@ -4,7 +4,8 @@ Runtime errors also come with an autopsy: what was in memory at the moment of de
 import os
 import sys
 
-LANG = "ru"   # language of messages; set by the runner
+LANG = "ru"      # language of messages for the human (errors, inspect); set by the runner
+DISPLAY = "en"   # language the program itself speaks (true/false/nothing, type names); set by the runner
 
 
 class QueenError(Exception):
@@ -16,6 +17,7 @@ class QueenError(Exception):
         self.length = max(1, length or 1)
         self.hints = hints  # list of (hint_key, params) or None -> default hint
         self.params = params
+        self.details = []   # extra lines shown under the message (e.g. a plan's game record)
         self.scope = None   # filled in by KING at the moment of death
         self.stack = None
 
@@ -76,6 +78,19 @@ MSG = {
                    "Inside {{...}} in a text there must be a valid expression, got: '{code}'."),
     "interp_unclosed": ("В тексте открыта «{{», но не закрыта «}}».",
                         "A '{{' was opened in the text but never closed with '}}'."),
+    "plan_needs_name": ("После «{kw}» нужно имя плана — по нему потом смотрят разбор партии.",
+                        "After '{kw}' there must be a plan name — it's used to review the game later."),
+    "plan_needs_block": ("У плана должен быть блок с ходами на следующих строках, с отступом.",
+                         "A plan needs a block of moves on the following lines, indented."),
+    "plan_needs_move": ("В плане «{name}» нет ни одного хода.", "Plan '{name}' has no moves."),
+    "plan_bad_line": ("Внутри плана могут быть только «{MOVE}:» и «{FAIL}:», а тут «{got}».",
+                      "Inside a plan there can only be '{MOVE}:' and '{FAIL}:', got '{got}'."),
+    "fail_not_last": ("«{FAIL}:» должен быть последним в плане — после запасного выхода ходов нет.",
+                      "'{FAIL}:' must be last in a plan — no moves after the way out."),
+    "move_outside_plan": ("«{kw}» имеет смысл только внутри «{PLAN}».", "'{kw}' only makes sense inside a '{PLAN}'."),
+    "resign_outside": ("«{kw}» можно сказать только внутри хода плана.", "'{kw}' only works inside a plan's move."),
+    "plan_lost": ("Все ходы плана «{name}» провалились, а запасного выхода («{FAIL}:») нет. Разбор партии:",
+                  "Every move of plan '{name}' failed, and there's no way out ('{FAIL}:'). Game review:"),
     "use_needs_name": ("После «{kw}» нужно имя модуля.", "After '{kw}' there must be a module name."),
 
     # --- runtime ---
@@ -172,6 +187,12 @@ HINT = {
     "not_a_number": ("Число выглядит так: 42, -7, 3.14 или 3,14", "A number looks like: 42, -7, 3.14"),
     "too_deep": ("Проверь, что у рекурсии есть условие остановки ({RETURN} раньше нового вызова).",
                  "Make sure the recursion has a stop condition ({RETURN} before calling again)."),
+    "plan_needs_block": ("Вот так:\n       {PLAN} имя:\n           {MOVE}: ...\n           {FAIL}: ...",
+                         "Like this:\n       {PLAN} name:\n           {MOVE}: ...\n           {FAIL}: ..."),
+    "plan_lost": ("Добавь ещё ход или «{FAIL}:» в конце плана — что делать, если ничего не вышло.",
+                  "Add another move, or '{FAIL}:' at the end — what to do if nothing worked."),
+    "resign_outside": ("Чтобы просто остановить цикл — {BREAK}; чтобы сообщить об ошибке — верни значение.",
+                       "To stop a loop use {BREAK}; to report a problem, return a value."),
     "internal": ("Запусти с QUEEN_DEBUG=1, чтобы увидеть подробности.",
                  "Run with QUEEN_DEBUG=1 to see details."),
     # extra hints used dynamically
@@ -198,6 +219,15 @@ UI = {
     "main": ("главная программа", "main program"),
     "from_line": ("вызвана на строке", "called on line"),
     "interrupted": ("⏹  Остановлено по Ctrl+C. Королева отступила.", "⏹  Stopped with Ctrl+C. The Queen retreats."),
+    "game_title": ("разбор партии «{name}»:", "game review of '{name}':"),
+    "move_ok": ("✓ сработал", "✓ worked"),
+    "move_lost": ("✗ провал", "✗ failed"),
+    "move_unplayed": ("· не понадобился", "· not needed"),
+    "move_word": ("ход", "move"),
+    "line_word": ("строка", "line"),
+    "fallback_played": ("→ сыгран запасной выход «{FAIL}:»", "→ the way out '{FAIL}:' was played"),
+    "returned_false": ("вернул {F}", "returned {F}"),
+    "resigned": ("сдался", "resigned"),
     "more_vars": ("... и ещё {n}", "... and {n} more"),
 }
 
@@ -221,6 +251,8 @@ def keyword_params():
         "T": word_for("true", code), "F": word_for("false", code),
         "RANGE": word_for("range", code), "NUM": word_for("number", code),
         "TXT": word_for("text", code), "LEN": word_for("length", code),
+        "PLAN": word_for("plan", code), "MOVE": word_for("move", code), "FAIL": word_for("fail", code),
+        "BREAK": word_for("break", code),
     }
 
 
@@ -228,6 +260,14 @@ def fill(template, params):
     p = _Safe(keyword_params())
     p.update(params)
     return template.format_map(p)
+
+
+def short_message(err, same_line=None):
+    """One-line version of an error, for game reviews."""
+    msg = fill(t(MSG, err.key), err.params) if err.key in MSG else err.key
+    if err.line and err.line != same_line:
+        msg += f" ({t(UI, 'line')} {err.line})"
+    return msg
 
 
 def _color(code, s, on):
@@ -256,6 +296,8 @@ def render(err, source, filename, color=None):
 
     msg = fill(t(MSG, err.key), err.params) if err.key in MSG else err.key
     out.append("  " + msg)
+    for d in err.details:
+        out.append("     " + d)
 
     hints = err.hints
     if hints is None:

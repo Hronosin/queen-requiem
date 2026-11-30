@@ -4,7 +4,22 @@ import struct
 from decimal import Decimal
 
 from . import errors
-from .values import Builtin, Func, fmt, is_num, type_name
+from .values import Builtin, Func, Game, fmt, is_num, type_name
+
+def review_lines(game):
+    """The game review of a plan: one line per move, plus the way out if it was played."""
+    t = lambda key, **p: errors.fill(errors.t(errors.UI, key), p)
+    lines = []
+    for m in game.moves:
+        status = {"ok": t("move_ok"), "lost": t("move_lost"), "unplayed": t("move_unplayed")}[m["status"]]
+        line = f"{t('move_word')} {m['n']} ({t('line_word')} {m['line']}): {status}"
+        if m["reason"]:
+            line += f" — {m['reason']}"
+        lines.append(line)
+    if game.fallback:
+        lines.append(t("fallback_played"))
+    return lines
+
 
 CHAR_NAMES = {" ": ("пробел", "space"), "\n": ("перенос строки", "newline"), "\t": ("таб", "tab")}
 
@@ -82,6 +97,11 @@ def inspect(v):
     elif isinstance(v, Func):
         L.append("   " + (f"твоя функция «{v.name}», параметры: {', '.join(v.params) or 'нет'}, команд внутри: {len(v.body)}"
                           if ru else f"your function '{v.name}', parameters: {', '.join(v.params) or 'none'}, commands inside: {len(v.body)}"))
+
+    elif isinstance(v, Game):
+        L.append("   " + errors.fill(errors.t(errors.UI, "game_title"), {"name": v.name}))
+        for line in review_lines(v):
+            L.append("   " + line)
 
     elif isinstance(v, Builtin):
         L.append("   " + ("встроенная функция из Weathergirl" if ru else "built-in function from Weathergirl"))

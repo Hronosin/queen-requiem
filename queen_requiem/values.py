@@ -11,6 +11,22 @@ class Func:
         self.closure = closure
 
 
+class Game:
+    """The record of a played plan: which moves were tried and how each went."""
+    def __init__(self, name, line):
+        self.name = name
+        self.line = line
+        self.moves = []        # dicts: {"n", "line", "status": ok|lost|unplayed, "reason"}
+        self.won = False       # some move succeeded
+        self.fallback = False  # the fail: block was played
+
+    def winning_move(self):
+        for m in self.moves:
+            if m["status"] == "ok":
+                return m["n"]
+        return None
+
+
 class Builtin:
     def __init__(self, name, fn, min_args, max_args):
         self.name = name
@@ -34,6 +50,7 @@ TYPE_NAMES = {
     "list": ("список", "list"),
     "nothing": ("ничего", "nothing"),
     "func": ("функция", "function"),
+    "game": ("партия", "game"),
 }
 
 
@@ -48,16 +65,19 @@ def type_key(v):
         return "text"
     if isinstance(v, list):
         return "list"
+    if isinstance(v, Game):
+        return "game"
     return "func"
 
 
-def tn(key):
-    """Localized type name by key."""
-    return errors.t(TYPE_NAMES, key)
+def tn(key, lang=None):
+    """Localized type name by key (message language unless another is given)."""
+    pair = TYPE_NAMES[key]
+    return pair[0] if (lang or errors.LANG) == "ru" else pair[1]
 
 
-def type_name(v):
-    return tn(type_key(v))
+def type_name(v, lang=None):
+    return tn(type_key(v), lang)
 
 
 def _num(v):
@@ -75,14 +95,15 @@ def _num(v):
 def fmt(v, nested=False, _depth=0):
     """Turns a value into text the way a human expects to see it."""
     from .langs import word_for
+    lang = errors.DISPLAY       # values speak the language of the program, not of the reader
     if _depth > 20:
         return "[...]"
     if v is None:
-        return word_for("nothing", errors.LANG)
+        return word_for("nothing", lang)
     if v is True:
-        return word_for("true", errors.LANG)
+        return word_for("true", lang)
     if v is False:
-        return word_for("false", errors.LANG)
+        return word_for("false", lang)
     if is_num(v):
         return _num(v)
     if isinstance(v, str):
@@ -90,9 +111,15 @@ def fmt(v, nested=False, _depth=0):
     if isinstance(v, list):
         return "[" + ", ".join(fmt(x, True, _depth + 1) for x in v) + "]"
     if isinstance(v, Func):
-        return f"<{tn('func')} {v.name}({', '.join(v.params)})>"
+        return f"<{tn('func', lang)} {v.name}({', '.join(v.params)})>"
     if isinstance(v, Builtin):
-        return f"<{tn('func')} {word_for(v.name, errors.LANG)} — Weathergirl>"
+        return f"<{tn('func', lang)} {word_for(v.name, lang)} — Weathergirl>"
+    if isinstance(v, Game):
+        if v.won:
+            state = f"✓ {word_for('move', lang)} {v.winning_move()}"
+        else:
+            state = "✗ " + word_for("fail", lang)
+        return f"<{tn('game', lang)} {v.name}: {state}>"
     return str(v)
 
 

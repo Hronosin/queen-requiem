@@ -26,6 +26,7 @@ class Parser:
         self.pos = 0
         self.func_depth = 0
         self.loop_depth = 0
+        self.move_depth = 0
 
     # --- helpers ---
     def peek(self, k=0):
@@ -138,8 +139,12 @@ class Parser:
                 return Node("Repeat", tok, count=count, body=self.block(loop=True))
             if v == "func":
                 return self.func_statement()
+            if v == "plan":
+                return self.plan_statement()
             if v == "else":
                 self.fail("else_without_if", tok, kw=tok.raw)
+            if v in ("move", "fail"):
+                self.fail("move_outside_plan", tok, kw=tok.raw)
 
             if v == "let":
                 self.next()
@@ -158,6 +163,11 @@ class Parser:
                     self.fail(v + "_outside", tok, kw=tok.raw)
                 self.next()
                 node = Node(v.capitalize(), tok)
+            elif v == "resign":
+                if self.move_depth == 0:
+                    self.fail("resign_outside", tok, kw=tok.raw)
+                self.next()
+                node = Node("Resign", tok, reason=None if self.at_end() else self.expression())
             elif v == "say":
                 self.next()
                 node = Node("Say", tok, args=[] if self.at_end() else self.expr_list())
@@ -205,12 +215,57 @@ class Parser:
         self.expect_close(")")
         self.func_depth += 1
         saved_loop, self.loop_depth = self.loop_depth, 0
+        saved_move, self.move_depth = self.move_depth, 0
         try:
             body = self.block()
         finally:
             self.func_depth -= 1
             self.loop_depth = saved_loop
+            self.move_depth = saved_move
         return Node("Func", tok, name=name.value, params=params, body=body)
+
+    def plan_statement(self):
+        """plan name:
+               move: ...
+               move: ...
+               fail: ...      (optional, last)"""
+        tok = self.next()
+        name = self.expect_name("plan_needs_name", kw=tok.raw)
+        if not self.is_op(":"):
+            self.fail("missing_colon", self.peek())
+        self.next()
+        if self.peek().kind != "NEWLINE":
+            self.fail("plan_needs_block", self.peek())
+        self.next()
+        if self.peek().kind != "INDENT":
+            self.fail("plan_needs_block", self.peek())
+        self.next()
+        moves, fallback = [], None
+        while self.peek().kind not in ("DEDENT", "EOF"):
+            t = self.peek()
+            if t.kind == "NEWLINE":
+                self.next()
+                continue
+            if fallback is not None:
+                self.fail("fail_not_last", t)
+            if self.is_kw("move"):
+                self.next()
+                self.move_depth += 1
+                try:
+                    body = self.block()
+                finally:
+                    self.move_depth -= 1
+                moves.append(Node("Move", t, body=body))
+            elif self.is_kw("fail"):
+                self.next()
+                fallback = self.block()
+            else:
+                self.fail("plan_bad_line", t, got=t.raw or "?")
+        if self.peek().kind == "DEDENT":
+            self.next()
+        if not moves:
+            self.fail("plan_needs_move", tok, name=name.value)
+        return Node("Plan", tok, name=name.value, moves=moves, fallback=fallback)
 
     def simple_statement(self):
         start = self.pos

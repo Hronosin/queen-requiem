@@ -8,7 +8,7 @@ from .errors import QueenError
 from .king import Ctx, make_global_scope, run_source
 from .translate import translate
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 USAGE_RU = """👑 Queen Requiem v{v} — движок KING, библиотека Weathergirl
 
@@ -36,7 +36,7 @@ USAGE_EN = """👑 Queen Requiem v{v} — KING engine, Weathergirl stdlib
 def _read(path):
     try:
         with open(path, encoding="utf-8") as f:
-            return f.read().lstrip("﻿")
+            return f.read().lstrip("\ufeff")
     except FileNotFoundError:
         msg = f"💀 Файл не найден: {path}" if errors.LANG == "ru" else f"💀 File not found: {path}"
         print(msg, file=sys.stderr)

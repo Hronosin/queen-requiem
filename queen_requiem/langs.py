@@ -8,6 +8,7 @@ KEYWORDS = {
     "let", "if", "else", "while", "for", "in", "not", "and", "or",
     "true", "false", "nothing", "func", "return", "break", "continue",
     "say", "ask", "repeat", "times", "inspect", "use",
+    "plan", "move", "fail", "resign",
 }
 
 LANG_DIR = os.path.join(os.path.dirname(__file__), "lang")

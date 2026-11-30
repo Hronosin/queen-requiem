@@ -154,7 +154,8 @@ def _round(a, node, fname):
 
 @builtin("type", 1)
 def _type(a, node, fname):
-    return type_name(a[0])
+    from . import errors
+    return type_name(a[0], errors.DISPLAY)   # part of the program's output, so the program's language
 
 
 @builtin("wait", 1)

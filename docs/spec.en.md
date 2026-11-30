@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 0.1 (matches implementation `queen` 0.1.0)
+**Version:** 0.2 (matches implementation `queen` 0.2.0) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -22,6 +22,10 @@ programming language. It is designed around three principles:
    instead of guessing (e.g. `"5" + 3` is an error, not `"53"`).
 3. **Honest feedback.** Every error explains what happened, where, and how to fix it, and runtime
    errors show what was in memory at the moment of failure (§11.3).
+
+Its signature feature is the **plan** (§8.13): instead of spelling out *how* to handle every
+failure, you list the moves that could achieve a goal, and the language plays them in order and
+keeps a game review of what happened. The vocabulary comes from chess, after the queen.
 
 ### §1.2 Components
 
@@ -206,17 +210,30 @@ can't be used as names even in an English program).
 | `times` | `times` | `раз`, `раза` |
 | `inspect` | `inspect` | `лупа` |
 | `use` | `use` | `используй` |
+| `plan` | `plan` | `план` |
+| `move` | `move` | `ход` |
+| `fail` | `fail` | `провал` |
+| `resign` | `resign` | `сдаюсь` |
 
 Weathergirl function names are listed in §12. Unlike keywords, they are **not** reserved:
 they are ordinary names that may be shadowed with `let` (§9.2).
 
-### §4.5 Display language
+### §4.5 Program language and message language
 
-Each program run has a **display language** used for error messages and for showing `true`,
-`false`, `nothing` and type names. It is chosen by the `--lang` option; otherwise it is `en` if
-the program contains more English-only keyword spellings than Russian-only ones, and `ru`
-otherwise. (Note: because `say true` prints `true` or `правда` depending on the display language,
-programs SHOULD NOT compare such displayed words.)
+Each run uses two languages:
+
+- The **program language** is the language the program speaks: it decides how `true`, `false`,
+  `nothing`, type names (`type(x)`) and game records are displayed by the program itself. It is
+  determined **only by the source**: `en` if the program contains more English-only keyword
+  spellings than Russian-only ones, `ru` if the opposite; on a tie, `ru` if the source contains
+  Cyrillic letters, otherwise `en`. Therefore a program's output never depends on who runs it or
+  where.
+- The **message language** is the language of the person reading errors and `inspect` output. It
+  is the first of: the `--lang` option; the `QUEEN_LANG` environment variable; the system locale
+  (`LC_ALL`, `LC_MESSAGES`, `LANG`) if it is a supported language; the program language.
+
+Values quoted inside messages are shown in the program language, because they are part of the
+program.
 
 ### §4.6 Translation
 
@@ -238,6 +255,7 @@ Every value has exactly one of these types:
 | **list** | ordered, mutable sequence of any values | may contain mixed types |
 | **nothing** | `nothing` | the absence of a value |
 | **function** | user functions and Weathergirl functions | |
+| **game** | the record of a played plan (§8.13) | created only by `plan` |
 
 There is no implicit conversion between types. Conversions are explicit: `number(x)`, `text(x)`.
 
@@ -347,7 +365,7 @@ A program is a sequence of statements. Statements are executed in order, top to 
 
 ### §7.1 Blocks
 
-Compound statements (`if`, `while`, `for`, `repeat`, `func`) end their header with `:` followed by
+Compound statements (`if`, `while`, `for`, `repeat`, `func`; `plan` is special, §8.13) end their header with `:` followed by
 a **block**, which is either:
 
 - a NEWLINE followed by one or more indented statements, or
@@ -497,8 +515,55 @@ inspect expression
 
 Prints a description of the value, down to its representation in memory: the type, and for
 numbers their binary/byte form (IEEE 754 fields and the exact stored value for fractions), for
-texts every character with its code and UTF-8 bytes, for lists every item with its type. The
+texts every character with its code and UTF-8 bytes, for lists every item with its type, for a
+game record its game review (§8.13). The
 exact layout of this output is informative and may change between versions.
+
+### §8.13 `plan`, `move`, `fail`
+
+```
+plan name:
+    move: <block>
+    move: <block>
+    ...
+    fail: <block>          # optional, must be last
+```
+
+A plan lists alternative ways (**moves**) to achieve one goal. Its body MUST contain at least one
+`move:` and nothing except `move:` blocks and, at most once and last, a `fail:` block. Each block
+may be inline (`move: buy("bread")`) or indented.
+
+Executing a plan:
+
+1. Moves are played in order. A move **fails** if:
+   - a runtime error happens inside it (the error is recorded, not reported);
+   - it is a single expression (inline or alone in its block) whose value is `false`;
+   - it executes `resign` (§8.14).
+
+   Otherwise the move **succeeds**, and the remaining moves are not played.
+2. Effects of a failed move are **not undone**: variables it changed before failing stay changed
+   (a move made on the board can't be taken back).
+3. If every move failed: when there is a `fail:` block it is executed; otherwise the plan itself
+   is a runtime error whose report includes the game review.
+4. `return`, `break` and `continue` inside a move work as usual and leave the plan; the move counts
+   as succeeded.
+5. When the plan ends (in any way), `name` is bound in the current scope, as by `let`, to a
+   **game** value: the record of which moves were played, how each one ended and why. `inspect name`
+   prints this game review; `say name` shows a summary like `<game name: ✓ move 2>`.
+
+Plans may be nested; an inner plan's failure is a runtime error for the outer move (and so fails
+it) unless the inner plan has a `fail:` block.
+
+### §8.14 `resign`
+
+```
+resign
+resign reason
+```
+
+Fails the current move on purpose; the optional `reason` (any value) is written into the game
+review. `resign` MUST appear inside a `move:` block (not inside a function defined there);
+anywhere else it is a compile-time error.
 
 ---
 
@@ -540,10 +605,11 @@ assignment) change variables of that scope, even after the defining call has fin
 | integer | decimal digits: `42`, `-7` |
 | fraction | integral fractions below 10¹⁶ as integers (`2.0` → `2`); otherwise the shortest representation that reads back as the same number (`0.1 + 0.2` → `0.30000000000000004`) |
 | text | its characters as they are; **inside a list** in double quotes: `["a", "b"]` |
-| true/false | `true`/`false` or `правда`/`ложь` (display language, §4.5) |
+| true/false | `true`/`false` or `правда`/`ложь` (program language, §4.5) |
 | nothing | `nothing` / `ничего` |
 | list | `[` items separated by `, ` `]` |
 | function | `<function name(params)>` |
+| game | `<game name: ✓ move N>` or `<game name: ✗ fail>` |
 
 ### §10.2 Where these rules apply
 
@@ -563,7 +629,8 @@ The program does not run.
 
 Errors found while running (unknown name, assignment without `let`, type mismatch, division by
 zero, index out of range, non-true/false condition, wrong argument count, runaway recursion,
-etc.). Execution stops at the first runtime error. v0.1 has no way to catch errors.
+etc.). Execution stops at the first runtime error, unless it happens inside a plan's move, which
+then simply fails (§8.13). Plans are the only way to handle errors.
 
 ### §11.3 Error reports
 
@@ -571,7 +638,7 @@ Every error report MUST contain:
 
 1. the file name and line number;
 2. the source line with a marker under the place of the error;
-3. an explanation in the display language;
+3. an explanation in the message language (§4.5);
 4. zero or more hints on how to fix it (e.g. *did you mean…*, ё/е confusion, how to convert);
 
 and every runtime error report additionally contains an **autopsy** (when non-empty):
@@ -611,7 +678,7 @@ number of arguments or an argument of a wrong type is a runtime error.
 | `round(x)` / `round(x, d)` | `округли` | number[, integer ≥ 0] | rounded half away from zero (`2.5` → `3`, `-2.5` → `-3`); without `d` the result is an integer |
 | `min(...)` / `max(...)` | `минимум` / `максимум` | one list, or several values | smallest / largest; all numbers or all texts |
 | `sum(list)` | `сумма` | list of numbers | the sum |
-| `type(x)` | `тип` | any | the type name as text, in the display language |
+| `type(x)` | `тип` | any | the type name as text, in the program language (§4.5) |
 | `wait(s)` | `подожди` | number ≥ 0 | pauses for `s` seconds |
 
 ### §12.2 Modules
@@ -634,7 +701,7 @@ queen                         interactive mode
 queen file.qn                 run a program (also: queen run file.qn)
 queen show file.qn --to en    show the program in another language
 queen version | help
---lang en|ru                  set the display language
+--lang en|ru                  set the message language (QUEEN_LANG works too)
 ```
 
 In interactive mode each line is run immediately in one persistent main scope; a line ending
@@ -642,9 +709,9 @@ with `:` starts a block that ends with an empty line.
 
 ---
 
-## §14 Not in v0.1 (reserved for the future)
+## §14 Not yet (reserved for the future)
 
-Dictionaries / records; catching errors; files, graphics and sound modules; a bridge to C
+Dictionaries / records; watchers and tactics (`when`, §8.13's siblings); goals (`find … where …`); files, graphics and sound modules; a bridge to C
 libraries and an `unsafe` (`опасно`) block with manual memory; the bytecode KING VM and the BRAIN
 JIT. Behaviour not described in this document is unspecified.
 
@@ -659,8 +726,8 @@ Keywords are written in canonical form; any spelling from a language map may be 
 program     = { NEWLINE | statement } ;
 
 statement   = compound | simple NEWLINE ;
-compound    = if_stmt | while_stmt | for_stmt | repeat_stmt | func_stmt ;
-simple      = let_stmt | assign | return_stmt | "break" | "continue"
+compound    = if_stmt | while_stmt | for_stmt | repeat_stmt | func_stmt | plan_stmt ;
+simple      = let_stmt | assign | return_stmt | "break" | "continue" | resign_stmt
             | say_stmt | inspect_stmt | use_stmt | expression ;
 
 block       = ":" ( NEWLINE INDENT statement { statement } DEDENT | statement ) ;
@@ -670,6 +737,10 @@ while_stmt  = "while" expression block ;
 for_stmt    = "for" NAME "in" expression block ;
 repeat_stmt = "repeat" expression [ "times" ] block ;
 func_stmt   = "func" NAME "(" [ NAME { "," NAME } ] ")" block ;
+plan_stmt   = "plan" NAME ":" NEWLINE INDENT
+                { "move" block } "move" block [ "fail" block ]
+              DEDENT ;                                (* at least one move *)
+resign_stmt = "resign" [ expression ] ;              (* only inside a move *)
 
 let_stmt    = "let" NAME "=" expression ;
 assign      = target ( "=" | "+=" | "-=" | "*=" | "/=" ) expression ;

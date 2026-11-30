@@ -8,10 +8,10 @@ import traceback
 
 from . import errors, identity, weathergirl
 from .errors import QueenError
-from .langs import word_for
+from .langs import LANG_CODES, word_for
 from .lexer import lex
 from .parser import parse_tokens
-from .values import Builtin, Func, deep_eq, fmt, is_int, is_num, type_key, type_name
+from .values import Builtin, Func, Game, deep_eq, fmt, is_int, is_num, type_key, type_name
 
 MAX_DEPTH = 400
 sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
@@ -28,6 +28,11 @@ class BreakSignal(Exception):
 
 class ContinueSignal(Exception):
     pass
+
+
+class ResignSignal(Exception):
+    def __init__(self, reason):
+        self.reason = reason
 
 
 class Scope:
@@ -167,6 +172,56 @@ def s_func(node, scope, ctx):
     scope.vars[node.name] = Func(node.name, node.params, node.body, scope)
 
 
+def play_move(move, scope, ctx):
+    """Plays one move. Returns False if the move was a single expression that gave false."""
+    body = move.body
+    if len(body) == 1 and body[0].kind == "ExprStmt":
+        return ev(body[0].expr, scope, ctx) is not False
+    exec_block(body, scope, ctx)
+    return True
+
+
+def s_plan(node, scope, ctx):
+    game = Game(node.name, node.line)
+    for i, mv in enumerate(node.moves, 1):
+        game.moves.append({"n": i, "line": mv.line, "status": "unplayed", "reason": None})
+    try:
+        for rec, mv in zip(game.moves, node.moves):
+            try:
+                ok = play_move(mv, scope, ctx)
+            except QueenError as e:               # the move failed: write it down, try the next one
+                rec["status"], rec["reason"] = "lost", errors.short_message(e, same_line=rec["line"])
+                continue
+            except ResignSignal as r:
+                reason = errors.t(errors.UI, "resigned")
+                if r.reason is not None:
+                    reason += ": " + fmt(r.reason)
+                rec["status"], rec["reason"] = "lost", reason
+                continue
+            except (ReturnSignal, BreakSignal, ContinueSignal):
+                rec["status"], game.won = "ok", True   # leaving the plan via return/break counts as a win
+                raise
+            if not ok:
+                rec["status"] = "lost"
+                rec["reason"] = errors.fill(errors.t(errors.UI, "returned_false"), {})
+                continue
+            rec["status"], game.won = "ok", True
+            break
+    finally:
+        scope.vars[node.name] = game          # the game record is always available for `inspect`
+    if not game.won:
+        if node.fallback is None:
+            e = err("plan_lost", node, name=node.name)
+            e.details = identity.review_lines(game)
+            raise e
+        game.fallback = True
+        exec_block(node.fallback, scope, ctx)
+
+
+def s_resign(node, scope, ctx):
+    raise ResignSignal(None if node.reason is None else ev(node.reason, scope, ctx))
+
+
 def s_return(node, scope, ctx):
     raise ReturnSignal(None if node.value is None else ev(node.value, scope, ctx))
 
@@ -207,7 +262,7 @@ STATEMENTS = {
     "Let": s_let, "Assign": s_assign, "If": s_if, "While": s_while, "For": s_for,
     "Repeat": s_repeat, "Func": s_func, "Return": s_return, "Break": s_break,
     "Continue": s_continue, "Say": s_say, "Inspect": s_inspect, "Use": s_use,
-    "ExprStmt": s_expr,
+    "ExprStmt": s_expr, "Plan": s_plan, "Resign": s_resign,
 }
 
 
@@ -429,12 +484,36 @@ EXPRESSIONS = {
 
 # --- running a program -----------------------------------------------------------
 
-def detect_lang(source, lexres=None):
-    if lexres is not None and lexres.counts["en"] > lexres.counts["ru"]:
-        return "en"
-    if lexres is None and not any("а" <= c.lower() <= "я" or c in "ёЁ" for c in source):
-        return "en"
-    return "ru"
+def code_lang(source, lexres=None):
+    """The language the program is written in, by its keywords. None if it can't tell."""
+    if lexres is not None:
+        if lexres.counts["en"] != lexres.counts["ru"]:
+            return "en" if lexres.counts["en"] > lexres.counts["ru"] else "ru"
+        return None
+    return "ru" if any("а" <= c.lower() <= "я" or c in "ёЁ" for c in source) else None
+
+
+def system_lang():
+    """The language of the person at the keyboard: QUEEN_LANG, then the system locale."""
+    v = os.environ.get("QUEEN_LANG", "").lower()
+    if v in LANG_CODES:
+        return v
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        v = os.environ.get(var, "")
+        if v:
+            code = v[:2].lower()
+            return code if code in LANG_CODES else None
+    return None
+
+
+def choose_langs(source, lexres, lang, keep_display):
+    """DISPLAY follows the program (so its output never depends on who runs it);
+    LANG (messages for the human) follows --lang, then the system, then the program."""
+    display = code_lang(source, lexres)
+    if display is None:
+        display = errors.DISPLAY if keep_display else ("ru" if code_lang(source) else "en")
+    errors.DISPLAY = display
+    errors.LANG = lang or system_lang() or display
 
 
 def report(e, source, filename):
@@ -443,16 +522,16 @@ def report(e, source, filename):
 
 def run_source(source, filename="<code>", lang=None, scope=None, ctx=None):
     """Runs QUEEN code. Returns True if everything went fine."""
-    source = source.lstrip("﻿")
+    source = source.lstrip("\ufeff")
     scope = scope or make_global_scope()
     ctx = ctx or Ctx()
     try:
         lexres = lex(source)
     except QueenError as e:
-        errors.LANG = lang or detect_lang(source)
+        choose_langs(source, None, lang, ctx.repl)
         report(e, source, filename)
         return False
-    errors.LANG = lang or detect_lang(source, lexres)
+    choose_langs(source, lexres, lang, ctx.repl)
     try:
         body = parse_tokens(lexres.tokens)
         exec_block(body, scope, ctx)

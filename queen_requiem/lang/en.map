@@ -27,6 +27,12 @@ times = times
 inspect = inspect
 use = use
 
+# --- plans (chess-style tactics) ---
+plan = plan
+move = move
+fail = fail
+resign = resign
+
 # --- Weathergirl (built-in functions) ---
 length = length | len
 split = split

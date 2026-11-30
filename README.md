@@ -14,7 +14,7 @@ The anti–Gold Experience Requiem: you **always** reach the truth of why you di
 
 | Name | What it is | Status |
 |---|---|---|
-| **Queen Requiem** | the language | v0.1 ✅ |
+| **Queen Requiem** | the language | v0.2 ✅ |
 | **KING** | the engine that runs your code | v0: tree-walker ✅ → later a bytecode VM |
 | **Weathergirl** | the standard library | core ✅, `window`/`sound`/`files` later |
 | **identity** | the magnifying glass: shows what any value is made of | ✅ |
@@ -73,6 +73,24 @@ func add(a, b):
 inspect "aboba"                  # look under the hood: letters → codes → bytes
 ```
 
+### The signature move: plans ♛
+
+Say *what* you want as a list of moves. QUEEN plays them in order; a move fails if it crashes,
+gives `false`, or `resign`s. The first move that works wins. `inspect` shows the game review.
+
+```
+plan get_food:
+    move: buy("pizza")
+    move: "bread" in fridge
+    move:
+        if wallet < 5: resign "too poor"
+        go_shopping()
+    fail:
+        say "starving tonight"
+
+inspect get_food      # move 1 ✗ (why), move 2 ✗ returned false, move 3 ✓ ...
+```
+
 Loops support `break` and `continue`. Logic: `and`, `or`, `not`, `in`, `not in`.
 Values: `true`, `false`, `nothing`. Numbers: `+ - * / % **`.
 Text: `+` joins, `*` repeats (`"a" * 3` → `aaa`). Lists: `[1, 2, 3]`, `list[0]` (numbering starts at 0, `list[-1]` is the last).
@@ -83,7 +101,14 @@ Built-in functions (Weathergirl): `length`, `split`, `join`, `number`, `text`, `
 ## Languages
 
 Every human language is just a dictionary in `queen_requiem/lang/*.map` on top of the English core.
-All dictionaries work at once, so you can mix languages. Show the same program in another language:
+All dictionaries work at once, so you can mix languages. Error messages follow *your* language
+(`--lang`, `QUEEN_LANG`, or the system locale); what the program prints follows the program.
+
+**Want to code in your native language?** A language pack is ~40 lines. Go ahead, make one.
+Just don't whine afterwards about switching keyboard layouts for every bracket and keywords that can't
+decline nouns. We warned you. 😏 (Russian ships as an example: `для каждого пункт в покупки:`.)
+
+Show the same program in another language:
 
 ```bash
 ./queen show examples/02_покупки.qn --to en
@@ -101,12 +126,15 @@ All dictionaries work at once, so you can mix languages. Show the same program i
 
 - 📜 [Language specification (EN)](docs/spec.en.md) · [Спецификация (RU)](docs/spec.ru.md)
 - The English and Russian editions have identical section numbers (§). English is normative.
+- 🧠 [Decisions log](docs/decisions.md) — why things are the way they are
 
 ## Roadmap
 
 1. ~~Core: variables, conditions, loops, functions, teacher-style errors, inspect~~ ✅ v0.1
-2. Dictionaries (`{"name": "Hronos"}`), files
-3. `use window` — graphics via raylib, mini-games
-4. KING v1: bytecode and a virtual machine
-5. A bridge to C libraries and an `unsafe` block with manual memory
-6. BRAIN — JIT. Someday. The Queen is patient.
+2. ~~Plans: moves, fail, resign, game review~~ ✅ v0.2
+3. Watchers and tactics (`when` rules), goals (`find … where …`)
+4. Dictionaries (`{"name": "Hronos"}`), files
+5. `use window` — graphics via raylib, mini-games
+6. KING v1: bytecode and a virtual machine
+7. A bridge to C libraries and an `unsafe` block with manual memory
+8. BRAIN — JIT. Someday. The Queen is patient.
