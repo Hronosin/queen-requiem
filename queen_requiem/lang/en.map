@@ -1,0 +1,45 @@
+# Queen Requiem — English keywords (canonical)
+# Format:  canonical = word | another word
+# The left side is what the KING engine understands.
+# The right side is what you are allowed to type.
+
+# --- keywords ---
+let = let
+if = if
+else = else
+while = while
+for = for each | for
+in = in
+not = not
+and = and
+or = or
+true = true | yes
+false = false | no
+nothing = nothing
+func = func
+return = return
+break = break
+continue = continue
+say = say
+ask = ask
+repeat = repeat
+times = times
+inspect = inspect
+use = use
+
+# --- Weathergirl (built-in functions) ---
+length = length | len
+split = split
+join = join
+number = number
+text = text
+random = random
+push = push | add
+remove = remove
+range = range
+round = round
+type = type
+wait = wait
+min = min
+max = max
+sum = sum

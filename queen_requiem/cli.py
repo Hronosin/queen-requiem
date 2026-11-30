@@ -1,0 +1,136 @@
+"""The `queen` command."""
+
+import os
+import sys
+
+from . import errors
+from .errors import QueenError
+from .king import Ctx, make_global_scope, run_source
+from .translate import translate
+
+VERSION = "0.1.0"
+
+USAGE_RU = """👑 Queen Requiem v{v} — движок KING, библиотека Weathergirl
+
+  queen                       интерактивный режим (пробовать команды по одной)
+  queen файл.qn               запустить программу
+  queen run файл.qn           то же самое
+  queen show файл.qn --to en  показать программу на другом языке (en / ru)
+  queen version               версия
+
+  --lang en|ru                язык сообщений об ошибках (по умолчанию — как в коде)
+"""
+
+USAGE_EN = """👑 Queen Requiem v{v} — KING engine, Weathergirl stdlib
+
+  queen                       interactive mode (try commands one by one)
+  queen file.qn               run a program
+  queen run file.qn           same thing
+  queen show file.qn --to ru  show a program in another language (en / ru)
+  queen version               version
+
+  --lang en|ru                language of error messages (default: same as the code)
+"""
+
+
+def _read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().lstrip("﻿")
+    except FileNotFoundError:
+        msg = f"💀 Файл не найден: {path}" if errors.LANG == "ru" else f"💀 File not found: {path}"
+        print(msg, file=sys.stderr)
+    except UnicodeDecodeError:
+        msg = (f"💀 Файл {path} не в кодировке UTF-8." if errors.LANG == "ru"
+               else f"💀 File {path} is not UTF-8.")
+        print(msg, file=sys.stderr)
+    return None
+
+
+def _take_flag(args, name):
+    if name in args:
+        i = args.index(name)
+        if i + 1 < len(args):
+            value = args[i + 1]
+            del args[i:i + 2]
+            return value
+        del args[i]
+    return None
+
+
+def repl(lang):
+    try:
+        import readline  # noqa: F401  (arrow keys and history)
+    except ImportError:
+        pass
+    ru = lang != "en"
+    print(f"👑 Queen Requiem v{VERSION}. " + ("Пиши команды. Выход — «выход» или Ctrl+D." if ru
+                                              else "Type commands. Quit with 'exit' or Ctrl+D."))
+    print("   " + ("Блок (после ':') заканчивается пустой строкой." if ru
+                   else "A block (after ':') ends with an empty line."))
+    scope, ctx = make_global_scope(), Ctx(repl=True)
+    while True:
+        try:
+            line = input("👑 ")
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if line.strip() in ("выход", "exit", "quit"):
+            return 0
+        if not line.strip():
+            continue
+        chunk = [line]
+        if line.rstrip().endswith(":"):
+            while True:
+                try:
+                    more = input(".. ")
+                except (EOFError, KeyboardInterrupt):
+                    print()
+                    break
+                if not more.strip():
+                    break
+                chunk.append(more)
+        run_source("\n".join(chunk), "<repl>", lang=lang, scope=scope, ctx=ctx)
+
+
+def main(argv):
+    args = list(argv)
+    lang = _take_flag(args, "--lang")
+    to = _take_flag(args, "--to")
+    if lang:
+        errors.LANG = lang
+
+    if not args:
+        return repl(lang)
+
+    cmd = args[0]
+    if cmd in ("help", "-h", "--help", "помощь"):
+        print((USAGE_EN if lang == "en" else USAGE_RU).format(v=VERSION))
+        return 0
+    if cmd in ("version", "--version", "-v"):
+        print(f"Queen Requiem {VERSION} (KING tree-walker, Weathergirl core)")
+        return 0
+    if cmd == "show":
+        if len(args) < 2:
+            print("queen show файл.qn --to en|ru", file=sys.stderr)
+            return 2
+        source = _read(args[1])
+        if source is None:
+            return 1
+        try:
+            print(translate(source, to or "en"), end="")
+        except QueenError as e:
+            print(errors.render(e, source, args[1]), file=sys.stderr)
+            return 1
+        return 0
+    if cmd == "run":
+        args = args[1:]
+        if not args:
+            print("queen run файл.qn", file=sys.stderr)
+            return 2
+
+    path = args[0]
+    source = _read(path)
+    if source is None:
+        return 1
+    return 0 if run_source(source, os.path.basename(path), lang=lang) else 1

@@ -1,0 +1,303 @@
+"""Teacher-style errors. Every error says what happened, where, and what to try.
+Runtime errors also come with an autopsy: what was in memory at the moment of death."""
+
+import os
+import sys
+
+LANG = "ru"   # language of messages; set by the runner
+
+
+class QueenError(Exception):
+    def __init__(self, key, line=None, col=None, length=1, hints=None, **params):
+        super().__init__(key)
+        self.key = key
+        self.line = line
+        self.col = col
+        self.length = max(1, length or 1)
+        self.hints = hints  # list of (hint_key, params) or None -> default hint
+        self.params = params
+        self.scope = None   # filled in by KING at the moment of death
+        self.stack = None
+
+
+# key: (ru, en)
+MSG = {
+    # --- lexer / parser ---
+    "unknown_char": ("Непонятный символ {ch}. Я не знаю, что он значит в коде.",
+                     "Unknown character {ch}. It means nothing to me in code."),
+    "unclosed_string": ("Текст начался с кавычки, но так и не закрылся до конца строки.",
+                        "A text started with a quote but never closed before the end of the line."),
+    "mixed_indent": ("В отступе смешаны пробелы и табы. Для меня они разные, даже если на экране выглядят одинаково.",
+                     "Spaces and tabs are mixed in this indent. They look the same to you, not to me."),
+    "bad_dedent": ("Отступ не совпадает ни с одним уровнем выше — не понимаю, к какому блоку относится строка.",
+                   "This indent doesn't match any level above, so I can't tell which block the line belongs to."),
+    "unexpected_indent": ("Тут лишний отступ. Отступ нужен только внутри блока — после строки с двоеточием ':'.",
+                          "Unexpected indent. Indents only go inside a block, after a line ending with ':'."),
+    "unexpected_close": ("Закрывающая скобка {ch}, но её никто не открывал.",
+                         "Closing bracket {ch}, but nobody opened it."),
+    "bracket_mismatch": ("Скобка {open} (открыта на строке {oline}) закрывается скобкой {close}. Пары такие: ( ) и [ ].",
+                         "Bracket {open} (opened on line {oline}) is closed with {close}. Pairs are ( ) and [ ]."),
+    "unclosed_bracket": ("Скобка {open} открылась здесь и так и не закрылась.",
+                         "Bracket {open} opened here and never closed."),
+    "let_needs_name": ("После «{kw}» должно идти имя — как назвать то, что запоминаем.",
+                       "After '{kw}' there must be a name for the thing you remember."),
+    "let_needs_eq": ("После имени «{name}» нужен знак = и значение.",
+                     "After the name '{name}' there must be = and a value."),
+    "missing_colon": ("Тут должно быть двоеточие ':' — оно говорит «дальше идёт блок команд».",
+                      "A colon ':' is expected here — it means 'a block of commands follows'."),
+    "expected_block": ("После двоеточия должен идти блок команд с отступом, а его нет.",
+                       "After a colon there must be an indented block of commands, but there isn't."),
+    "extra_stuff": ("Строка должна была закончиться, но тут ещё что-то есть: «{got}».",
+                    "The line should have ended, but there's something more: '{got}'."),
+    "expr_cut": ("Строка оборвалась на полуслове — тут ожидалось значение.",
+                 "The line was cut short — a value was expected here."),
+    "expected_value": ("Ожидалось значение (число, текст, имя, список...), а тут «{got}».",
+                       "Expected a value (number, text, name, list...), got '{got}'."),
+    "kw_not_value": ("«{word}» — служебное слово, его нельзя использовать как значение или имя.",
+                     "'{word}' is a keyword; it can't be used as a value or a name."),
+    "for_needs_name": ("После «{kw}» нужно имя для текущего элемента.",
+                       "After '{kw}' there must be a name for the current item."),
+    "for_needs_in": ("Тут нужно слово «{IN}»: «{FOR} Х {IN} чём-то».",
+                     "The word '{IN}' is needed here: '{FOR} X {IN} something'."),
+    "func_needs_name": ("После «{kw}» нужно имя функции.", "After '{kw}' there must be a function name."),
+    "func_needs_paren": ("После имени функции нужны скобки со списком параметров, даже пустые: {name}()",
+                         "A function name must be followed by parameters in brackets, even empty: {name}()"),
+    "param_needs_name": ("Параметр функции должен быть именем.", "A function parameter must be a name."),
+    "expected_close": ("Тут ожидалась «{ch}». Может, пропущена запятая между значениями?",
+                       "Expected '{ch}' here. Maybe a comma between values is missing?"),
+    "return_outside": ("«{kw}» можно писать только внутри функции.", "'{kw}' only works inside a function."),
+    "break_outside": ("«{kw}» работает только внутри цикла.", "'{kw}' only works inside a loop."),
+    "continue_outside": ("«{kw}» работает только внутри цикла.", "'{kw}' only works inside a loop."),
+    "else_without_if": ("«{kw}» без «{IF}» — не к чему его привязать.",
+                        "'{kw}' without '{IF}' — nothing to attach it to."),
+    "bad_target": ("Присвоить значение можно только переменной или элементу списка.",
+                   "You can only assign to a variable or a list item."),
+    "interp_bad": ("Внутри {{...}} в тексте должно быть нормальное выражение, а тут: «{code}».",
+                   "Inside {{...}} in a text there must be a valid expression, got: '{code}'."),
+    "interp_unclosed": ("В тексте открыта «{{», но не закрыта «}}».",
+                        "A '{{' was opened in the text but never closed with '}}'."),
+    "use_needs_name": ("После «{kw}» нужно имя модуля.", "After '{kw}' there must be a module name."),
+
+    # --- runtime ---
+    "not_found": ("Я не знаю, что такое «{name}». Такой переменной или функции нет.",
+                  "I don't know what '{name}' is. There's no such variable or function."),
+    "not_remembered": ("Переменная «{name}» ещё не запомнена, а ты уже пытаешься её изменить.",
+                       "Variable '{name}' was never remembered, but you're trying to change it."),
+    "assign_builtin": ("«{name}» — встроенная функция из Weathergirl, просто так её не перезаписать.",
+                       "'{name}' is a built-in Weathergirl function; you can't just overwrite it."),
+    "need_bool": ("Тут нужен ответ «{T}» или «{F}», а получилось {type}: {val}.",
+                  "A '{T}' or '{F}' answer is needed here, but got {type}: {val}."),
+    "type_mix": ("Не могу сделать {a_type} {op} {b_type}:  {a} {op} {b}",
+                 "Can't do {a_type} {op} {b_type}:  {a} {op} {b}"),
+    "neg_bad": ("Минус можно поставить только перед числом, а тут {type}: {val}.",
+                "A minus only goes before a number, got {type}: {val}."),
+    "cant_compare": ("Нельзя сравнить {a_type} и {b_type} через {op}.",
+                     "Can't compare {a_type} and {b_type} with {op}."),
+    "div_zero": ("Деление на ноль. Даже королева на такое не способна.",
+                 "Division by zero. Not even the Queen can do that."),
+    "not_iterable": ("Тут нужен список или текст, а пришло значение типа «{type}».",
+                     "A list or a text is needed here, got a {type}."),
+    "repeat_bad": ("Повторить можно только целое неотрицательное число раз, а тут {val}.",
+                   "Repeat needs a whole non-negative number of times, got {val}."),
+    "not_indexable": ("У значения типа «{type}» нельзя взять элемент по номеру через [ ].",
+                      "You can't take an item by number with [ ] from a {type}."),
+    "index_type": ("Номер элемента должен быть целым числом, а тут {type}: {val}.",
+                   "An item number must be a whole number, got {type}: {val}."),
+    "index_range": ("Элемента с номером [{idx}] нет — всего элементов {n}.",
+                    "There's no item [{idx}] — there are only {n} items."),
+    "text_immutable": ("Текст нельзя менять по одной букве.", "Text can't be changed letter by letter."),
+    "not_callable": ("«{name}» — это {type}, а не функция. Вызвать через ( ) нельзя.",
+                     "'{name}' is a {type}, not a function. It can't be called with ( )."),
+    "func_arity": ("Функция «{name}» ждёт значений: {want} ({params}), а получила: {got}.",
+                   "Function '{name}' expects {want} value(s) ({params}), got {got}."),
+    "builtin_arity": ("«{name}» принимает значений: {want}, а получила: {got}.",
+                      "'{name}' takes {want} value(s), got {got}."),
+    "bad_arg": ("«{fn}»: значение №{n} должно быть {want}, а пришло {got}: {val}.",
+                "'{fn}': value #{n} must be {want}, got {got}: {val}."),
+    "not_a_number": ("Текст «{text}» не похож на число.", "The text '{text}' doesn't look like a number."),
+    "remove_missing": ("В списке нет значения {val} — убирать нечего.",
+                       "The list has no {val} — nothing to remove."),
+    "empty_choice": ("Нельзя выбрать случайный элемент из пустого списка.",
+                     "Can't pick a random item from an empty list."),
+    "too_deep": ("Слишком глубокая рекурсия — функция вызывает саму себя без конца.",
+                 "Recursion is too deep — a function keeps calling itself forever."),
+    "module_unknown": ("Модуля «{name}» в Weathergirl нет. Есть: {list}.",
+                       "Weathergirl has no module '{name}'. Available: {list}."),
+    "module_not_ready": ("Модуль «{name}» пока не готов — он появится в следующих версиях.",
+                         "Module '{name}' isn't ready yet — it's coming in future versions."),
+    "internal": ("Это не твоя ошибка, а баг внутри самого QUEEN: {msg}",
+                 "This isn't your fault, it's a bug inside QUEEN itself: {msg}"),
+}
+
+HINT = {
+    "unknown_char": ("Если это часть текста — возьми его в кавычки: \"...\"",
+                     "If it's meant as text, put it in quotes: \"...\""),
+    "unclosed_string": ("Добавь закрывающую кавычку {q} в конце текста.",
+                        "Add the closing quote {q} at the end of the text."),
+    "mixed_indent": ("Выбери что-то одно — лучше 4 пробела.", "Pick one — 4 spaces is best."),
+    "bad_dedent": ("Выровняй строку по началу блока, к которому она относится.",
+                   "Align the line with the start of the block it belongs to."),
+    "unexpected_indent": ("Убери пробелы в начале строки.", "Remove the spaces at the start of the line."),
+    "unexpected_close": ("Проверь пары скобок или убери лишнюю.", "Check bracket pairs or remove the extra one."),
+    "unclosed_bracket": ("Добавь закрывающую {close}.", "Add the closing {close}."),
+    "let_needs_name": ("Например: {LET} счёт = 0", "For example: {LET} score = 0"),
+    "let_needs_eq": ("Вот так: {LET} {name} = ...", "Like this: {LET} {name} = ..."),
+    "missing_colon": ("Поставь ':' в конце строки с условием, циклом или функцией.",
+                      "Put ':' at the end of the line with the condition, loop or function."),
+    "expected_block": ("Добавь под этой строкой хотя бы одну строку с отступом (4 пробела).",
+                       "Add at least one line indented with 4 spaces below this one."),
+    "extra_stuff": ("Может, пропущена запятая, + или кавычка?", "Maybe a comma, + or quote is missing?"),
+    "expr_cut": ("Допиши, что должно стоять дальше.", "Finish the line with a value."),
+    "kw_not_value": ("Если это имя — придумай другое, например «{word}_».",
+                     "If it's a name, pick another, e.g. '{word}_'."),
+    "for_needs_name": ("Вот так: {FOR} пункт {IN} список:", "Like this: {FOR} item {IN} list:"),
+    "for_needs_in": ("Вот так: {FOR} пункт {IN} список:", "Like this: {FOR} item {IN} list:"),
+    "else_without_if": ("«{kw}» должен стоять сразу после блока «{IF}», на том же уровне отступа.",
+                        "'{kw}' must come right after an '{IF}' block, at the same indent."),
+    "interp_unclosed": ("Если нужна просто фигурная скобка — напиши её дважды: {{{{",
+                        "If you just need a curly brace, write it twice: {{{{"),
+    "not_remembered": ("Сначала создай её: {LET} {name} = ...", "Create it first: {LET} {name} = ..."),
+    "assign_builtin": ("Хочешь своё значение с таким именем — {LET} {name} = ...",
+                       "Want your own value with that name — {LET} {name} = ..."),
+    "need_bool": ("Сравни с чем-нибудь, например: x > 0  или  x = \"да\"",
+                  "Compare it with something, e.g.: x > 0  or  x = \"yes\""),
+    "div_zero": ("Проверь делитель заранее: {IF} делитель != 0: ...",
+                 "Check the divisor first: {IF} divisor != 0: ..."),
+    "not_iterable": ("Чтобы пройти по числам: {FOR} i {IN} {RANGE}(1, 10):",
+                     "To loop over numbers: {FOR} i {IN} {RANGE}(1, 10):"),
+    "index_range": ("Нумерация с 0: первый — [0], последний — [{last}].",
+                    "Numbering starts at 0: first is [0], last is [{last}]."),
+    "text_immutable": ("Собери новый текст вместо старого, например через +.",
+                       "Build a new text instead, e.g. with +."),
+    "not_a_number": ("Число выглядит так: 42, -7, 3.14 или 3,14", "A number looks like: 42, -7, 3.14"),
+    "too_deep": ("Проверь, что у рекурсии есть условие остановки ({RETURN} раньше нового вызова).",
+                 "Make sure the recursion has a stop condition ({RETURN} before calling again)."),
+    "internal": ("Запусти с QUEEN_DEBUG=1, чтобы увидеть подробности.",
+                 "Run with QUEEN_DEBUG=1 to see details."),
+    # extra hints used dynamically
+    "did_you_mean": ("Может, ты имел в виду «{s}»?", "Did you mean '{s}'?"),
+    "yo_hint": ("Похоже на «{s}» — проверь букву ё/е.", "Looks like '{s}' — check ё/е."),
+    "maybe_new": ("Если это новая переменная, создай её: {LET} {name} = ...",
+                  "If it's a new variable, create it: {LET} {name} = ..."),
+    "numeric_text": ("Похоже, тут число, записанное как текст (например, ответ от «{ASK}»). Преврати его: {NUM}(...)",
+                     "Looks like a number stored as text (e.g. from '{ASK}'). Convert it: {NUM}(...)"),
+    "text_join": ("Чтобы приклеить число к тексту: {TXT}(x), или прямо внутри текста: \"очки: {{x}}\"",
+                  "To glue a number to text: {TXT}(x), or inside the text: \"score: {{x}}\""),
+    "list_bool": ("Для списка обычно проверяют длину: {LEN}(x) > 0", "For a list, usually check: {LEN}(x) > 0"),
+    "index_empty": ("Он вообще пустой.", "It's completely empty."),
+    "range_hint": ("Для чисел подряд есть {RANGE}(от, до).", "For numbers in a row use {RANGE}(from, to)."),
+}
+
+UI = {
+    "error": ("💀 Ошибка", "💀 Error"),
+    "line": ("строка", "line"),
+    "autopsy": ("🔬 Вскрытие — что лежало в памяти в момент смерти:",
+                "🔬 Autopsy — what was in memory at the moment of death:"),
+    "autopsy_empty": ("(память была пуста)", "(memory was empty)"),
+    "path": ("📜 Путь до смерти:", "📜 Path to death:"),
+    "main": ("главная программа", "main program"),
+    "from_line": ("вызвана на строке", "called on line"),
+    "interrupted": ("⏹  Остановлено по Ctrl+C. Королева отступила.", "⏹  Stopped with Ctrl+C. The Queen retreats."),
+    "more_vars": ("... и ещё {n}", "... and {n} more"),
+}
+
+
+def t(table, key):
+    pair = table[key]
+    return pair[0] if LANG == "ru" else pair[1]
+
+
+class _Safe(dict):
+    def __missing__(self, key):
+        return "{" + key + "}"
+
+
+def keyword_params():
+    from .langs import word_for
+    code = LANG
+    return {
+        "LET": word_for("let", code), "FOR": word_for("for", code), "IN": word_for("in", code),
+        "IF": word_for("if", code), "RETURN": word_for("return", code), "ASK": word_for("ask", code),
+        "T": word_for("true", code), "F": word_for("false", code),
+        "RANGE": word_for("range", code), "NUM": word_for("number", code),
+        "TXT": word_for("text", code), "LEN": word_for("length", code),
+    }
+
+
+def fill(template, params):
+    p = _Safe(keyword_params())
+    p.update(params)
+    return template.format_map(p)
+
+
+def _color(code, s, on):
+    return f"\033[{code}m{s}\033[0m" if on else s
+
+
+def render(err, source, filename, color=None):
+    """Builds the full human-readable error report."""
+    from .values import fmt
+    if color is None:
+        color = sys.stderr.isatty() and not os.environ.get("NO_COLOR")
+    out = []
+    head = t(UI, "error")
+    if err.line:
+        head += f" — {filename}, {t(UI, 'line')} {err.line}"
+    out.append(_color("1;31", head, color))
+
+    lines = source.split("\n") if source else []
+    if err.line and 1 <= err.line <= len(lines):
+        code = lines[err.line - 1].rstrip("\r").replace("\t", "    ")
+        num = str(err.line)
+        out.append(f"  {num} │ {code}")
+        if err.col:
+            pad = " " * (len(num) + 3 + err.col - 1)
+            out.append(_color("31", "  " + pad + "^" * err.length, color))
+
+    msg = fill(t(MSG, err.key), err.params) if err.key in MSG else err.key
+    out.append("  " + msg)
+
+    hints = err.hints
+    if hints is None:
+        hints = [(err.key, {})] if err.key in HINT else []
+    for hkey, hp in hints:
+        params = dict(err.params)
+        params.update(hp)
+        out.append(_color("33", "  💡 " + fill(t(HINT, hkey), params), color))
+
+    if err.scope is not None:
+        shown = []
+        s = err.scope
+        seen = set()
+        while s is not None and s.name != "builtins":
+            for name, val in s.vars.items():
+                if name not in seen:
+                    seen.add(name)
+                    shown.append((name, val))
+            s = s.parent
+        if shown or err.stack:
+            out.append("")
+            out.append(_color("36", "  " + t(UI, "autopsy"), color))
+        if not shown and err.stack:
+            out.append("     " + t(UI, "autopsy_empty"))
+        for name, val in shown[:12]:
+            v = fmt(val, nested=True)
+            if len(v) > 60:
+                v = v[:57] + "..."
+            out.append(f"     {name} = {v}")
+        if len(shown) > 12:
+            out.append("     " + t(UI, "more_vars").format(n=len(shown) - 12))
+        if err.stack:
+            # collapse repeats: f → f → f → f  becomes  f ×4
+            steps = []
+            for n, ln in err.stack:
+                label = f"{n} ({t(UI, 'from_line')} {ln})"
+                if steps and steps[-1][0] == label:
+                    steps[-1][1] += 1
+                else:
+                    steps.append([label, 1])
+            parts = [t(UI, "main")] + [lab if k == 1 else f"{lab} ×{k}" for lab, k in steps]
+            if len(parts) > 8:
+                parts = parts[:3] + ["…"] + parts[-4:]
+            out.append(_color("36", "  " + t(UI, "path") + " " + " → ".join(parts), color))
+    return "\n".join(out)

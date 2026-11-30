@@ -1,0 +1,15 @@
+# The same language, English keywords. Try:  queen show 07_hello_en.qn --to ru
+
+let fruits = ["apple", "banana", "cherry"]
+
+for each fruit in fruits:
+    if fruit != "banana":
+        say "I like {fruit}"
+    else:
+        say "Bananas are suspicious."
+
+let total = 0
+repeat 5 times:
+    total += 2
+say "total =", total
+inspect 0.1 + 0.2

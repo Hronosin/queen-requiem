@@ -1,0 +1,472 @@
+"""KING — the engine. v0 is a simple tree-walking interpreter: slow, dumb, reliable.
+Later it becomes a bytecode VM, and BRAIN (JIT) sits on top of it."""
+
+import difflib
+import os
+import sys
+import traceback
+
+from . import errors, identity, weathergirl
+from .errors import QueenError
+from .langs import word_for
+from .lexer import lex
+from .parser import parse_tokens
+from .values import Builtin, Func, deep_eq, fmt, is_int, is_num, type_key, type_name
+
+MAX_DEPTH = 400
+sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
+
+
+class ReturnSignal(Exception):
+    def __init__(self, value):
+        self.value = value
+
+
+class BreakSignal(Exception):
+    pass
+
+
+class ContinueSignal(Exception):
+    pass
+
+
+class Scope:
+    def __init__(self, parent=None, name="main"):
+        self.vars = {}
+        self.parent = parent
+        self.name = name
+
+    def find(self, name):
+        s = self
+        while s is not None:
+            if name in s.vars:
+                return s
+            s = s.parent
+        return None
+
+    def all_names(self):
+        names, s = set(), self
+        while s is not None:
+            names.update(s.vars)
+            s = s.parent
+        return names
+
+
+class Ctx:
+    def __init__(self, repl=False):
+        self.stack = []     # (function name, line it was called from)
+        self.repl = repl
+
+
+def make_global_scope():
+    builtins = Scope(name="builtins")
+    weathergirl.install(builtins)
+    return Scope(parent=builtins, name="main")
+
+
+def err(key, node, hints=None, **params):
+    return QueenError(key, node.line, node.col, length=node.length, hints=hints, **params)
+
+
+# --- statements ----------------------------------------------------------------
+
+def exec_block(stmts, scope, ctx):
+    for s in stmts:
+        exec_stmt(s, scope, ctx)
+
+
+def exec_stmt(node, scope, ctx):
+    try:
+        STATEMENTS[node.kind](node, scope, ctx)
+    except QueenError as e:
+        if e.scope is None:          # the moment of death: remember what was in memory
+            e.scope = scope
+            e.stack = list(ctx.stack)
+        raise
+
+
+def s_let(node, scope, ctx):
+    scope.vars[node.name] = ev(node.value, scope, ctx)
+
+
+def s_assign(node, scope, ctx):
+    tgt = node.target
+    if tgt.kind == "Name":
+        owner = scope.find(tgt.name)
+        if owner is None:
+            hints = [h for h in name_hints(tgt.name, scope) if h[0] != "maybe_new"]
+            raise err("not_remembered", tgt, hints=hints + [("not_remembered", {})], name=tgt.name)
+        if owner.name == "builtins":
+            raise err("assign_builtin", tgt, name=tgt.name)
+        if node.op == "=":
+            val = ev(node.value, scope, ctx)
+        else:
+            val = binop(node.op[0], owner.vars[tgt.name], ev(node.value, scope, ctx), node)
+        owner.vars[tgt.name] = val
+        return
+    obj = ev(tgt.obj, scope, ctx)
+    idx = ev(tgt.index, scope, ctx)
+    if isinstance(obj, str):
+        raise err("text_immutable", tgt)
+    i = check_index(obj, idx, tgt)
+    if node.op == "=":
+        obj[i] = ev(node.value, scope, ctx)
+    else:
+        obj[i] = binop(node.op[0], obj[i], ev(node.value, scope, ctx), node)
+
+
+def s_if(node, scope, ctx):
+    if need_bool(ev(node.cond, scope, ctx), node.cond):
+        exec_block(node.body, scope, ctx)
+    elif node.orelse:
+        exec_block(node.orelse, scope, ctx)
+
+
+def run_loop_body(body, scope, ctx):
+    """Returns False if the loop must stop (break)."""
+    try:
+        exec_block(body, scope, ctx)
+    except BreakSignal:
+        return False
+    except ContinueSignal:
+        pass
+    return True
+
+
+def s_while(node, scope, ctx):
+    while need_bool(ev(node.cond, scope, ctx), node.cond):
+        if not run_loop_body(node.body, scope, ctx):
+            break
+
+
+def s_for(node, scope, ctx):
+    it = ev(node.iterable, scope, ctx)
+    if isinstance(it, (str, list)):
+        items = list(it)          # a copy: changing the list inside the loop is safe
+    else:
+        hints = [("not_iterable", {})]
+        raise err("not_iterable", node.iterable, hints=hints, type=type_name(it))
+    for x in items:
+        scope.vars[node.var] = x
+        if not run_loop_body(node.body, scope, ctx):
+            break
+
+
+def s_repeat(node, scope, ctx):
+    n = ev(node.count, scope, ctx)
+    if isinstance(n, float) and n.is_integer():
+        n = int(n)
+    if not is_int(n) or n < 0:
+        raise err("repeat_bad", node.count, val=fmt(n, nested=True))
+    for _ in range(n):
+        if not run_loop_body(node.body, scope, ctx):
+            break
+
+
+def s_func(node, scope, ctx):
+    scope.vars[node.name] = Func(node.name, node.params, node.body, scope)
+
+
+def s_return(node, scope, ctx):
+    raise ReturnSignal(None if node.value is None else ev(node.value, scope, ctx))
+
+
+def s_break(node, scope, ctx):
+    raise BreakSignal()
+
+
+def s_continue(node, scope, ctx):
+    raise ContinueSignal()
+
+
+def s_say(node, scope, ctx):
+    print(" ".join(fmt(ev(a, scope, ctx)) for a in node.args), flush=True)
+
+
+def s_inspect(node, scope, ctx):
+    print(identity.inspect(ev(node.expr, scope, ctx)), flush=True)
+
+
+def s_use(node, scope, ctx):
+    mod = weathergirl.MODULES.get(node.name.lower())
+    if mod is None:
+        names = sorted({k for k, v in weathergirl.MODULES.items()
+                        if (errors.LANG == "ru") == any("а" <= c <= "я" for c in k)})
+        raise err("module_unknown", node, name=node.name, list=", ".join(names))
+    if mod not in weathergirl.READY_MODULES:
+        raise err("module_not_ready", node, name=node.name)
+
+
+def s_expr(node, scope, ctx):
+    v = ev(node.expr, scope, ctx)
+    if ctx.repl and v is not None:      # in the REPL, show the result of an expression
+        print(fmt(v, nested=True))
+
+
+STATEMENTS = {
+    "Let": s_let, "Assign": s_assign, "If": s_if, "While": s_while, "For": s_for,
+    "Repeat": s_repeat, "Func": s_func, "Return": s_return, "Break": s_break,
+    "Continue": s_continue, "Say": s_say, "Inspect": s_inspect, "Use": s_use,
+    "ExprStmt": s_expr,
+}
+
+
+# --- expressions ---------------------------------------------------------------
+
+def ev(node, scope, ctx):
+    return EXPRESSIONS[node.kind](node, scope, ctx)
+
+
+def e_name(node, scope, ctx):
+    owner = scope.find(node.name)
+    if owner is None:
+        raise err("not_found", node, hints=name_hints(node.name, scope), name=node.name)
+    return owner.vars[node.name]
+
+
+def name_hints(name, scope):
+    names = scope.all_names()
+    hints = []
+    flat = name.replace("ё", "е").replace("Ё", "Е")
+    for n in names:
+        if n != name and n.replace("ё", "е").replace("Ё", "Е") == flat:
+            return [("yo_hint", {"s": n})]
+    close = difflib.get_close_matches(name, list(names), n=1, cutoff=0.7)
+    if close:
+        hints.append(("did_you_mean", {"s": close[0]}))
+    hints.append(("maybe_new", {}))
+    return hints
+
+
+def e_interp(node, scope, ctx):
+    return "".join(p if isinstance(p, str) else fmt(ev(p, scope, ctx)) for p in node.parts)
+
+
+def e_bin(node, scope, ctx):
+    a = ev(node.left, scope, ctx)
+    b = ev(node.right, scope, ctx)
+    op = node.op
+    if op == "==":
+        return deep_eq(a, b)
+    if op == "!=":
+        return not deep_eq(a, b)
+    if op in ("<", ">", "<=", ">="):
+        if not ((is_num(a) and is_num(b)) or (isinstance(a, str) and isinstance(b, str))):
+            raise err("cant_compare", node, a_type=type_name(a), b_type=type_name(b), op=op)
+        return {"<": a < b, ">": a > b, "<=": a <= b, ">=": a >= b}[op]
+    return binop(op, a, b, node)
+
+
+def looks_numeric(v):
+    if not isinstance(v, str):
+        return False
+    try:
+        float(v.strip().replace(",", "."))
+        return True
+    except ValueError:
+        return False
+
+
+def type_mix(op, a, b, node):
+    hints = []
+    if isinstance(a, str) or isinstance(b, str):
+        if looks_numeric(a) or looks_numeric(b):
+            hints.append(("numeric_text", {}))
+        if op == "+" and (is_num(a) or is_num(b)):
+            hints.append(("text_join", {}))
+    return err("type_mix", node, hints=hints, op=op, a_type=type_name(a), b_type=type_name(b),
+               a=fmt(a, nested=True), b=fmt(b, nested=True))
+
+
+def binop(op, a, b, node):
+    if op == "+":
+        if is_num(a) and is_num(b):
+            return a + b
+        if isinstance(a, str) and isinstance(b, str):
+            return a + b
+        if isinstance(a, list) and isinstance(b, list):
+            return a + b
+        raise type_mix(op, a, b, node)
+    if op == "*":
+        if isinstance(a, (str, list)) and is_int(b) and b >= 0:
+            return a * b
+        if isinstance(b, (str, list)) and is_int(a) and a >= 0:
+            return b * a
+    if not (is_num(a) and is_num(b)):
+        raise type_mix(op, a, b, node)
+    if op == "-":
+        return a - b
+    if op == "*":
+        return a * b
+    if op in ("/", "%") and b == 0:
+        raise err("div_zero", node)
+    if op == "/":
+        if is_int(a) and is_int(b) and a % b == 0:
+            return a // b
+        return a / b
+    if op == "%":
+        return a % b
+    if op == "**":
+        if a == 0 and b < 0:
+            raise err("div_zero", node)
+        return a ** b
+    raise err("internal", node, msg=f"unknown operator {op}")
+
+
+def need_bool(v, node):
+    if isinstance(v, bool):
+        return v
+    hints = [("need_bool", {})]
+    if isinstance(v, list):
+        hints = [("list_bool", {})]
+    raise err("need_bool", node, hints=hints, type=type_name(v), val=fmt(v, nested=True))
+
+
+def e_logic(node, scope, ctx):
+    a = need_bool(ev(node.left, scope, ctx), node.left)
+    if node.op == "and" and not a:
+        return False
+    if node.op == "or" and a:
+        return True
+    return need_bool(ev(node.right, scope, ctx), node.right)
+
+
+def e_not(node, scope, ctx):
+    return not need_bool(ev(node.expr, scope, ctx), node.expr)
+
+
+def e_neg(node, scope, ctx):
+    v = ev(node.expr, scope, ctx)
+    if not is_num(v):
+        raise err("neg_bad", node, type=type_name(v), val=fmt(v, nested=True))
+    return -v
+
+
+def e_in(node, scope, ctx):
+    item = ev(node.left, scope, ctx)
+    box = ev(node.right, scope, ctx)
+    if isinstance(box, list):
+        found = any(deep_eq(item, x) for x in box)
+    elif isinstance(box, str) and isinstance(item, str):
+        found = item in box
+    else:
+        raise err("not_iterable", node.right, type=type_name(box))
+    return found != node.negate
+
+
+def check_index(obj, idx, node):
+    if not isinstance(obj, (list, str)):
+        raise err("not_indexable", node, type=type_name(obj))
+    if isinstance(idx, float) and idx.is_integer():
+        idx = int(idx)
+    if not is_int(idx):
+        raise err("index_type", node, type=type_name(idx), val=fmt(idx, nested=True))
+    n = len(obj)
+    if not -n <= idx < n:
+        hints = [("index_empty", {})] if n == 0 else None
+        raise err("index_range", node, hints=hints, idx=idx, n=n, last=n - 1)
+    return idx
+
+
+def e_index(node, scope, ctx):
+    obj = ev(node.obj, scope, ctx)
+    idx = ev(node.index, scope, ctx)
+    return obj[check_index(obj, idx, node)]
+
+
+def e_call(node, scope, ctx):
+    f = ev(node.callee, scope, ctx)
+    args = [ev(a, scope, ctx) for a in node.args]
+    fname = node.callee.name if node.callee.kind == "Name" else "?"
+    return call_value(f, args, node, fname, ctx)
+
+
+def call_value(f, args, node, fname, ctx):
+    if isinstance(f, Builtin):
+        if not f.min_args <= len(args) <= f.max_args:
+            want = str(f.min_args) if f.min_args == f.max_args else f"{f.min_args}–{f.max_args}"
+            raise err("builtin_arity", node, name=fname, want=want, got=len(args))
+        return f.fn(args, node, fname)
+    if isinstance(f, Func):
+        if len(args) != len(f.params):
+            raise err("func_arity", node, name=f.name, want=len(f.params),
+                      params=", ".join(f.params) or "—", got=len(args))
+        if len(ctx.stack) >= MAX_DEPTH:
+            raise err("too_deep", node)
+        local = Scope(parent=f.closure, name=f.name)
+        for p, a in zip(f.params, args):
+            local.vars[p] = a
+        ctx.stack.append((f.name, node.line))
+        try:
+            exec_block(f.body, local, ctx)
+        except ReturnSignal as r:
+            return r.value
+        finally:
+            ctx.stack.pop()
+        return None
+    raise err("not_callable", node, name=fname, type=type_name(f))
+
+
+def e_ask(node, scope, ctx):
+    prompt = "" if node.prompt is None else fmt(ev(node.prompt, scope, ctx))
+    if prompt and not prompt.endswith(" "):
+        prompt += " "
+    try:
+        return input(prompt)
+    except EOFError:
+        return ""
+
+
+EXPRESSIONS = {
+    "Num": lambda n, s, c: n.value,
+    "Str": lambda n, s, c: n.value,
+    "Const": lambda n, s, c: n.value,
+    "List": lambda n, s, c: [ev(x, s, c) for x in n.items],
+    "Name": e_name, "Interp": e_interp, "Bin": e_bin, "Logic": e_logic, "Not": e_not,
+    "Neg": e_neg, "In": e_in, "Index": e_index, "Call": e_call, "Ask": e_ask,
+}
+
+
+# --- running a program -----------------------------------------------------------
+
+def detect_lang(source, lexres=None):
+    if lexres is not None and lexres.counts["en"] > lexres.counts["ru"]:
+        return "en"
+    if lexres is None and not any("а" <= c.lower() <= "я" or c in "ёЁ" for c in source):
+        return "en"
+    return "ru"
+
+
+def report(e, source, filename):
+    print(errors.render(e, source, filename), file=sys.stderr, flush=True)
+
+
+def run_source(source, filename="<code>", lang=None, scope=None, ctx=None):
+    """Runs QUEEN code. Returns True if everything went fine."""
+    source = source.lstrip("﻿")
+    scope = scope or make_global_scope()
+    ctx = ctx or Ctx()
+    try:
+        lexres = lex(source)
+    except QueenError as e:
+        errors.LANG = lang or detect_lang(source)
+        report(e, source, filename)
+        return False
+    errors.LANG = lang or detect_lang(source, lexres)
+    try:
+        body = parse_tokens(lexres.tokens)
+        exec_block(body, scope, ctx)
+        return True
+    except QueenError as e:
+        report(e, source, filename)
+    except RecursionError:
+        line = ctx.stack[-1][1] if ctx.stack else None
+        e = QueenError("too_deep", line, 1)
+        report(e, source, filename)
+    except KeyboardInterrupt:
+        print("\n" + errors.t(errors.UI, "interrupted"), file=sys.stderr)
+    except Exception as ex:   # a bug in QUEEN itself, not in the user's code
+        if os.environ.get("QUEEN_DEBUG"):
+            traceback.print_exc()
+        report(QueenError("internal", msg=f"{type(ex).__name__}: {ex}"), source, filename)
+    return False
