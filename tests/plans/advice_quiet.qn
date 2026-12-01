@@ -1,0 +1,5 @@
+# D-039: a move that fails on an unknown name is probably a typo, so the Queen says so
+let wallet = 3
+plan p:
+    move: by("pizza")
+    move: say "second move"

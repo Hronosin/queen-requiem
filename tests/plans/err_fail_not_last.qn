@@ -1,4 +1,4 @@
 plan p:
     move: 1
-    fail: say 2
+    else: say 2
     move: 3

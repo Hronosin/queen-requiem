@@ -1,6 +1,6 @@
 plan p:
     move: 1 / 0
-    move: false
+    move: need false
     move:
         say "third move works"
     move:

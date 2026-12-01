@@ -189,7 +189,8 @@ def fmt(v, nested=False, _depth=0, _seen=None):
         if v.won:
             state = f"✓ {word_for('move', lang)} {v.winning_move()}"
         else:
-            state = "✗ " + word_for("fail", lang)
+            pair = CATALOG["ui"]["game_lost"]
+            state = "✗ " + (pair[0] if lang == "ru" else pair[1])
         return f"<{tn('game', lang)} {v.name}: {state}>"
     if isinstance(v, Instance):
         inner = ", ".join(f"{k}: {fmt(x, True, _depth + 1, _seen)}" for k, x in v.fields.items())

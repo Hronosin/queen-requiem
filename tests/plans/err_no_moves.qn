@@ -1,2 +1,2 @@
 plan p:
-    fail: say 1
+    else: say 1

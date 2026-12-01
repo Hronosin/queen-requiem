@@ -1,0 +1,6 @@
+💀 Error — err_need_outside.qn, line 3
+  3 │ need x > 0
+      ^^^^
+  'need' only works inside a plan's move: it decides whether the move worked.
+  💡 Outside a plan, check with if: if condition: ...
+[exit 1]

@@ -566,3 +566,33 @@ compares full reports, hints included, and its generator makes typos on purpose:
 на Python в `lang/messages.*` (новая секция `[inspect]`); движок на C читает те же строки. Эталонные тесты переезд не
 изменил (176/176 с тремя новыми тестами на `--без-наставника`); движком на C проходят все тесты ошибок (64/64).
 `diff_run.py` теперь сравнивает отчёты целиком, с подсказками, а его генератор нарочно делает опечатки: 0 различий.
+
+### D-039 — Spec 0.8: plans you can read without the manual · Спека 0.8: планы, понятные без инструкции (2026-12-01)
+
+**EN.** The author's yardstick: you should understand QUEEN almost at once, without writing code. Plans failed it in
+three places, and they were fixed before plans were ported to C (so the port doesn't happen twice); this is the one
+deliberate language change during the freeze. (1) A hidden rule — "a one-line move that gives `false` fails, the same
+line in a longer move doesn't" — is replaced by an explicit command, **`need condition`** (`нужно` / `надо`), that
+works on any line of a move; the game review shows the condition as written (`needed: wallet >= 5`). Only three
+things fail a move now, all visible in the code: an error, an unmet `need`, `resign`. (2) The last block, `fail:`,
+read like an order ("fail!") — it is now **`else:`** (`иначе:`), the word people already know from `if`; the old
+word gives a compile error that points to the new one. (3) A move that fails on an unknown name is usually a typo,
+not a lost move, so the Queen now says so (advice, §11.5); a line inside a move that gives `false` gets advice too,
+pointing to `need` — the safety net for code written for 0.7. Errors inside moves are still recorded, not
+reported: trying alternatives until one works is what plans are for. Condition texts (in `need` and in `when`
+rules) now keep the spaces as written: `length(xs) > 0`, not `length ( xs ) > 0`. Both parsers changed together
+(checked on 6,000 broken programs: identical); `queen` is 0.8.0.
+**RU.** Мерило автора: в QUEEN должно быть можно разобраться почти сразу, не написав ни строчки. Планы не проходили
+его в трёх местах, и их поправили до переноса планов на C (чтобы не переносить дважды); это единственное
+сознательное изменение языка во время заморозки. (1) Скрытое правило — «строчный ход, давший `ложь`, проваливается,
+а та же строка в ходе подлиннее — нет» — заменено явной командой **`нужно условие`** (синоним `надо`, по-английски
+`need`), которая работает на любой строке хода; разбор партии показывает условие так, как оно написано
+(`нужно было: деньги >= 5`). Теперь ход проваливают только три вещи, и все видны в коде: ошибка, невыполненное
+`нужно`, `сдаюсь`. (2) Последний блок `провал:` читался как приказ «провались» — теперь это **`иначе:`**, слово,
+знакомое по `если`; старое слово даёт ошибку компиляции с подсказкой про новое. (3) Ход, проваленный из-за
+неизвестного имени, — обычно опечатка, а не проигранный ход, поэтому королева теперь об этом говорит (совет, §11.5);
+строка внутри хода, давшая `ложь`, тоже получает совет с подсказкой про `нужно` — страховка для кода, написанного
+под 0.7. Ошибки внутри ходов по-прежнему записываются, а не выводятся: пробовать варианты, пока что-то не
+сработает, — в этом и смысл планов. Тексты условий (в `нужно` и в правилах `когда`) теперь сохраняют пробелы как в
+коде: `длина(xs) > 0`, а не `длина ( xs ) > 0`. Оба парсера изменены вместе (проверено на 6 000 сломанных программ:
+совпадают); `queen` — версия 0.8.0.

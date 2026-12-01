@@ -38,6 +38,12 @@ class ResignSignal(Exception):
         self.reason = reason
 
 
+class NeedSignal(Exception):
+    """`need condition` found the condition false: the move fails (D-039)."""
+    def __init__(self, text):
+        self.text = text
+
+
 class Scope:
     def __init__(self, parent=None, name="main"):
         self.vars = {}
@@ -69,6 +75,7 @@ class Ctx:
         self.watchers = []  # active `when` rules, in the order they were armed
         self.known = {}     # (id(node), id(scope)) -> Watcher or Tactic, so loops don't duplicate rules
         self.in_rule = False
+        self.last_value = None   # the value of the last expression statement (for the move advice)
 
 
 def make_global_scope():
@@ -304,12 +311,13 @@ def member_hints(name, obj):
 
 
 def play_move(move, scope, ctx):
-    """Plays one move. Returns False if the move was a single expression that gave false."""
-    body = move.body
-    if len(body) == 1 and body[0].kind == "ExprStmt":
-        return ev(body[0].expr, scope, ctx) is not False
-    exec_block(body, scope, ctx)
-    return True
+    """Plays one move: its commands in order. Only an error, `resign` or a false `need` fail it (D-039);
+    a line that just gives false doesn't — and the Queen says so, because before 0.8 it did."""
+    for s in move.body:
+        ctx.last_value = None
+        exec_stmt(s, scope, ctx)
+        if s.kind == "ExprStmt" and ctx.last_value is False:
+            errors.note("move_false_ignored", s.line)
 
 
 def s_plan(node, scope, ctx):
@@ -319,9 +327,14 @@ def s_plan(node, scope, ctx):
     try:
         for rec, mv in zip(game.moves, node.moves):
             try:
-                ok = play_move(mv, scope, ctx)
+                play_move(mv, scope, ctx)
             except QueenError as e:               # the move failed: write it down, try the next one
                 rec["status"], rec["reason"] = "lost", errors.short_message(e, same_line=rec["line"])
+                if e.key == "not_found":          # most likely a typo, not a lost move (D-039)
+                    errors.note("move_unknown_name", e.line, n=rec["n"], plan=node.name, name=e.params.get("name"))
+                continue
+            except NeedSignal as n:
+                rec["status"], rec["reason"] = "lost", errors.fill(errors.t(errors.UI, "need_failed"), {"cond": n.text})
                 continue
             except ResignSignal as r:
                 reason = errors.t(errors.UI, "resigned")
@@ -332,10 +345,6 @@ def s_plan(node, scope, ctx):
             except (ReturnSignal, BreakSignal, ContinueSignal):
                 rec["status"], game.won = "ok", True   # leaving the plan via return/break counts as a win
                 raise
-            if not ok:
-                rec["status"] = "lost"
-                rec["reason"] = errors.fill(errors.t(errors.UI, "returned_false"), {})
-                continue
             rec["status"], game.won = "ok", True
             break
     finally:
@@ -447,6 +456,11 @@ def s_resign(node, scope, ctx):
     raise ResignSignal(None if node.reason is None else ev(node.reason, scope, ctx))
 
 
+def s_need(node, scope, ctx):
+    if not need_bool(ev(node.cond, scope, ctx), node.cond):
+        raise NeedSignal(node.cond_text)
+
+
 def s_return(node, scope, ctx):
     raise ReturnSignal(None if node.value is None else ev(node.value, scope, ctx))
 
@@ -483,6 +497,7 @@ def s_use(node, scope, ctx):
 
 def s_expr(node, scope, ctx):
     v = ev(node.expr, scope, ctx)
+    ctx.last_value = v
     if ctx.repl and v is not None:      # in the REPL, show the result of an expression
         print(fmt(v, nested=True))
 
@@ -491,7 +506,7 @@ STATEMENTS = {
     "Let": s_let, "Assign": s_assign, "If": s_if, "While": s_while, "For": s_for,
     "Repeat": s_repeat, "Func": s_func, "Return": s_return, "Break": s_break,
     "Continue": s_continue, "Say": s_say, "Inspect": s_inspect, "Use": s_use,
-    "ExprStmt": s_expr, "Plan": s_plan, "Resign": s_resign,
+    "ExprStmt": s_expr, "Plan": s_plan, "Resign": s_resign, "Need": s_need,
     "When": s_when, "Tactic": s_tactic, "Switch": s_switch, "Class": s_class,
 }
 

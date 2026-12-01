@@ -4,6 +4,6 @@ plan risky:
     move:
         if x = 0: resign "x is zero"
         say "unreachable"
-    fail:
+    else:
         say "plan B: x was {x}"
 inspect risky

@@ -14,7 +14,7 @@ The anti–Gold Experience Requiem: you **always** reach the truth of why you di
 
 | Name | What it is | Status |
 |---|---|---|
-| **Queen Requiem** | the language | v0.7 🧊 frozen reference |
+| **Queen Requiem** | the language | v0.8 🧊 frozen reference |
 | **KING** | the engine that runs your code | v0: Python tree-walker ✅ (reference) → v1: bytecode VM in C |
 | **Weathergirl** | the standard library | core ✅, `files` ✅, `window`/`sound` later |
 | **identity** | the magnifying glass: shows what any value is made of | ✅ |
@@ -77,20 +77,21 @@ inspect "aboba"                  # look under the hood: letters → codes → by
 
 ### The signature move: plans ♛
 
-Say *what* you want as a list of moves. QUEEN plays them in order; a move fails if it crashes,
-gives `false`, or `resign`s. The first move that works wins. `inspect` shows the game review.
+Say *what* you want as a list of moves. QUEEN plays them in order. A move fails only if it crashes,
+if a `need` isn't met, or if it `resign`s — you can see every way out in the code. The first move that
+works wins; `else:` runs if none did. `inspect` shows the game review.
 
 ```
 plan get_food:
     move: buy("pizza")
-    move: "bread" in fridge
+    move: need "bread" in fridge
     move:
-        if wallet < 5: resign "too poor"
+        need wallet >= 5
         go_shopping()
-    fail:
+    else:
         say "starving tonight"
 
-inspect get_food      # move 1 ✗ (why), move 2 ✗ returned false, move 3 ✓ ...
+inspect get_food      # move 1 ✗ (why), move 2 ✗ needed: "bread" in fridge, move 3 ✓ ...
 ```
 
 ### Watchers and tactics
@@ -194,7 +195,7 @@ Show the same program in another language:
 ## Roadmap
 
 1. ~~Core: variables, conditions, loops, functions, teacher-style errors, inspect~~ ✅ v0.1
-2. ~~Plans: moves, fail, resign, game review~~ ✅ v0.2
+2. ~~Plans: moves, fail, resign, game review~~ ✅ v0.2 · ~~clearer: `need`, `else:`~~ ✅ v0.8
 3. ~~Watchers and tactics: `when`, `tactic`, `enable`/`disable`~~ ✅ v0.3
 4. ~~Dictionaries~~ ✅ v0.4 · ~~Classes (simple on purpose)~~ ✅ v0.5
 5. ~~Tests (golden files, CI)~~ ✅ v0.5.1 · ~~Files~~ ✅ v0.6

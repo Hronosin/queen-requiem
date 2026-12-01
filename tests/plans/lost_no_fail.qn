@@ -1,7 +1,7 @@
 let x = 0
 plan risky:
     move: 10 / x
-    move: false
+    move: need x > 0
     move:
         resign
 say "never"

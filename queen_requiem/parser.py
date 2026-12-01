@@ -43,6 +43,20 @@ class Parser:
         tok = self.peek(k)
         return tok.kind == "KW" and tok.value == value
 
+    def source_text(self, start):
+        """The code of tokens start..pos as written: the spaces between tokens on a line are kept
+        (`length(xs) > 0`, not `length ( xs ) > 0`); a line break becomes one space."""
+        out, prev = [], None
+        for t in self.toks[start:self.pos]:
+            if prev is not None:
+                if t.line == prev.line:
+                    out.append(" " * max(0, t.col - (prev.col + len(prev.raw))))
+                else:
+                    out.append(" ")
+            out.append(t.raw)
+            prev = t
+        return "".join(out)
+
     def is_op(self, value, k=0):
         tok = self.peek(k)
         return tok.kind == "OP" and tok.value == value
@@ -155,7 +169,7 @@ class Parser:
                 return self.tactic_statement()
             if v == "else":
                 self.fail("else_without_if", tok, kw=tok.raw)
-            if v in ("move", "fail"):
+            if v == "move":
                 self.fail("move_outside_plan", tok, kw=tok.raw)
 
             if v == "let":
@@ -180,6 +194,13 @@ class Parser:
                     self.fail("flow_in_rule" if self.in_rule else "resign_outside", tok, kw=tok.raw)
                 self.next()
                 node = Node("Resign", tok, reason=None if self.at_end() else self.expression())
+            elif v == "need":
+                if self.move_depth == 0:
+                    self.fail("flow_in_rule" if self.in_rule else "need_outside", tok, kw=tok.raw)
+                self.next()
+                start = self.pos
+                cond = self.expression()
+                node = Node("Need", tok, cond=cond, cond_text=self.source_text(start))
             elif v in ("enable", "disable"):
                 self.next()
                 name = self.expect_name("switch_needs_name", kw=tok.raw)
@@ -301,7 +322,7 @@ class Parser:
         tok = self.next()
         start = self.pos
         cond = self.expression()
-        text = " ".join(t.raw for t in self.toks[start:self.pos])
+        text = self.source_text(start)
         # a rule is not part of the program's flow: no return/break/continue/resign inside
         saved = (self.func_depth, self.loop_depth, self.move_depth, self.in_rule)
         self.func_depth = self.loop_depth = self.move_depth = 0
@@ -344,7 +365,7 @@ class Parser:
         """plan name:
                move: ...
                move: ...
-               fail: ...      (optional, last)"""
+               else: ...      (optional, last: what to do if no move worked)"""
         tok = self.next()
         name = self.expect_name("plan_needs_name", kw=tok.raw)
         if not self.is_op(":"):
@@ -363,7 +384,7 @@ class Parser:
                 self.next()
                 continue
             if fallback is not None:
-                self.fail("fail_not_last", t)
+                self.fail("else_not_last", t)
             if self.is_kw("move"):
                 self.next()
                 self.move_depth += 1
@@ -372,9 +393,11 @@ class Parser:
                 finally:
                     self.move_depth -= 1
                 moves.append(Node("Move", t, body=body))
-            elif self.is_kw("fail"):
+            elif self.is_kw("else"):
                 self.next()
                 fallback = self.block()
+            elif t.kind == "NAME" and t.value.lower() in ("fail", "провал") and self.is_op(":", 1):
+                self.fail("plan_fail_renamed", t, got=t.raw)      # the 0.7 spelling (D-039)
             else:
                 self.fail("plan_bad_line", t, got=t.raw or "?")
         if self.peek().kind == "DEDENT":

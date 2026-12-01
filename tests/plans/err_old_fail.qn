@@ -1,0 +1,4 @@
+# D-039: the 0.7 word gets a friendly pointer
+plan p:
+    move: 1 / 0
+    fail: say "old"

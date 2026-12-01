@@ -30,8 +30,8 @@ use = use
 # --- plans (chess-style tactics) ---
 plan = plan
 move = move
-fail = fail
 resign = resign
+need = need
 
 # --- watchers and tactics ---
 when = when

@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 0.7 — 🧊 frozen reference (matches implementation `queen` 0.7.0) · Decisions log: [decisions.md](decisions.md)
+**Version:** 0.8 — 🧊 frozen reference (matches implementation `queen` 0.8.0) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -51,8 +51,9 @@ The specification version has the form `MAJOR.MINOR`. While `MAJOR` is `0`, any 
 incompatible. An implementation states which specification version it follows.
 
 **Freeze.** Version 0.7 is the frozen reference that KING v1 (the C engine) must match, checked by the
-golden tests (§13.1). Until KING v1 passes them all, 0.7 changes only to fix bugs, each with a
-decisions-log entry.
+golden tests (§13.1). Until KING v1 passes them all, the spec changes only to fix bugs, each with a
+decisions-log entry. One deliberate exception: 0.8 made plans easier to read (`need`, `else:`, D-039),
+before plans were ported to C, so the port doesn't have to happen twice.
 
 ---
 
@@ -220,8 +221,8 @@ not reserved on their own: `each` and `каждого` are ordinary names.
 | `use` | `use` | `используй` |
 | `plan` | `plan` | `план` |
 | `move` | `move` | `ход` |
-| `fail` | `fail` | `провал` |
 | `resign` | `resign` | `сдаюсь` |
+| `need` | `need` | `нужно`, `надо` |
 | `when` | `when` | `когда` |
 | `tactic` | `tactic` | `тактика` |
 | `enable` | `enable` | `включи` |
@@ -577,51 +578,60 @@ texts every character with its code and UTF-8 bytes, for lists every item with i
 game record its game review (§8.13). The
 exact layout of this output is informative and may change between versions.
 
-### §8.13 `plan`, `move`, `fail`
+### §8.13 `plan`, `move`, `else`
 
 ```
 plan name:
     move: <block>
     move: <block>
     ...
-    fail: <block>          # optional, must be last
+    else: <block>          # optional, must be last: what to do if no move worked
 ```
 
 A plan lists alternative ways (**moves**) to achieve one goal. Its body MUST contain at least one
-`move:` and nothing except `move:` blocks and, at most once and last, a `fail:` block. Each block
-may be inline (`move: buy("bread")`) or indented.
+`move:` and nothing except `move:` blocks and, at most once and last, an `else:` block. Each block
+may be inline (`move: buy("bread")`) or indented. (Until 0.8 the last block was called `fail:`; that
+word now gives a compile-time error pointing to `else:`.)
 
 Executing a plan:
 
-1. Moves are played in order. A move **fails** if:
+1. Moves are played in order; the commands of a move run one after another as in any block. A move
+   **fails** if, and only if:
    - a runtime error happens inside it (the error is recorded, not reported);
-   - it is a single expression (inline or alone in its block) whose value is `false`;
+   - it executes `need` (§8.14) with a false condition;
    - it executes `resign` (§8.14).
 
-   Otherwise the move **succeeds**, and the remaining moves are not played.
+   Otherwise the move **succeeds**, and the remaining moves are not played. A line that merely gives
+   `false` does not fail a move (before 0.8 a one-line move did); the language prints advice
+   (§11.5) pointing to `need`. A move that fails because of an unknown name also gets advice: that
+   is usually a typo, not a lost move.
 2. Effects of a failed move are **not undone**: variables it changed before failing stay changed
    (a move made on the board can't be taken back).
-3. If every move failed: when there is a `fail:` block it is executed; otherwise the plan itself
+3. If every move failed: when there is an `else:` block it is executed; otherwise the plan itself
    is a runtime error whose report includes the game review.
 4. `return`, `break` and `continue` inside a move work as usual and leave the plan; the move counts
    as succeeded.
 5. When the plan ends (in any way), `name` is bound in the current scope, as by `let`, to a
    **game** value: the record of which moves were played, how each one ended and why. `inspect name`
-   prints this game review; `say name` shows a summary like `<game name: ✓ move 2>`.
+   prints this game review; `say name` shows a summary like `<game name: ✓ move 2>` or
+   `<game name: ✗ lost>`.
 
 Plans may be nested; an inner plan's failure is a runtime error for the outer move (and so fails
-it) unless the inner plan has a `fail:` block.
+it) unless the inner plan has an `else:` block.
 
-### §8.14 `resign`
+### §8.14 `need` and `resign`
 
 ```
+need condition
 resign
 resign reason
 ```
 
-Fails the current move on purpose; the optional `reason` (any value) is written into the game
-review. `resign` MUST appear inside a `move:` block (not inside a function defined there);
-anywhere else it is a compile-time error.
+`need condition` checks a condition (true/false, as for `if`): when it is false the current move
+fails, and the game review shows the condition as written (`needed: wallet >= 5`). `resign` fails the
+current move on purpose; the optional `reason` (any value) is written into the game review. Both MUST
+appear inside a `move:` block (not inside a function defined there); anywhere else they are
+compile-time errors.
 
 ### §8.15 `when`
 

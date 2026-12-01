@@ -8,7 +8,7 @@
 
 static const char *const KIND_NAMES[N_KIND_COUNT] = {
     "Let", "Assign", "ExprStmt", "If", "While", "For", "Repeat", "Func", "Return", "Break", "Continue",
-    "Say", "Inspect", "Use", "Plan", "Move", "Resign", "When", "Tactic", "Switch", "Class", "Field",
+    "Say", "Inspect", "Use", "Plan", "Move", "Resign", "Need", "When", "Tactic", "Switch", "Class", "Field",
     "Num", "Str", "Interp", "Name", "Const", "List", "Dict", "Bin", "Logic", "Not", "Neg", "In",
     "Index", "Attr", "Call", "Ask", "Self", "Super",
 };
@@ -89,6 +89,7 @@ static void dump_node(StrBuf *o, const Node *n)
         field(o, "fallback"); list(o, &n->l2); break;
     case N_MOVE: field(o, "body"); list(o, &n->l1); break;
     case N_RESIGN: field(o, "reason"); opt_node(o, n->n1); break;
+    case N_NEED: field(o, "cond"); dump_node(o, n->n1); field(o, "cond_text"); text(o, n->s2); break;
     case N_WHEN: field(o, "cond"); dump_node(o, n->n1); field(o, "cond_text"); text(o, n->s2);
         field(o, "body"); list(o, &n->l1); break;
     case N_TACTIC: field(o, "name"); text(o, n->s1); field(o, "rules"); list(o, &n->l1); break;

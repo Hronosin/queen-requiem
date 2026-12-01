@@ -1,0 +1,18 @@
+# D-039: `need` fails a move when its condition is false — anywhere in the move
+let wallet = 3
+let fridge = ["milk"]
+plan dinner:
+    move: need "bread" in fridge
+    move:
+        say "checking the wallet"
+        need wallet >= 5 and length(fridge) > 0
+        say "never: the move already failed"
+    move:
+        need wallet > 0
+        wallet -= 1
+        say "bought noodles, wallet = {wallet}"
+inspect dinner
+plan strict:
+    move: need wallet
+    else: say "need wants true or false"
+inspect strict

@@ -1,0 +1,12 @@
+# D-039: a line that gives false no longer fails a move; the Queen points at `need`
+let fridge = ["milk"]
+func buy(item):
+    return false
+plan food:
+    move: "bread" in fridge
+    move: say "never"
+say food
+plan shop:
+    move:
+        buy("pizza")
+        say "the move went on"

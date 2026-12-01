@@ -37,13 +37,15 @@ interp_unclosed = A '{{' was opened in the text but never closed with '}}'.
 plan_needs_name = After '{kw}' there must be a plan name — it's used to review the game later.
 plan_needs_block = A plan needs a block of moves on the following lines, indented.
 plan_needs_move = Plan '{name}' has no moves.
-plan_bad_line = Inside a plan there can only be '{MOVE}:' and '{FAIL}:', got '{got}'.
-fail_not_last = '{FAIL}:' must be last in a plan — no moves after the way out.
+plan_bad_line = Inside a plan there can only be '{MOVE}:' and '{ELSE}:', got '{got}'.
+else_not_last = '{ELSE}:' must be last in a plan — no moves after the way out.
+plan_fail_renamed = '{got}:' is now called '{ELSE}:' — what to do if no move worked.
+need_outside = '{kw}' only works inside a plan's move: it decides whether the move worked.
 move_outside_plan = '{kw}' only makes sense inside a '{PLAN}'.
 resign_outside = '{kw}' only works inside a plan's move.
 plan_lost_short = inner plan '{name}' lost — every one of its moves failed
 flow_in_rule = '{kw}' can't be used inside a '{WHEN}' rule: a rule fires on its own, outside the program's flow, so there's nowhere to go back to.
-plan_lost = Every move of plan '{name}' failed, and there's no way out ('{FAIL}:'). Game review:
+plan_lost = Every move of plan '{name}' failed, and there's no way out ('{ELSE}:'). Game review:
 tactic_needs_name = After '{kw}' there must be a tactic name — it's used to switch it on and off.
 tactic_needs_block = A tactic needs a block of '{WHEN}' rules on the following lines, indented.
 tactic_bad_line = Inside a tactic there can only be '{WHEN}' rules, got '{got}'.
@@ -148,8 +150,10 @@ dot_new_key = Add a new field with brackets: {obj}["{name}"] = ...
 obj_new_field = Need a new field? Add it to the class: {name} = initial_value. Need a bag of any keys? Use a dictionary.
 not_a_number = A number looks like: 42, -7, 3.14
 too_deep = Make sure the recursion has a stop condition ({RETURN} before calling again).
-plan_needs_block = Like this:\n       {PLAN} name:\n           {MOVE}: ...\n           {FAIL}: ...
-plan_lost = Add another move, or '{FAIL}:' at the end — what to do if nothing worked.
+plan_needs_block = Like this:\n       {PLAN} name:\n           {MOVE}: ...\n           {ELSE}: ...
+plan_lost = Add another move, or '{ELSE}:' at the end — what to do if nothing worked.
+plan_fail_renamed = Same block, new word: {ELSE}:
+need_outside = Outside a plan, check with {IF}: {IF} condition: ...
 rule_storm = Make sure rules don't change what other rules depend on, back and forth.
 resign_outside = To stop a loop use {BREAK}; to report a problem, return a value.
 number_too_big = Whole numbers in QUEEN are unlimited: if you can, compute with them (10 ** 400, not 10.0 ** 400).
@@ -171,6 +175,8 @@ index_empty = It's completely empty.
 range_hint = For numbers in a row use {RANGE}(from, to).
 
 [note]
+move_false_ignored = This line gave {F}, but the move went on: {F} by itself doesn't fail a move. To make it fail, put '{NEED}' in front of it.
+move_unknown_name = Move {n} of plan '{plan}' failed because there's no '{name}'. If that's a typo, the move never had a chance.
 deep_inheritance = Class {cls} inherits {depth} levels deep ({chain}). Allowed, but painful to read. Consider putting what you need into a field (composition) instead of another parent.
 
 [ui]
@@ -188,9 +194,10 @@ move_lost = ✗ failed
 move_unplayed = · not needed
 move_word = move
 line_word = line
-fallback_played = → the way out '{FAIL}:' was played
-returned_false = returned {F}
+fallback_played = → the way out '{ELSE}:' was played
 resigned = resigned
+need_failed = needed: {cond}
+game_lost = lost
 tactic_title = tactic '{name}': {state}
 on = on
 off = off

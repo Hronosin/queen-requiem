@@ -5,7 +5,7 @@
  *   If: n1=cond l1=body l2=orelse    While: n1=cond l1=body               For: s1=var s2=var2 n1=iterable l1=body
  *   Repeat: n1=count l1=body         Func: s1=name params l1=body         Return: n1=value
  *   Say: l1=args                     Inspect: n1=expr                     Use: s1=name
- *   Plan: s1=name l1=moves l2=fallback   Move: l1=body                    Resign: n1=reason
+ *   Plan: s1=name l1=moves l2=fallback   Move: l1=body                    Resign: n1=reason   Need: n1=cond s2=cond_text
  *   When: n1=cond s2=cond_text l1=body   Tactic: s1=name l1=rules         Switch: s1=name flag=on n1=name_tok_node
  *   Class: s1=name s2=parent n1=parent_node l1=fields l2=methods          Field: s1=name n1=value
  *   Num: s1=digits is_float          Str: s1=value                        Interp: l1=parts (NULL = texts[i])
@@ -56,6 +56,50 @@ static _Noreturn void fail(Parser *p, const char *key, Token *t)
 }
 
 static void param(Parser *p, const char *name, Str value) { err_param_str(p->ctx, name, value); }
+
+/* the code of tokens start..pos as written: spaces between tokens on a line kept, a line break = one space */
+static Str source_text(Parser *p, size_t start)
+{
+    StrBuf text;
+    sb_init(&text);
+    for (size_t i = start; i < p->pos; i++) {
+        Token *t = &p->toks->data[i];
+        if (i > start) {
+            Token *prev = &p->toks->data[i - 1];
+            if (t->line == prev->line) {
+                int gap = t->col - (prev->col + prev->raw_chars);
+                for (int k = 0; k < gap; k++) sb_append_char(&text, ' ');
+            } else {
+                sb_append_char(&text, ' ');
+            }
+        }
+        sb_append(&text, t->raw.s, t->raw.n);
+    }
+    Str r = str_dup(p->ctx->arena, sb_cstr(&text), text.len);
+    sb_free(&text);
+    return r;
+}
+
+/* name.lower() == word (Python's full lowercasing; a character that lowercases into several never matches) */
+static bool lower_is(Str name, const char *word)
+{
+    StrBuf low;
+    sb_init(&low);
+    bool ok = true;
+    for (size_t i = 0; i < name.n && ok;) {
+        uint32_t cp;
+        int k = utf8_decode(name.s + i, name.n - i, &cp);
+        if (k <= 0) { ok = false; break; }
+        uint32_t lc = u_lower(cp);
+        if (lc == U_LOWER_MULTI) { ok = false; break; }
+        char b[4];
+        sb_append(&low, b, (size_t)utf8_encode(lc, b));
+        i += (size_t)k;
+    }
+    ok = ok && low.len == strlen(word) && memcmp(sb_cstr(&low), word, low.len) == 0;
+    sb_free(&low);
+    return ok;
+}
 
 static Node *node(Parser *p, NodeKind kind, Token *t)
 {
@@ -186,7 +230,7 @@ static Node *statement(Parser *p)
         if (str_eq(v, "class")) return class_statement(p);
         if (str_eq(v, "tactic")) return tactic_statement(p);
         if (str_eq(v, "else")) { param(p, "kw", tok->raw); fail(p, "else_without_if", tok); }
-        if (str_eq(v, "move") || str_eq(v, "fail")) { param(p, "kw", tok->raw); fail(p, "move_outside_plan", tok); }
+        if (str_eq(v, "move")) { param(p, "kw", tok->raw); fail(p, "move_outside_plan", tok); }
 
         if (str_eq(v, "let")) {
             next(p);
@@ -214,6 +258,14 @@ static Node *statement(Parser *p)
             next(p);
             n = node(p, N_RESIGN, tok);
             n->n1 = at_end(p) ? NULL : expression(p);
+        } else if (str_eq(v, "need")) {
+            if (p->move_depth == 0) { param(p, "kw", tok->raw); fail(p, p->in_rule ? "flow_in_rule" : "need_outside", tok); }
+            next(p);
+            size_t start = p->pos;
+            n = node(p, N_NEED, tok);
+            n->n1 = expression(p);
+            n->s2 = source_text(p, start);
+            n->has_s2 = true;
         } else if (str_eq(v, "enable") || str_eq(v, "disable")) {
             next(p);
             Token *name = expect_name(p, "switch_needs_name", "kw", tok->raw);
@@ -359,15 +411,8 @@ static Node *when_statement(Parser *p)
     size_t start = p->pos;
     Node *n = node(p, N_WHEN, tok);
     n->n1 = expression(p);
-    StrBuf text;
-    sb_init(&text);
-    for (size_t i = start; i < p->pos; i++) {
-        if (i > start) sb_append_char(&text, ' ');
-        sb_append(&text, p->toks->data[i].raw.s, p->toks->data[i].raw.n);
-    }
-    n->s2 = str_dup(p->ctx->arena, sb_cstr(&text), text.len);
+    n->s2 = source_text(p, start);
     n->has_s2 = true;
-    sb_free(&text);
     int sf = p->func_depth, sl = p->loop_depth, sm = p->move_depth;
     bool sr = p->in_rule;
     p->func_depth = p->loop_depth = p->move_depth = 0;
@@ -420,7 +465,7 @@ static Node *plan_statement(Parser *p)
     while (peek(p, 0)->kind != T_DEDENT && peek(p, 0)->kind != T_EOF) {
         Token *t = peek(p, 0);
         if (t->kind == T_NEWLINE) { next(p); continue; }
-        if (n->l2.present) fail(p, "fail_not_last", t);
+        if (n->l2.present) fail(p, "else_not_last", t);
         if (is_kw(p, "move", 0)) {
             next(p);
             p->move_depth++;
@@ -428,9 +473,12 @@ static Node *plan_statement(Parser *p)
             m->l1 = block(p, false);
             p->move_depth--;
             list_push(p, &n->l1, m);
-        } else if (is_kw(p, "fail", 0)) {
+        } else if (is_kw(p, "else", 0)) {
             next(p);
             n->l2 = block(p, false);
+        } else if (t->kind == T_NAME && (lower_is(t->value, "fail") || lower_is(t->value, "провал")) && is_op(p, ":", 1)) {
+            param(p, "got", t->raw);                  /* the 0.7 spelling (D-039) */
+            fail(p, "plan_fail_renamed", t);
         } else {
             param(p, "got", t->raw.n ? t->raw : str_cstr("?"));
             fail(p, "plan_bad_line", t);

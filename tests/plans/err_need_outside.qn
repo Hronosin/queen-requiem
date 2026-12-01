@@ -1,0 +1,3 @@
+# D-039: need only lives inside a move
+let x = 1
+need x > 0

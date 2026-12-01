@@ -135,7 +135,7 @@ void lex(FrontCtx *ctx, const char *src, size_t n, TokenList *out);
 /* ---------- parse tree ---------- */
 typedef enum {
     N_LET, N_ASSIGN, N_EXPRSTMT, N_IF, N_WHILE, N_FOR, N_REPEAT, N_FUNC, N_RETURN, N_BREAK, N_CONTINUE,
-    N_SAY, N_INSPECT, N_USE, N_PLAN, N_MOVE, N_RESIGN, N_WHEN, N_TACTIC, N_SWITCH, N_CLASS, N_FIELD,
+    N_SAY, N_INSPECT, N_USE, N_PLAN, N_MOVE, N_RESIGN, N_NEED, N_WHEN, N_TACTIC, N_SWITCH, N_CLASS, N_FIELD,
     N_NUM, N_STR, N_INTERP, N_NAME, N_CONST, N_LIST, N_DICT, N_BIN, N_LOGIC, N_NOT, N_NEG, N_IN,
     N_INDEX, N_ATTR, N_CALL, N_ASK, N_SELF, N_SUPER, N_KIND_COUNT
 } NodeKind;

@@ -128,7 +128,7 @@ static const char *const KEYWORDS[] = {
     "let", "if", "else", "while", "for", "in", "not", "and", "or",
     "true", "false", "nothing", "func", "return", "break", "continue",
     "say", "ask", "repeat", "times", "inspect", "use",
-    "plan", "move", "fail", "resign",
+    "plan", "move", "resign", "need",
     "when", "tactic", "enable", "disable",
     "class", "self", "super",
 };
@@ -421,7 +421,7 @@ int system_lang(void)
 static const char *const KEYWORD_PARAMS[][2] = {
     {"LET", "let"}, {"FOR", "for"}, {"IN", "in"}, {"IF", "if"}, {"RETURN", "return"}, {"ASK", "ask"},
     {"T", "true"}, {"F", "false"}, {"RANGE", "range"}, {"NUM", "number"}, {"TXT", "text"},
-    {"LEN", "length"}, {"PLAN", "plan"}, {"MOVE", "move"}, {"FAIL", "fail"}, {"BREAK", "break"},
+    {"LEN", "length"}, {"PLAN", "plan"}, {"MOVE", "move"}, {"ELSE", "else"}, {"NEED", "need"}, {"BREAK", "break"},
     {"WHEN", "when"}, {"GET", "get"}, {"FUNC", "func"}, {"AND", "and"}, {"EXISTS", "exists"},
     {"SAVE", "save"}, {"INIT", "init"}, {"SELF", "self"},
 };

@@ -11,7 +11,7 @@ FIELDS = {
     "If": ("cond", "body", "orelse"), "While": ("cond", "body"), "For": ("var", "var2", "iterable", "body"),
     "Repeat": ("count", "body"), "Func": ("name", "params", "body"), "Return": ("value",),
     "Break": (), "Continue": (), "Say": ("args",), "Inspect": ("expr",), "Use": ("name",),
-    "Plan": ("name", "moves", "fallback"), "Move": ("body",), "Resign": ("reason",),
+    "Plan": ("name", "moves", "fallback"), "Move": ("body",), "Resign": ("reason",), "Need": ("cond", "cond_text"),
     "When": ("cond", "cond_text", "body"), "Tactic": ("name", "rules"), "Switch": ("name", "on", "name_tok_node"),
     "Class": ("name", "parent", "parent_node", "fields", "methods"), "Field": ("name", "value"),
     "Num": ("value",), "Str": ("value",), "Interp": ("parts",), "Name": ("name",), "Const": ("value",),

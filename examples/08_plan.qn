@@ -1,27 +1,27 @@
 # Plans: the signature move of Queen Requiem.
-# Say WHAT you want to achieve as a list of moves. QUEEN tries them in order:
-# a move fails if it crashes, gives false, or resigns. The first move that works wins.
-# Afterwards, `inspect` shows the full game review: what worked and why the rest failed.
+# Say WHAT you want to achieve as a list of moves. QUEEN tries them in order.
+# A move fails only if it crashes, if a `need` isn't met, or if it resigns — the first move that works wins.
+# `else:` is played if no move worked. Afterwards, `inspect` shows the full game review.
 
 let wallet = 3
 let fridge = ["milk"]
 
 func buy(item, price):
-    if wallet < price:
-        resign_purchase()          # no such function -> this move will crash
     wallet -= price
     return true
 
 plan get_food:
-    move: buy("pizza", 12)
-    move: "bread" in fridge        # just false -> failed move
+    move:
+        need wallet >= 12                # not enough money: the move fails right here
+        buy("pizza", 12)
+    move: need "bread" in fridge         # no bread: failed
     move:
         if wallet < 5: resign "too poor for the shop"
         say "went to the shop"
     move:
         push(fridge, "instant noodles")
         say "found noodles behind the cereal 🍜"
-    fail:
+    else:
         say "starving tonight"
 
 inspect get_food

@@ -5,5 +5,5 @@ for each b in bad:
     plan try_it:
         move:
             say "accepted?!", number(b)
-        fail:
+        else:
             say "rejected:", "[{b}]"

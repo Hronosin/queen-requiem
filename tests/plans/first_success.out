@@ -3,7 +3,7 @@ third move works
 🔍 inspect: <game p: ✓ move 3>
    game review of 'p':
    move 1 (line 2): ✗ failed — Division by zero. Not even the Queen can do that.
-   move 2 (line 3): ✗ failed — returned false
+   move 2 (line 3): ✗ failed — needed: false
    move 3 (line 4): ✓ worked
    move 4 (line 6): · not needed
 [exit 0]

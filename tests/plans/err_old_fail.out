@@ -1,0 +1,6 @@
+💀 Error — err_old_fail.qn, line 4
+  4 │     fail: say "old"
+          ^^^^
+  'fail:' is now called 'else:' — what to do if no move worked.
+  💡 Same block, new word: else:
+[exit 1]

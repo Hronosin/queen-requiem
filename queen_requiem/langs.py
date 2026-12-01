@@ -8,7 +8,7 @@ KEYWORDS = {
     "let", "if", "else", "while", "for", "in", "not", "and", "or",
     "true", "false", "nothing", "func", "return", "break", "continue",
     "say", "ask", "repeat", "times", "inspect", "use",
-    "plan", "move", "fail", "resign",
+    "plan", "move", "resign", "need",
     "when", "tactic", "enable", "disable",
     "class", "self", "super",
 }
