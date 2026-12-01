@@ -649,3 +649,34 @@ wins is a classic source of confusion; put the second thing in a field). `queen`
 справа должен быть класс. Снова отклонено: несколько родителей (какой из двух одноимённых методов победит —
 классический источник путаницы; второе лучше положить в поле). `queen` — версия 0.9.0.
 
+### D-042 — KING v1, milestone 5, part 2: classes in C · KING v1, веха 5, часть 2: классы на C (2026-12-02)
+
+**EN.** Ported spec 0.9 (D-041). A class keeps its fields as (name, default's code, scope it was declared in), the
+parent's first, and its own methods as functions closed over the scope of the class statement — the reference's
+model. An object stores its fields in a parentless scope, so they keep their order (`Unit{name: …, hp: …}`) and
+reuse the scope machinery; `self.new = …` inside a method appends. A field default is evaluated in a hidden frame
+over a fresh scope holding the fields above it; an error there shows the caller's scope in the autopsy (where the
+reference's innermost command is), and a default that names a field below it gets the "sees only the fields above"
+hint even when the name was missed deep inside a called function. `init` (or `создать`) runs as an ordinary frame
+marked "constructor", so returning from it gives the object; no C recursion. Methods are named `Owner.method` in
+errors and on the path to death; `super` finds the version in the parent of the class that owns the running method.
+Proof: all 23 class golden tests pass with the C engine, as do plans, rules, core and errors; `diff_run.py` now
+generates classes (inheritance, overrides, `super`, fields that use the fields above — or below, by mistake —,
+`self` making new fields, `init` and positional construction, wrong arguments, typos in fields and methods, `is`):
+~5,000 more runs on gcc+ASan/UBSan and clang, with and without collecting at every statement, 0 differences;
+hand-written edge programs in `king/tests/programs/classes*.qn`.
+**RU.** Перенесена спека 0.9 (D-041). Класс хранит поля как (имя, код значения по умолчанию, область, где объявлено),
+сначала поля родителя, и свои методы как функции, замкнутые на область команды `класс`, — модель эталона. Объект
+хранит поля в области без родителя: так они сохраняют порядок (`Юнит{имя: …, хп: …}`) и пользуются готовым
+механизмом областей; `сам.новое = …` в методе добавляет поле в конец. Значение поля по умолчанию вычисляется в
+скрытом кадре над свежей областью с полями выше него; ошибка там показывает во вскрытии область вызывающего (где у
+эталона самая внутренняя команда), а значение, назвавшее поле ниже, получает подсказку «видит только поля выше»,
+даже если имя не нашлось глубоко внутри вызванной функции. `создать` (`init`) выполняется как обычный кадр с
+пометкой «конструктор», поэтому возврат из него отдаёт объект; рекурсии C нет. Методы называются `Класс.метод` в
+ошибках и на пути к смерти; `родитель` ищет версию в родителе того класса, которому принадлежит выполняемый метод.
+Доказательства: все 23 эталонных теста классов проходят движком на C, как и планы, правила, ядро и ошибки;
+`diff_run.py` теперь генерирует классы (наследование, переопределения, `родитель`, поля, использующие поля выше —
+или, по ошибке, ниже, —, `сам`, создающий новые поля, `создать` и создание по порядку полей, неверные аргументы,
+опечатки в полях и методах, `это`): ещё ~5 000 запусков на gcc с ASan+UBSan и clang, со сборкой мусора на каждой
+команде и без, 0 различий; ручные программы на краевые случаи — в `king/tests/programs/classes*.qn`.
+

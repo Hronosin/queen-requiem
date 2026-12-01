@@ -1,0 +1,6 @@
+class R:
+    func down(k):
+        if k == 0: return [][0]
+        return self.down(k - 1)
+let r = R()
+say r.down(5)

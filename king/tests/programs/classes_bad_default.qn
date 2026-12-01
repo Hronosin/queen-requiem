@@ -1,0 +1,8 @@
+class Bad:
+    a = 1
+    b = c + 1
+    c = 2
+func make():
+    let here = "inside make"
+    return Bad()
+say make()

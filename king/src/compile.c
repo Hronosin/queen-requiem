@@ -142,7 +142,8 @@ static void assign(Comp *c, const Node *n)
     }
     expr(c, tgt->n1);                                          /* the object */
     if (tgt->kind == N_ATTR) {
-        emit(c, OP_SETATTR_CHECK); emit(c, node_ref(c, tgt));
+        /* `self.new = v` inside a method creates the field (D-041) */
+        emit(c, OP_SETATTR_CHECK); emit(c, node_ref(c, tgt)); emit(c, plain && tgt->n1->kind == N_SELF);
     } else {
         expr(c, tgt->n2);                                      /* the index / key */
         emit(c, OP_SETITEM_CHECK); emit(c, node_ref(c, tgt)); emit(c, !plain);
@@ -157,6 +158,7 @@ static Proto *function(Comp *c, const Node *n);
 static void rule_code(Comp *c, RuleInfo *r);
 static void rule(Comp *c, const Node *n);
 static void tactic(Comp *c, const Node *n);
+static void class_stmt(Comp *c, const Node *n);
 
 /* a plan: OP_PLAN plays the moves (each ends with OP_MOVE_END), then continues at the way out or the end */
 static void plan(Comp *c, const Node *n)
@@ -316,6 +318,7 @@ static void stmt(Comp *c, const Node *n)
         break;
     case N_WHEN: rule(c, n); break;
     case N_TACTIC: tactic(c, n); break;
+    case N_CLASS: class_stmt(c, n); break;
     case N_SWITCH:
         emit(c, OP_SWITCH); emit(c, node_ref(c, n));
         break;
@@ -373,6 +376,41 @@ static void tactic(Comp *c, const Node *n)
         if (!VEC_PUSH(c->p->rules, r)) { free(r); vm_oom(c->vm); }
         c->p->tactics.data[idx].rules[i] = r;
         rule_code(c, r);
+    }
+    patch(c, over, here(c));
+}
+
+/* a class: OP_CLASS builds it; the defaults of its fields are compiled right after, jumped over */
+static void class_stmt(Comp *c, const Node *n)
+{
+    ClassInfo info;
+    memset(&info, 0, sizeof info);
+    info.node = n;
+    info.nfields = (int)n->l1.len;
+    info.fields = calloc(n->l1.len ? n->l1.len : 1, sizeof(FieldInfo *));
+    info.nmethods = (int)n->l2.len;
+    info.methods = calloc(n->l2.len ? n->l2.len : 1, sizeof(int));
+    if (!info.fields || !info.methods) { free(info.fields); free(info.methods); vm_oom(c->vm); }
+    for (size_t i = 0; i < n->l2.len; i++) {
+        Proto *p = function(c, n->l2.data[i]);
+        size_t idx = 0;
+        while (c->vm->protos.data[idx] != p) idx++;
+        info.methods[i] = (int)idx;
+    }
+    for (size_t i = 0; i < n->l1.len; i++) {
+        info.fields[i] = calloc(1, sizeof(FieldInfo));
+        if (!info.fields[i]) vm_oom(c->vm);
+        info.fields[i]->node = n->l1.data[i];
+        info.fields[i]->p = c->p;
+    }
+    if (!VEC_PUSH(c->p->classes, info)) vm_oom(c->vm);
+    size_t idx = c->p->classes.len - 1;
+    emit(c, OP_CLASS); emit(c, (int32_t)idx);
+    size_t over = emit_jump(c, OP_JUMP);
+    for (size_t i = 0; i < n->l1.len; i++) {
+        c->p->classes.data[idx].fields[i]->code = here(c);
+        expr(c, n->l1.data[i]->n1);
+        emit(c, OP_FIELD_END);
     }
     patch(c, over, here(c));
 }
@@ -478,8 +516,19 @@ static void expr(Comp *c, const Node *n)
         if (n->n1) expr(c, n->n1);
         emit(c, OP_ASK); emit(c, n->n1 != NULL);
         break;
+    case N_SELF:
+        emit(c, OP_SELF);
+        break;
+    case N_SUPER:
+        emit(c, OP_SUPER); emit(c, node_ref(c, n));
+        break;
+    case N_IS:
+        expr(c, n->n1);
+        expr(c, n->n2);
+        emit(c, OP_IS); emit(c, node_ref(c, n));
+        break;
     default:
-        emit(c, OP_NOTHING);   /* self / super: milestone 5 */
+        emit(c, OP_NOTHING);
         break;
     }
 }

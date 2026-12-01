@@ -1,0 +1,75 @@
+# classes at the edges
+class A:
+    x = 1
+    func who():
+        return "A"
+    func hello(n):
+        return "{self.who()} says {n}"
+class B(A):
+    y = x + 1
+    func who():
+        return "B"
+class C(B):
+    z = y * 10
+    func init(z):
+        self.z = z
+        self.made = "in init"
+    func hello(n):
+        return super.hello(n) + "!"
+class D(C):
+    func who():
+        return "D/" + super.who()
+let d = D(7)
+say d, d.hello(3), d is A, d is D, A() is D, type(d), type(A)
+inspect d
+inspect D
+let h = d.hello
+say h, h(1), h == d.hello, d == d, D(1) == D(1)
+let loop = A()
+func attach(o):
+    let me = [o]
+    return me
+say attach(loop)
+class Node:
+    func init(v):
+        self.v = v
+        self.next = nothing
+let n1 = Node(1)
+n1.next = n1
+say n1
+inspect n1
+class P:
+    a = 1
+    b = 2
+say P(), P(5), P(5, 6)
+func deep(o, k):
+    if k == 0: return o.missing
+    return deep(o, k - 1)
+plan look:
+    move: deep(d, 3)
+    move: d.hello()
+    move: need d is Node
+    move:
+        d.z += 1
+        return_value = d.z
+    else: say "nothing worked"
+inspect look
+class Counter:
+    count = 0
+    func tick():
+        plan step:
+            move:
+                need self.count < 3
+                self.count += 1
+                return self.count
+        return "full"
+let cc = Counter()
+say cc.tick(), cc.tick(), cc.tick(), cc.tick()
+class Bad:
+    a = 1
+    b = c + 1
+    c = 2
+func make():
+    let here = "inside make"
+    return Bad()
+say make()

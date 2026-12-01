@@ -97,13 +97,15 @@ KW = {
            "return": "return", "break": "break", "continue": "continue", "say": "say", "ask": "ask",
            "repeat": "repeat", "times": "times", "inspect": "inspect", "use": "use",
            "plan": "plan", "move": "move", "need": "need", "resign": "resign", "when": "when", "tactic": "tactic",
-           "enable": "enable", "disable": "disable"},
+           "enable": "enable", "disable": "disable", "class": "class", "self": "self", "super": "super",
+           "is": "is", "init": "init"},
     "ru": {"let": "запомни", "if": "если", "else": "иначе", "while": "пока", "for": "для каждого", "in": "в",
            "not": "не", "and": "и", "or": "или", "true": "правда", "false": "ложь", "nothing": "ничего",
            "func": "функция", "return": "верни", "break": "хватит", "continue": "дальше", "say": "скажи",
            "ask": "спроси", "repeat": "повтори", "times": "раз", "inspect": "лупа", "use": "используй",
            "plan": "план", "move": "ход", "need": "нужно", "resign": "сдаюсь", "when": "когда", "tactic": "тактика",
-           "enable": "включи", "disable": "выключи"},
+           "enable": "включи", "disable": "выключи", "class": "класс", "self": "сам", "super": "родитель",
+           "is": "это", "init": "создать"},
 }
 BUILTIN_RU = {"length": "длина", "split": "разрежь", "join": "склей", "number": "число", "text": "текст",
               "random": "случайное", "push": "добавь", "remove": "убери", "range": "диапазон", "round": "округли",
@@ -134,6 +136,8 @@ class Gen:
         self.in_rule = 0
         self.rules = 0
         self.plans, self.tactics = [], []
+        self.classes = []         # (name, fields, methods: [(name, nparams)])
+        self.objects = []         # (variable, class name)
 
     def kw(self, k):
         return KW[self.lang][k]
@@ -302,7 +306,7 @@ class Gen:
 
     def stmt1(self):
         r = self.r
-        k = r.randrange(24)
+        k = r.randrange(28) if self.classes else r.randrange(24)
         if k < 4 or not self.vars:
             t = r.choice(TYPES)
             name = self.new_name()
@@ -441,6 +445,45 @@ class Gen:
             self.emit(f"{self.kw(r.choice(['enable', 'enable', 'disable']))} {r.choice(self.tactics)}")
         elif k == 23 and self.plans:
             self.emit(f"{self.kw(r.choice(['say', 'inspect']))} {r.choice(self.plans)}")
+        elif k == 24:                             # a new object
+            cname, fields, methods = r.choice(self.classes)
+            name = self.new_name()
+            ctor = next((m for m in methods if m[0] == self.kw("init")), None)
+            n = ctor[1] if ctor else r.randint(0, len(fields))
+            if r.random() < 0.05:
+                n += 1
+            self.emit(f"{self.kw('let')} {name} = {cname}({', '.join(self.expr(r.choice(TYPES), 3) for _ in range(n))})")
+            self.objects.append((name, cname))
+            self.vars[name] = "obj"
+        elif k == 25 and self.objects:             # call a method
+            obj, cname = r.choice(self.objects)
+            _, fields, methods = next(c for c in self.classes if c[0] == cname)
+            if methods and r.random() < 0.9:
+                m, n = r.choice(methods)
+                if m == self.kw("init"):
+                    m, n = methods[-1]
+                args = ", ".join(self.expr(r.choice(TYPES), 3) for _ in range(n))
+                self.emit(f"{self.kw('say')} {obj}.{m}({args})")
+            else:
+                self.emit(f"{self.kw('say')} {obj}.{r.choice(['nope', 'helath', 'hp2'])}()")
+        elif k == 26 and self.objects:             # fields
+            obj, cname = r.choice(self.objects)
+            _, fields, methods = next(c for c in self.classes if c[0] == cname)
+            f = r.choice(fields + ["hpp", "nmae"]) if fields else "nmae"
+            c = r.randrange(4)
+            if c == 0:
+                self.emit(f"{self.kw('say')} {obj}.{f}")
+            elif c == 1:
+                self.emit(f"{obj}.{f} = {self.expr(r.choice(TYPES), 3)}")
+            elif c == 2:
+                self.emit(f"{obj}.{f} += {self.expr('num', 3)}")
+            else:
+                self.emit(f"{self.kw('inspect')} {obj}")
+        elif k == 27 and self.objects:             # who is who
+            obj, _ = r.choice(self.objects)
+            other = r.choice(self.classes)[0]
+            right = other if r.random() < 0.95 else r.choice(['"x"', "5"])
+            self.emit(f"{self.kw('say')} {obj} {self.kw('is')} {right}, {obj} == {r.choice(self.objects)[0]}, {self.bi('type')}({obj})")
         elif k == 18 and r.random() < 0.2:
             self.emit(f"{self.kw('use')} {r.choice(['text', 'math', 'random', 'текст', 'window', 'нечто'])}")
         else:
@@ -527,8 +570,76 @@ class Gen:
             self.funcs.append(("rec", 1))
             self.emit(f"{self.kw('say')} rec({r.choice([5, 50, 398, 399, 400, 1000] if not self.safe else [5, 50, 398])})")
 
+    def classes_(self):
+        r = self.r
+        for _ in range(r.randint(0, 3) if r.random() < 0.6 else 0):
+            cname = r.choice(["Unit", "Mage", "Box", "Кот", "Ёж", "Point"]) + str(len(self.classes) + 1)
+            parent = r.choice(self.classes) if self.classes and r.random() < 0.5 else None
+            self.emit(f"{self.kw('class')} {cname}" + (f"({parent[0]})" if parent else "") + ":")
+            self.indent += 1
+            fields = list(parent[1]) if parent else []
+            own = []
+            for i in range(r.randint(0, 3)):
+                fname = r.choice(["hp", "name", "items", "speed", "mana", "имя"]) + str(i)
+                if parent and any(fname == m[0] for m in parent[2]):
+                    continue
+                prev = (fields + own)
+                if prev and r.random() < 0.4:
+                    default = f"{r.choice(prev)} {r.choice(['+', '*'])} {r.randint(1, 3)}" if r.random() < 0.9 else f"{fname}x + 1"
+                else:
+                    default = r.choice(["0", "10", '"x"', "[]", "{}", "[1, 2]", self.kw("nothing"), "0.5"])
+                self.emit(f"{fname} = {default}")
+                own.append(fname)
+            fields = fields + [f for f in own if f not in fields]
+            methods = list(parent[2]) if parent else []
+            saved = dict(self.vars)
+            for mi in range(r.randint(0, 3)):
+                is_init = mi == 0 and r.random() < 0.4
+                mname = self.kw("init") if is_init else r.choice(["hit", "heal", "show", "grow", "сила"]) + str(mi)
+                n = r.randint(0, 2)
+                params = [f"a{j}" for j in range(n)]
+                self.emit(f"{self.kw('func')} {mname}({', '.join(params)}):")
+                self.indent += 1
+                self.in_func = 1
+                for p_ in params:
+                    self.vars[p_] = r.choice(TYPES)
+                for _ in range(r.randint(1, 3)):
+                    c = r.randrange(6)
+                    if c == 0 and fields:
+                        self.emit(f"{self.kw('self')}.{r.choice(fields)} = {self.expr(r.choice(TYPES), 3)}")
+                    elif c == 1:
+                        newf = r.choice(["extra", "level", "tag"])
+                        self.emit(f"{self.kw('self')}.{newf} = {self.expr(r.choice(TYPES), 3)}")
+                    elif c == 2 and fields:
+                        self.emit(f"{self.kw('say')} {self.kw('self')}.{r.choice(fields)}, {self.kw('self')}")
+                    elif c == 3 and parent and parent[2] and r.random() < 0.6:
+                        pm, pn = r.choice(parent[2])
+                        self.emit(f"{self.kw('say')} {self.kw('super')}.{pm}({', '.join(self.expr('num', 3) for _ in range(pn))})")
+                    elif c == 4 and fields:
+                        self.emit(f"{self.kw('self')}.{r.choice(fields)} += {self.expr('num', 3)}")
+                    else:
+                        self.stmt()
+                self.emit(f"{self.kw('return')} {self.kw('self') if r.random() < 0.3 else self.expr(r.choice(TYPES), 2)}")
+                self.in_func = 0
+                self.indent -= 1
+                methods = [m for m in methods if m[0] != mname] + [(mname, n)]
+            self.vars = saved
+            if not own and len(methods) == len(parent[2] if parent else []):
+                self.emit(f"pad{len(self.classes)} = 1")
+                fields.append(f"pad{len(self.classes)}")
+            self.indent -= 1
+            self.classes.append((cname, fields, methods))
+
     def program(self):
+        self.classes_()
         self.functions()
+        for cname, fields, methods in list(self.classes):     # a few objects to work with
+            name = self.new_name()
+            ctor = next((m for m in methods if m[0] == self.kw("init")), None)
+            n = ctor[1] if ctor else self.r.randint(0, len(fields))
+            self.emit(f"{self.kw('let')} {name} = {cname}({', '.join(self.leaf(self.r.choice(TYPES)) for _ in range(n))})")
+            self.objects.append((name, cname))
+            self.vars[name] = "obj"
         for _ in range(self.r.randint(3, 14)):
             self.stmt(top=True)
         return "\n".join(self.lines) + "\n", "\n".join(self.inputs) + "\n"

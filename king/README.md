@@ -35,9 +35,13 @@ It is "done" when it passes every golden test in `../tests` byte for byte. Until
      each move as worked. `when` rules are checked after every command, exactly where the reference checks
      them (a condition with side effects runs the same number of times); a function's local rules are dropped
      when it returns — or when a plan unwinds it after an error.
-   - Part 2: classes. Part 3: files and the interactive mode.
+   - ✅ **Part 2: classes** (spec 0.9: `self.new = ...` in methods, defaults that see the fields above, `is`).
+     An object keeps its fields in a parentless scope (so they stay in order); a field default runs in a hidden
+     frame that shows the caller's scope in the autopsy, like the reference; `init` runs as an ordinary frame
+     whose call gives back the object.
+   - Part 3: files and the interactive mode.
 
-Until then `king` refuses programs with classes or `use files` (exit code 2) instead of running them half-way.
+Until then `king` refuses programs with `use files` (exit code 2) instead of running them half-way.
 
 ## Testing
 

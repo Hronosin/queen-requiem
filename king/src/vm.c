@@ -154,7 +154,9 @@ static size_t chars_prefix(const char *s, size_t n, size_t limit)
 
 static void render_autopsy(VM *vm, StrBuf *out, bool color)
 {
-    Frame *top = &vm->frames[vm->nframes - 1];
+    size_t t = vm->nframes - 1;
+    while (t > 0 && vm->frames[t].hidden == HIDDEN_FIELD) t--;   /* a field default: the caller's scope */
+    Frame *top = &vm->frames[t];
     /* shown: names from the innermost scope outwards, each name once, the Weathergirl scope excluded */
     struct { int sym; Value val; } *shown = NULL;
     size_t nshown = 0, cap = 0;
@@ -740,6 +742,7 @@ static void do_use(VM *vm, const Node *at)
 static const Node *NODE(const Proto *p, int32_t i) { return p->nodes.data[i]; }
 
 static void call_value(VM *vm, int argc, const Node *at);
+static void member_hints(VM *vm, Str name, Instance *o);
 
 static void push_frame(VM *vm, Frame fr)
 {
@@ -800,7 +803,7 @@ void vm_note(VM *vm, const char *key, int line, const Param *params, int nparams
 /* ====================================================================== rules (king.check_rules & co.) */
 
 #define MAX_CASCADE 100
-enum { R_HALT, R_MOVE_END, R_COND_END, R_RULE_END, R_EXIT };
+enum { R_HALT, R_MOVE_END, R_COND_END, R_RULE_END, R_EXIT, R_FIELD_END };
 enum { EXIT_JUMP, EXIT_RETURN };
 static int run(VM *vm);
 
@@ -877,7 +880,7 @@ static void check_rules(VM *vm)
             Watcher *w = (Watcher *)AS_LIST(vm->stack[vm->sp - 1])->items[i].as.o;
             if (!watching(vm, w)) continue;       /* switched off by another rule meanwhile */
             const RuleInfo *r = w->rule;
-            push_frame(vm, (Frame){r->p, r->p->code.data + r->cond, w->scope, NULL, vm->sp, -1, 0, true});
+            push_frame(vm, (Frame){r->p, r->p->code.data + r->cond, w->scope, NULL, vm->sp, -1, 0, HIDDEN_COND, NULL});
             run(vm);                              /* -> R_COND_END */
             Value v = POP();
             bool now = need_bool(vm, v, r->node->n1);
@@ -886,7 +889,7 @@ static void check_rules(VM *vm)
                 w->last = true;
                 w->fired++;
                 fired = true;
-                push_frame(vm, (Frame){r->p, r->p->code.data + r->body, w->scope, NULL, vm->sp, rule_label(vm, w), 0, false});
+                push_frame(vm, (Frame){r->p, r->p->code.data + r->body, w->scope, NULL, vm->sp, rule_label(vm, w), 0, VISIBLE, NULL});
                 run(vm);                          /* -> R_RULE_END */
                 pop_frame(vm);
             } else {
@@ -933,6 +936,122 @@ static void s_switch(VM *vm, const Node *at)
             if (vm->watchers.data[i]->tactic != t) vm->watchers.data[w++] = vm->watchers.data[i];
         vm->watchers.len = w;
     }
+}
+
+/* ====================================================================== classes (king.s_class) */
+
+/* member_hints: did-you-mean over the object's fields and every method in its family */
+static void member_hints(VM *vm, Str name, Instance *o)
+{
+    rt_hints(vm);
+    size_t total = o->fields->n;
+    for (ClassV *c = o->cls; c; c = c->parent) total += (size_t)c->nmethods;
+    Str *cands = malloc((total ? total : 1) * sizeof(Str));
+    if (!cands) return;
+    size_t k = 0;
+    for (size_t i = 0; i < o->fields->n; i++) {
+        const char *s = sym_name(vm, o->fields->vars[i].sym);
+        cands[k++] = (Str){s, strlen(s)};
+    }
+    for (ClassV *c = o->cls; c; c = c->parent)
+        for (int i = 0; i < c->nmethods; i++) {
+            const char *s = sym_name(vm, c->methods[i].sym);
+            cands[k++] = (Str){s, strlen(s)};
+        }
+    long best = close_match(name.s, name.n, cands, k, 0.6);
+    if (best >= 0) {
+        rt_hint(vm, "did_you_mean");
+        rt_hint_param(vm, "s", cands[best].s, cands[best].n);
+    }
+    free(cands);
+}
+
+static int field_index(ClassV *c, int sym)
+{
+    for (int i = 0; i < c->nfields; i++) if (c->fields[i].sym == sym) return i;
+    return -1;
+}
+
+static void s_class(VM *vm, const ClassInfo *info)
+{
+    const Node *node = info->node;
+    Scope *scope = frame_scope(vm);
+    ClassV *parent = NULL;
+    if (node->has_s2) {
+        int ps = sym_intern(vm, node->s2.s, node->s2.n);
+        Scope *owner = scope_find(scope, ps);
+        if (!owner) {
+            rt_begin(vm, "not_found", node->n1);
+            rt_param(vm, "name", node->s2.s, node->s2.n);
+            name_hints(vm, node->s2, false);
+            rt_throw(vm);
+        }
+        Value pv = scope_get_local(owner, ps)->val;
+        if (!is_obj(pv, O_CLASS)) {
+            rt_begin(vm, "not_a_class", node->n1);
+            rt_param(vm, "name", node->s2.s, node->s2.n);
+            rt_param_cstr(vm, "type", type_name(pv));
+            rt_throw(vm);
+        }
+        parent = (ClassV *)pv.as.o;
+    }
+    ClassV *cls = (ClassV *)vm_new_obj(vm, O_CLASS, sizeof(ClassV));
+    cls->name = node->s1;
+    cls->name_sym = sym_intern(vm, node->s1.s, node->s1.n);
+    cls->cname = sym_name(vm, cls->name_sym);
+    cls->parent = parent;
+    cls->line = node->line;
+    int pf = parent ? parent->nfields : 0;
+    cls->fields = vm_alloc_raw(vm, (size_t)(pf + info->nfields + 1) * sizeof(ClassField));
+    for (int i = 0; i < pf; i++) cls->fields[cls->nfields++] = parent->fields[i];
+    cls->methods = vm_alloc_raw(vm, (size_t)(info->nmethods + 1) * sizeof(ClassMethod));
+    push(vm, v_obj(cls));
+    for (int i = 0; i < info->nfields; i++) {
+        const Node *fn = info->fields[i]->node;
+        int s = sym_intern(vm, fn->s1.s, fn->s1.n);
+        if (parent && find_method(parent, s, NULL)) {
+            rt_begin(vm, "class_clash_parent", fn);
+            rt_param(vm, "name", fn->s1.s, fn->s1.n);
+            rt_param(vm, "cls", node->s1.s, node->s1.n);
+            rt_param_cstr(vm, "parent", parent->cname);
+            rt_throw(vm);
+        }
+        ClassField entry = {s, info->fields[i], scope};
+        int at = field_index(cls, s);
+        if (at >= 0) cls->fields[at] = entry;     /* a child may change a parent's default */
+        else cls->fields[cls->nfields++] = entry;
+    }
+    for (int i = 0; i < info->nmethods; i++) {
+        Proto *mp = vm->protos.data[info->methods[i]];
+        const Node *mn = node->l2.data[i];
+        if (field_index(cls, mp->name_sym) >= 0) {
+            rt_begin(vm, "class_clash_parent", mn);
+            rt_param(vm, "name", mn->s1.s, mn->s1.n);
+            rt_param(vm, "cls", node->s1.s, node->s1.n);
+            rt_param_cstr(vm, "parent", parent ? parent->cname : "?");
+            rt_throw(vm);
+        }
+        cls->methods[cls->nmethods].sym = mp->name_sym;
+        cls->methods[cls->nmethods].fn = (Func *)func_new(vm, mp, scope).as.o;
+        cls->nmethods++;
+    }
+    int depth = 0;
+    for (ClassV *c = cls; c; c = c->parent) depth++;
+    if (depth > 3) {
+        StrBuf ch;
+        sb_init(&ch);
+        for (ClassV *c = cls; c; c = c->parent) {
+            if (c != cls) sb_append_cstr(&ch, " ← ");
+            sb_append(&ch, c->name.s, c->name.n);
+        }
+        char d[16];
+        snprintf(d, sizeof d, "%d", depth);
+        Param np[3] = {{"cls", node->s1.s, node->s1.n}, {"depth", d, strlen(d)}, {"chain", sb_cstr(&ch), ch.len}};
+        vm_note(vm, "deep_inheritance", node->line, np, 3);
+        sb_free(&ch);
+    }
+    vm->sp--;
+    scope_set(vm, scope, cls->name_sym, v_obj(cls));
 }
 
 /* ====================================================================== plans (king.s_plan) */
@@ -1064,6 +1183,7 @@ static void do_return(VM *vm, Value v)
 {
     Frame *f = &vm->frames[vm->nframes - 1];
     vm->sp = f->base;
+    if (f->ctor) v = v_obj(f->ctor);                /* init's own value is ignored: the call gives the object */
     if (vm->watchers.len || vm->known.len) forget_rules(vm, f->scope);
     pop_frame(vm);
     push(vm, v);
@@ -1278,6 +1398,27 @@ static int run(VM *vm)
         }
         case OP_ATTR: {
             const Node *at = NODE(p, *ip++);
+            if (is_obj(PEEK(0), O_INSTANCE)) {
+                Instance *o = (Instance *)PEEK(0).as.o;
+                int sym = sym_intern(vm, at->s1.s, at->s1.n);
+                Var *fv = scope_get_local(o->fields, sym);
+                Value r;
+                if (fv) r = fv->val;
+                else {
+                    ClassV *owner;
+                    Func *fn = find_method(o->cls, sym, &owner);
+                    if (!fn) {
+                        rt_begin(vm, "no_member", at);
+                        rt_param(vm, "name", at->s1.s, at->s1.n);
+                        rt_param_cstr(vm, "cls", o->cls->cname);
+                        member_hints(vm, at->s1, o);
+                        rt_throw(vm);
+                    }
+                    r = bound_new(vm, fn, o, owner);
+                }
+                PEEK(0) = r;
+                break;
+            }
             Value obj = need_dict(vm, PEEK(0), at);
             Value key = text_new(vm, at->s1.s, at->s1.n);
             DictEntry *e = dict_find(vm, AS_DICT(obj), key);
@@ -1305,7 +1446,31 @@ static int run(VM *vm)
             break;
         }
         case OP_SETATTR_CHECK: {
-            const Node *at = NODE(p, *ip++);
+            const Node *at = NODE(p, ip[0]);
+            bool may_create = ip[1] != 0;
+            ip += 2;
+            if (is_obj(PEEK(0), O_INSTANCE)) {           /* object.field = ... */
+                Instance *o = (Instance *)PEEK(0).as.o;
+                int sym = sym_intern(vm, at->s1.s, at->s1.n);
+                if (!scope_get_local(o->fields, sym)) {
+                    if (find_method(o->cls, sym, NULL)) {
+                        rt_begin(vm, "assign_method", at);
+                        rt_param(vm, "name", at->s1.s, at->s1.n);
+                        rt_param_cstr(vm, "cls", o->cls->cname);
+                        rt_throw(vm);
+                    }
+                    if (!may_create) {                   /* inside its class, self.new = ... makes it (D-041) */
+                        rt_begin(vm, "obj_new_field", at);
+                        rt_param(vm, "name", at->s1.s, at->s1.n);
+                        rt_param_cstr(vm, "cls", o->cls->cname);
+                        member_hints(vm, at->s1, o);
+                        rt_hint(vm, "obj_new_field");
+                        rt_throw(vm);
+                    }
+                }
+                push(vm, text_new(vm, at->s1.s, at->s1.n));
+                break;
+            }
             Value obj = need_dict(vm, PEEK(0), at);
             Value key = text_new(vm, at->s1.s, at->s1.n);
             if (!dict_find(vm, AS_DICT(obj), key)) {
@@ -1322,12 +1487,19 @@ static int run(VM *vm)
         }
         case OP_GETITEM_RAW: {
             Value key = PEEK(0), obj = PEEK(1);
+            if (is_obj(obj, O_INSTANCE)) {
+                Instance *o = (Instance *)obj.as.o;
+                push(vm, scope_get_local(o->fields, sym_intern(vm, AS_TEXT(key)->s, AS_TEXT(key)->len))->val);
+                break;
+            }
             push(vm, is_dict(obj) ? dict_find(vm, AS_DICT(obj), key)->val : item_at(vm, obj, key.as.i));
             break;
         }
         case OP_SETITEM: {
             Value v = PEEK(0), key = PEEK(1), obj = PEEK(2);
-            if (is_dict(obj)) dict_set(vm, AS_DICT(obj), key, v);
+            if (is_obj(obj, O_INSTANCE))
+                scope_set(vm, ((Instance *)obj.as.o)->fields, sym_intern(vm, AS_TEXT(key)->s, AS_TEXT(key)->len), v);
+            else if (is_dict(obj)) dict_set(vm, AS_DICT(obj), key, v);
             else {
                 List *l = AS_LIST(obj);
                 int64_t i = key.as.i < 0 ? key.as.i + (int64_t)l->len : key.as.i;
@@ -1559,6 +1731,50 @@ static int run(VM *vm)
         }
         case OP_SWITCH: f->ip = ip + 1; s_switch(vm, NODE(p, *ip++)); break;
         case OP_COND_END: f->ip = ip; return R_COND_END;
+        case OP_FIELD_END: f->ip = ip; return R_FIELD_END;
+        case OP_CLASS: f->ip = ip + 1; s_class(vm, &p->classes.data[*ip++]); break;
+        case OP_SELF: {
+            Scope *s = f->scope;
+            while (s && !s->self_obj) s = s->parent;
+            push(vm, s ? v_obj(s->self_obj) : v_nothing());
+            break;
+        }
+        case OP_SUPER: {
+            const Node *at = NODE(p, *ip++);
+            Scope *ms = f->scope;
+            while (ms && !ms->self_obj) ms = ms->parent;
+            ClassV *parent = ms->owner->parent;
+            if (!parent) {
+                rt_begin(vm, "no_parent", at);
+                rt_param_cstr(vm, "cls", ms->owner->cname);
+                rt_throw(vm);
+            }
+            ClassV *owner;
+            Func *fn = find_method(parent, sym_intern(vm, at->s1.s, at->s1.n), &owner);
+            if (!fn) {
+                rt_begin(vm, "no_method", at);
+                rt_param(vm, "name", at->s1.s, at->s1.n);
+                rt_param_cstr(vm, "cls", parent->cname);
+                rt_throw(vm);
+            }
+            push(vm, bound_new(vm, fn, ms->self_obj, owner));
+            break;
+        }
+        case OP_IS: {
+            const Node *at = NODE(p, *ip++);
+            Value c = PEEK(0), v = PEEK(1);
+            if (!is_obj(c, O_CLASS)) {
+                rt_begin(vm, "is_needs_class", at->n2);
+                rt_param_cstr(vm, "type", type_name(c));
+                rt_throw(vm);
+            }
+            bool yes = false;
+            if (is_obj(v, O_INSTANCE))
+                for (ClassV *k = ((Instance *)v.as.o)->cls; k && !yes; k = k->parent) yes = k == (ClassV *)c.as.o;
+            vm->sp -= 2;
+            push(vm, v_bool(yes));
+            break;
+        }
         case OP_RULE_END: f->ip = ip; return R_RULE_END;
         default:
             rt_begin_at(vm, "internal", 0, 0, 1);
@@ -1567,6 +1783,119 @@ static int run(VM *vm)
         }
     }
 #undef RELOAD
+}
+
+/* "Owner.method" — how a method call is named in errors and on the path to death */
+static int method_label(VM *vm, ClassV *owner, Func *fn)
+{
+    StrBuf b;
+    sb_init(&b);
+    sb_append(&b, owner->name.s, owner->name.n);
+    sb_append_char(&b, '.');
+    sb_append_cstr(&b, sym_name(vm, fn->p->name_sym));
+    int s = sym_intern(vm, b.data, b.len);
+    sb_free(&b);
+    return s;
+}
+
+/* king.call_value for a user function or method: arity, depth, a new scope, a new frame */
+static void enter_function(VM *vm, Func *fn, size_t base, int argc, const Node *at, int label,
+                           Instance *self, ClassV *owner, Instance *ctor)
+{
+    Proto *p = fn->p;
+    if (argc != p->nparams) {
+        StrBuf ps;
+        sb_init(&ps);
+        for (int i = 0; i < p->nparams; i++) {
+            if (i) sb_append_cstr(&ps, ", ");
+            sb_append_cstr(&ps, sym_name(vm, p->params[i]));
+        }
+        rt_begin(vm, "func_arity", at);
+        rt_param_cstr(vm, "name", sym_name(vm, label));
+        rt_param_long(vm, "want", p->nparams);
+        rt_param_cstr(vm, "params", ps.len ? sb_cstr(&ps) : "—");
+        rt_param_long(vm, "got", argc);
+        sb_free(&ps);
+        rt_throw(vm);
+    }
+    if (vm->depth >= MAX_DEPTH) { rt_begin(vm, "too_deep", at); rt_throw(vm); }
+    Scope *local = scope_new(vm, fn->closure, p->name_sym);
+    local->self_obj = self;
+    local->owner = owner;
+    for (int i = 0; i < argc; i++) scope_set(vm, local, p->params[i], vm->stack[base + 1 + (size_t)i]);
+    push_frame(vm, (Frame){p, p->code.data, local, fn, base, label, at->line, VISIBLE, ctor});
+    vm->sp = base + 1;                               /* keep the callee on the stack while it runs */
+}
+
+static bool is_constructor(VM *vm, int sym)
+{
+    const char *name = sym_name(vm, sym);
+    const char *canon = maps_alias_canon(name, strlen(name));
+    return !strcmp(name, "init") || (canon && !strcmp(canon, "init"));
+}
+
+/* king.instantiate: defaults for every field (seeing the fields above), then init or the arguments in order */
+static void instantiate(VM *vm, ClassV *cls, size_t base, int argc, const Node *at)
+{
+    Instance *obj = instance_new(vm, cls);
+    push(vm, v_obj(obj));                            /* alive while defaults run */
+    for (int i = 0; i < cls->nfields; i++) {
+        const ClassField *f = &cls->fields[i];
+        Scope *above = scope_new(vm, f->scope, cls->name_sym);
+        for (size_t k = 0; k < obj->fields->n; k++) scope_set(vm, above, obj->fields->vars[k].sym, obj->fields->vars[k].val);
+        size_t saved_frames = vm->nframes;
+        push_frame(vm, (Frame){f->info->p, f->info->p->code.data + f->info->code, above, NULL, vm->sp, -1, 0,
+                               HIDDEN_FIELD, NULL});
+        jmp_buf jb, *outer = vm->jmp;
+        vm->jmp = &jb;
+        if (setjmp(jb) != 0) {
+            vm->jmp = outer;
+            /* a default naming a field below it: say how fields see each other (D-041) */
+            if (!vm->err_fatal && !strcmp(vm->err.key, "not_found")) {
+                for (int k = 0; k < vm->err.nparams; k++) {
+                    if (strcmp(vm->err.params[k].name, "name")) continue;
+                    int s = sym_intern(vm, vm->err.params[k].value, vm->err.params[k].len);
+                    for (int j = 0; j < cls->nfields; j++)
+                        if (cls->fields[j].sym == s) {
+                            vm->err.hints_set = true;
+                            vm->err.nhints = 1;
+                            vm->err.hints[0].key = "field_sees_no_fields";
+                            vm->err.hints[0].nparams = 0;
+                        }
+                }
+            }
+            rt_throw(vm);
+        }
+        run(vm);                                     /* -> R_FIELD_END */
+        vm->jmp = outer;
+        Value v = POP();
+        while (vm->nframes > saved_frames) pop_frame(vm);
+        scope_set(vm, obj->fields, f->sym, v);
+    }
+    for (ClassV *c = cls; c; c = c->parent)
+        for (int i = 0; i < c->nmethods; i++)
+            if (is_constructor(vm, c->methods[i].sym)) {
+                enter_function(vm, c->methods[i].fn, base, argc, at, method_label(vm, c, c->methods[i].fn), obj, c, obj);
+                return;
+            }
+    if (argc > cls->nfields) {                       /* no init: the values fill the fields in order */
+        StrBuf names;
+        sb_init(&names);
+        for (int i = 0; i < cls->nfields; i++) {
+            if (i) sb_append_cstr(&names, ", ");
+            sb_append_cstr(&names, sym_name(vm, cls->fields[i].sym));
+        }
+        rt_begin(vm, "ctor_too_many", at);
+        rt_param_cstr(vm, "cls", cls->cname);
+        rt_param_long(vm, "want", cls->nfields);
+        rt_param_cstr(vm, "fields", names.len ? sb_cstr(&names) : "—");
+        rt_param_long(vm, "got", argc);
+        sb_free(&names);
+        rt_throw(vm);
+    }
+    for (int i = 0; i < argc; i++) scope_set(vm, obj->fields, cls->fields[i].sym, vm->stack[base + 1 + (size_t)i]);
+    vm->sp = base;
+    push(vm, v_obj(obj));
 }
 
 static void call_value(VM *vm, int argc, const Node *at)
@@ -1599,27 +1928,16 @@ static void call_value(VM *vm, int argc, const Node *at)
     }
     if (is_obj(fv, O_FUNC)) {
         Func *fn = (Func *)fv.as.o;
-        Proto *p = fn->p;
-        if (argc != p->nparams) {
-            StrBuf ps;
-            sb_init(&ps);
-            for (int i = 0; i < p->nparams; i++) {
-                if (i) sb_append_cstr(&ps, ", ");
-                sb_append_cstr(&ps, sym_name(vm, p->params[i]));
-            }
-            rt_begin(vm, "func_arity", at);
-            rt_param_cstr(vm, "name", sym_name(vm, p->name_sym));
-            rt_param_long(vm, "want", p->nparams);
-            rt_param_cstr(vm, "params", ps.len ? sb_cstr(&ps) : "—");
-            rt_param_long(vm, "got", argc);
-            sb_free(&ps);
-            rt_throw(vm);
-        }
-        if (vm->depth >= MAX_DEPTH) { rt_begin(vm, "too_deep", at); rt_throw(vm); }
-        Scope *local = scope_new(vm, fn->closure, p->name_sym);
-        for (int i = 0; i < argc; i++) scope_set(vm, local, p->params[i], vm->stack[base + 1 + (size_t)i]);
-        push_frame(vm, (Frame){p, p->code.data, local, fn, base, p->name_sym, at->line, false});
-        vm->sp = base + 1;                           /* keep the function itself on the stack while it runs */
+        enter_function(vm, fn, base, argc, at, fn->p->name_sym, NULL, NULL, NULL);
+        return;
+    }
+    if (is_obj(fv, O_BOUND)) {
+        Bound *b = (Bound *)fv.as.o;
+        enter_function(vm, b->fn, base, argc, at, method_label(vm, b->owner, b->fn), b->obj, b->owner, NULL);
+        return;
+    }
+    if (is_obj(fv, O_CLASS)) {
+        instantiate(vm, (ClassV *)fv.as.o, base, argc, at);
         return;
     }
     rt_begin(vm, "not_callable", at);
@@ -1652,7 +1970,7 @@ int vm_run(VM *vm, const NodeList *body)
         vm->frames = malloc(vm->fcap * sizeof(Frame));
         if (!vm->frames) vm_oom(vm);
         vm->nframes = 1;
-        vm->frames[0] = (Frame){main_p, main_p->code.data, vm->main, NULL, 0, vm->sym_main, 0, false};
+        vm->frames[0] = (Frame){main_p, main_p->code.data, vm->main, NULL, 0, vm->sym_main, 0, VISIBLE, NULL};
         vm->depth = 0;
         run(vm);
         out_flush(vm);

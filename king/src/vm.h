@@ -38,7 +38,8 @@ typedef struct {
     union { bool b; int64_t i; double f; Obj *o; } as;
 } Value;
 
-typedef enum { O_BIG, O_TEXT, O_LIST, O_DICT, O_SCOPE, O_FUNC, O_BUILTIN, O_ITER, O_GAME, O_TACTIC, O_WATCHER } ObjType;
+typedef enum { O_BIG, O_TEXT, O_LIST, O_DICT, O_SCOPE, O_FUNC, O_BUILTIN, O_ITER, O_GAME, O_TACTIC, O_WATCHER,
+              O_CLASS, O_INSTANCE, O_BOUND } ObjType;
 
 struct Obj {
     Obj *next;          /* every managed object is on one list (Episode X sweeps it) */
@@ -76,12 +77,33 @@ typedef struct Scope {
     int32_t *index;         /* hash index once there are many vars */
     size_t icap;
     int name_sym;           /* "main", a function's name... */
+    struct Instance *self_obj;   /* a method's scope: the object `self` is */
+    struct ClassV *owner;        /* ...and the class the method was found in (for `super`) */
 } Scope;
 
 typedef struct Proto Proto;
 typedef struct { Obj h; Proto *p; Scope *closure; } Func;
 
-typedef struct { Obj h; int id; } Builtin;     /* id indexes the Weathergirl table */
+typedef struct { Obj h; int id; } Builtin;
+
+/* ---- classes (§8.17) ---- */
+typedef struct FieldInfo FieldInfo;
+typedef struct { int sym; const FieldInfo *info; Scope *scope; } ClassField;   /* default: code + where to run it */
+typedef struct { int sym; Func *fn; } ClassMethod;
+typedef struct ClassV {
+    Obj h;
+    Str name;
+    int name_sym;
+    const char *cname;      /* the name, NUL-terminated (the symbol table owns it) */
+    struct ClassV *parent;
+    int line;
+    ClassField *fields;     /* the parent's first, in its order */
+    int nfields;
+    ClassMethod *methods;   /* own methods, in order */
+    int nmethods;
+} ClassV;
+typedef struct Instance { Obj h; ClassV *cls; Scope *fields; } Instance;   /* fields: a parentless scope, in order */
+typedef struct { Obj h; Func *fn; Instance *obj; ClassV *owner; } Bound;     /* id indexes the Weathergirl table */
 
 typedef enum { IT_LIST, IT_TEXT, IT_DICT } IterMode;
 typedef struct {
@@ -202,6 +224,11 @@ typedef enum {
     OP_SWITCH,          /* node */
     OP_COND_END,        /*                 [v] a rule condition was evaluated */
     OP_RULE_END,        /*                 a rule body finished */
+    OP_CLASS,           /* class index */
+    OP_FIELD_END,       /*                 [v] a field default was evaluated */
+    OP_SELF,
+    OP_SUPER,           /* node */
+    OP_IS,              /* node            [v cls] -> [bool] */
     OP_COUNT
 } OpCode;
 
@@ -216,6 +243,20 @@ typedef struct {
     long fallback;          /* -1: no `else:` */
     size_t end;
 } PlanInfo;
+
+struct FieldInfo {
+    const Node *node;       /* the Field node */
+    Proto *p;
+    size_t code;            /* the default's code, ends with OP_FIELD_END */
+};
+
+typedef struct {
+    const Node *node;       /* the Class node */
+    FieldInfo **fields;
+    int nfields;
+    int *methods;           /* proto indices */
+    int nmethods;
+} ClassInfo;
 
 struct RuleInfo {
     const Node *node;       /* the When node */
@@ -240,6 +281,7 @@ struct Proto {
     struct { PlanInfo *data; size_t len, cap; } plans;
     struct { RuleInfo **data; size_t len, cap; } rules;
     struct { TacticInfo *data; size_t len, cap; } tactics;
+    struct { ClassInfo *data; size_t len, cap; } classes;
 };
 
 /* ====================================================================== the machine */
@@ -252,8 +294,11 @@ typedef struct {
     size_t base;            /* stack index of the callee slot */
     int label_sym;          /* name shown in the path to death */
     int call_line;          /* 0: no "called on line" (rules) */
-    bool hidden;            /* evaluating a rule's condition: not a step on the path to death */
+    uint8_t hidden;         /* not a step on the path to death: HIDDEN_COND (a rule's condition, its own scope in
+                               the autopsy) or HIDDEN_FIELD (a field default: the caller's scope in the autopsy) */
+    struct Instance *ctor;  /* running `init`: the call gives this object, not init's value */
 } Frame;
+enum { VISIBLE = 0, HIDDEN_COND = 1, HIDDEN_FIELD = 2 };
 
 typedef struct { const Node *node; Scope *scope; Obj *obj; } Known;   /* ctx.known: a `when`/`tactic` already run here */
 
@@ -345,6 +390,9 @@ Value iter_new(VM *vm, Value src, IterMode mode);
 Game *game_new(VM *vm, const Node *plan);
 Watcher *watcher_new(VM *vm, const RuleInfo *rule, Scope *scope, Tactic *tactic);
 Tactic *tactic_new(VM *vm, const Node *node, Scope *scope);
+Instance *instance_new(VM *vm, ClassV *cls);
+Value bound_new(VM *vm, Func *fn, Instance *obj, ClassV *owner);
+Func *find_method(ClassV *cls, int sym, ClassV **owner);
 
 /* ---- numbers (num.c) ---- */
 bool num_to_double(Value v, double *out);             /* false: too big for a fraction */

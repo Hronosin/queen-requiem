@@ -301,6 +301,31 @@ Tactic *tactic_new(VM *vm, const Node *node, Scope *scope)
     return t;
 }
 
+Instance *instance_new(VM *vm, ClassV *cls)
+{
+    Instance *o = (Instance *)vm_new_obj(vm, O_INSTANCE, sizeof(Instance));
+    o->cls = cls;
+    o->fields = scope_new(vm, NULL, cls->name_sym);
+    return o;
+}
+
+Value bound_new(VM *vm, Func *fn, Instance *obj, ClassV *owner)
+{
+    Bound *b = (Bound *)vm_new_obj(vm, O_BOUND, sizeof(Bound));
+    b->fn = fn;
+    b->obj = obj;
+    b->owner = owner;
+    return v_obj(b);
+}
+
+Func *find_method(ClassV *cls, int sym, ClassV **owner)
+{
+    for (ClassV *c = cls; c; c = c->parent)
+        for (int i = 0; i < c->nmethods; i++)
+            if (c->methods[i].sym == sym) { if (owner) *owner = c; return c->methods[i].fn; }
+    return NULL;
+}
+
 /* ====================================================================== scopes */
 
 Scope *scope_new(VM *vm, Scope *parent, int name_sym)
@@ -403,6 +428,8 @@ static void blacken(VM *vm, Obj *o)
     case O_SCOPE: {
         Scope *s = (Scope *)o;
         if (s->parent) gray(vm, &s->parent->h);
+        if (s->self_obj) gray(vm, &s->self_obj->h);
+        if (s->owner) gray(vm, &s->owner->h);
         for (size_t i = 0; i < s->n; i++) gc_mark_value(vm, s->vars[i].val);
         break;
     }
@@ -417,6 +444,19 @@ static void blacken(VM *vm, Obj *o)
         Watcher *w = (Watcher *)o;
         gray(vm, &w->scope->h);
         if (w->tactic) gray(vm, &w->tactic->h);
+        break;
+    }
+    case O_CLASS: {
+        ClassV *c = (ClassV *)o;
+        if (c->parent) gray(vm, &c->parent->h);
+        for (int i = 0; i < c->nfields; i++) gray(vm, &c->fields[i].scope->h);
+        for (int i = 0; i < c->nmethods; i++) gray(vm, &c->methods[i].fn->h);
+        break;
+    }
+    case O_INSTANCE: gray(vm, &((Instance *)o)->cls->h); gray(vm, &((Instance *)o)->fields->h); break;
+    case O_BOUND: {
+        Bound *b = (Bound *)o;
+        gray(vm, &b->fn->h); gray(vm, &b->obj->h); gray(vm, &b->owner->h);
         break;
     }
     case O_TACTIC: {
@@ -442,6 +482,10 @@ static size_t obj_size(Obj *o)
     case O_GAME: return sizeof(Game) + (size_t)((Game *)o)->nmoves * sizeof(MoveRec);
     case O_WATCHER: return sizeof(Watcher);
     case O_TACTIC: return sizeof(Tactic) + (size_t)((Tactic *)o)->nrules * sizeof(Watcher *);
+    case O_CLASS: return sizeof(ClassV) + (size_t)((ClassV *)o)->nfields * sizeof(ClassField)
+                         + (size_t)((ClassV *)o)->nmethods * sizeof(ClassMethod);
+    case O_INSTANCE: return sizeof(Instance);
+    case O_BOUND: return sizeof(Bound);
     }
     return 0;
 }
@@ -456,6 +500,7 @@ static void free_obj(VM *vm, Obj *o)
     case O_SCOPE: free(((Scope *)o)->vars); free(((Scope *)o)->index); break;
     case O_GAME: free(((Game *)o)->moves); break;
     case O_TACTIC: free(((Tactic *)o)->rules); break;
+    case O_CLASS: free(((ClassV *)o)->fields); free(((ClassV *)o)->methods); break;
     default: break;
     }
     free(o);
@@ -469,6 +514,7 @@ void gc_collect(VM *vm)
     for (size_t i = 0; i < vm->nframes; i++) {
         gray(vm, &vm->frames[i].scope->h);
         if (vm->frames[i].fn) gray(vm, &vm->frames[i].fn->h);
+        if (vm->frames[i].ctor) gray(vm, &vm->frames[i].ctor->h);
     }
     if (vm->builtins) gray(vm, &vm->builtins->h);
     if (vm->main) gray(vm, &vm->main->h);
@@ -528,6 +574,12 @@ void vm_free(VM *vm)
         VEC_FREE(pr->rules);
         for (size_t k = 0; k < pr->tactics.len; k++) free(pr->tactics.data[k].rules);
         VEC_FREE(pr->tactics);
+        for (size_t k = 0; k < pr->classes.len; k++) {
+            for (int f = 0; f < pr->classes.data[k].nfields; f++) free(pr->classes.data[k].fields[f]);
+            free(pr->classes.data[k].fields);
+            free(pr->classes.data[k].methods);
+        }
+        VEC_FREE(pr->classes);
         VEC_FREE(pr->code);
         VEC_FREE(pr->consts);
         VEC_FREE(pr->nodes);

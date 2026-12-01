@@ -177,7 +177,7 @@ static int check(const char *path, bool ast, int flag_lang)
     return status;
 }
 
-/* classes and files come later in milestone 5: find the first one, if any */
+/* `use files` comes in milestone 5, part 3: find it, if any */
 static const Node *unsupported(const Node *n);
 
 static const Node *unsupported_list(const NodeList *l)
@@ -212,11 +212,6 @@ static bool is_files_module(Str name)
 static const Node *unsupported(const Node *n)
 {
     if (n->kind == N_USE && is_files_module(n->s1)) return n;
-    switch (n->kind) {
-    case N_CLASS: case N_FIELD: case N_SELF: case N_SUPER: case N_IS:
-        return n;
-    default: break;
-    }
     const Node *u = NULL;
     if (!u && n->n1) u = unsupported(n->n1);
     if (!u && n->n2) u = unsupported(n->n2);
@@ -245,7 +240,7 @@ static int run(const char *path, int flag_lang)
         NodeList body = parse_program(&ctx, &toks);
         const Node *u = unsupported_list(&body);
         if (u) {
-            fprintf(stderr, "💀 KING v1 can't run this program yet: classes and files arrive in "
+            fprintf(stderr, "💀 KING v1 can't run this program yet: files arrive in "
                             "milestone 5 (line %d). Use `queen` for now.\n", u->line);
             status = 2;
         } else {

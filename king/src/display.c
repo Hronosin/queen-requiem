@@ -25,12 +25,15 @@ const char *type_key(Value v)
     case O_DICT: return "dict";
     case O_GAME: return "game";
     case O_TACTIC: return "tactic";
+    case O_CLASS: return "class";
+    case O_INSTANCE: return "object";
     default: return "func";
     }
 }
 
 const char *type_name_in(Value v, int lang)
 {
+    if (is_obj(v, O_INSTANCE)) return ((Instance *)v.as.o)->cls->cname;   /* an object's type is its class */
     const char *s = catalog_get("type", type_key(v), lang);
     return s ? s : type_key(v);
 }
@@ -67,7 +70,7 @@ static bool seen_has(const Seen *s, const Obj *o)
 static void fmt_rec(VM *vm, StrBuf *out, Value v, bool nested, int depth, const Seen *seen)
 {
     Seen here;
-    if (is_list(v) || is_dict(v)) {
+    if (is_list(v) || is_dict(v) || is_obj(v, O_INSTANCE)) {
         if (seen_has(seen, v.as.o)) { sb_append_cstr(out, is_list(v) ? "[...]" : "{...}"); return; }
         here.o = v.as.o;
         here.up = seen;
@@ -133,6 +136,42 @@ static void fmt_rec(VM *vm, StrBuf *out, Value v, bool nested, int depth, const 
         sb_append_char(out, ' ');
         sb_append_cstr(out, maps_word_for(b->name, g_display));
         sb_append_cstr(out, " — Weathergirl>");
+        return;
+    }
+    case O_INSTANCE: {
+        Instance *o = (Instance *)v.as.o;
+        sb_append(out, o->cls->name.s, o->cls->name.n);
+        sb_append_char(out, '{');
+        for (size_t i = 0; i < o->fields->n; i++) {
+            if (i) sb_append_cstr(out, ", ");
+            sb_append_cstr(out, sym_name(vm, o->fields->vars[i].sym));
+            sb_append_cstr(out, ": ");
+            fmt_rec(vm, out, o->fields->vars[i].val, true, depth + 1, seen);
+        }
+        sb_append_char(out, '}');
+        return;
+    }
+    case O_CLASS:
+        sb_append_char(out, '<');
+        sb_append_cstr(out, catalog_get("type", "class", g_display));
+        sb_append_char(out, ' ');
+        sb_append(out, ((ClassV *)v.as.o)->name.s, ((ClassV *)v.as.o)->name.n);
+        sb_append_char(out, '>');
+        return;
+    case O_BOUND: {
+        Bound *b = (Bound *)v.as.o;
+        sb_append_char(out, '<');
+        sb_append_cstr(out, catalog_get("type", "func", g_display));
+        sb_append_char(out, ' ');
+        sb_append(out, b->owner->name.s, b->owner->name.n);
+        sb_append_char(out, '.');
+        sb_append_cstr(out, sym_name(vm, b->fn->p->name_sym));
+        sb_append_char(out, '(');
+        for (int i = 0; i < b->fn->p->nparams; i++) {
+            if (i) sb_append_cstr(out, ", ");
+            sb_append_cstr(out, sym_name(vm, b->fn->p->params[i]));
+        }
+        sb_append_cstr(out, ")>");
         return;
     }
     case O_GAME: {
@@ -345,6 +384,41 @@ static void exact_decimal(VM *vm, double d, StrBuf *out, bool *sci)
     sb_free(&digits);
 }
 
+/* "Mage ← Unit" */
+static void chain(StrBuf *out, ClassV *c)
+{
+    for (ClassV *k = c; k; k = k->parent) {
+        if (k != c) sb_append_cstr(out, " ← ");
+        sb_append(out, k->name.s, k->name.n);
+    }
+}
+
+/* identity._methods: visible methods, most derived first; overridden ones hidden; "← Owner" when inherited */
+static void visible_methods(VM *vm, StrBuf *out, ClassV *cls)
+{
+    int seen[512], nseen = 0;
+    bool first = true;
+    for (ClassV *c = cls; c; c = c->parent)
+        for (int i = 0; i < c->nmethods; i++) {
+            int s = c->methods[i].sym;
+            bool dup = false;
+            for (int k = 0; k < nseen && !dup; k++) dup = seen[k] == s;
+            if (dup) continue;
+            if (nseen < 512) seen[nseen++] = s;
+            if (!first) sb_append_cstr(out, ", ");
+            first = false;
+            sb_append_cstr(out, sym_name(vm, s));
+            sb_append_char(out, '(');
+            Proto *p = c->methods[i].fn->p;
+            for (int k = 0; k < p->nparams; k++) {
+                if (k) sb_append_cstr(out, ", ");
+                sb_append_cstr(out, sym_name(vm, p->params[k]));
+            }
+            sb_append_char(out, ')');
+            if (c != cls) { sb_append_cstr(out, " ← "); sb_append(out, c->name.s, c->name.n); }
+        }
+}
+
 /* One line of the magnifying glass: "\n   " + the [inspect] text of the message language, filled in.
  * Parameters are pairs of name and C text. */
 #define INS_MAX 4
@@ -475,6 +549,38 @@ void inspect_value(VM *vm, StrBuf *out, Value v)
         LINE("func", "name", "params", "n");
     } else if (is_obj(v, O_BUILTIN)) {
         LINE0("builtin");
+    } else if (is_obj(v, O_INSTANCE)) {
+        Instance *o = (Instance *)v.as.o;
+        chain(&val[0], o->cls);
+        LINE("object", "chain");
+        for (size_t i = 0; i < o->fields->n; i++) {
+            sb_append_cstr(&val[0], sym_name(vm, o->fields->vars[i].sym));
+            fmt_value(vm, &val[1], o->fields->vars[i].val, true);
+            sb_append_cstr(&val[2], type_name(o->fields->vars[i].val));
+            LINE("field", "name", "v", "type");
+        }
+        visible_methods(vm, &val[0], o->cls);
+        if (val[0].len) LINE("methods", "list");
+        else RESET();
+    } else if (is_obj(v, O_CLASS)) {
+        ClassV *c = (ClassV *)v.as.o;
+        chain(&val[0], c);
+        LINE("class", "chain");
+        for (int i = 0; i < c->nfields; i++) {
+            if (i) sb_append_cstr(&val[0], ", ");
+            sb_append_cstr(&val[0], sym_name(vm, c->fields[i].sym));
+        }
+        if (!c->nfields) sb_append_cstr(&val[0], "—");
+        LINE("fields", "list");
+        visible_methods(vm, &val[0], c);
+        if (!val[0].len) sb_append_cstr(&val[0], "—");
+        LINE("methods", "list");
+    } else if (is_obj(v, O_BOUND)) {
+        Bound *b = (Bound *)v.as.o;
+        sb_append(&val[0], b->owner->name.s, b->owner->name.n);
+        sb_append_cstr(&val[1], sym_name(vm, b->fn->p->name_sym));
+        fmt_value(vm, &val[2], v_obj(b->obj), true);
+        LINE("bound", "owner", "name", "obj");
     } else if (is_obj(v, O_GAME)) {
         Game *g = (Game *)v.as.o;
         Param p = {"name", g->name.s, g->name.n};
