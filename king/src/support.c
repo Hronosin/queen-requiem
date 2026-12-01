@@ -1,0 +1,542 @@
+/* Arena, text helpers, language maps, message catalog, fill(), errors and their rendering.
+ * Mirrors queen_requiem/{langs,catalog,errors}.py. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "front.h"
+#include "unicode.h"
+
+/* ====================================================================== arena */
+
+struct ArenaChunk {
+    ArenaChunk *next;
+    size_t used, cap;
+    _Alignas(16) unsigned char data[];
+};
+
+void *arena_alloc(Arena *a, size_t n)
+{
+    n = (n + 15) & ~(size_t)15;
+    if (!a->head || a->head->used + n > a->head->cap) {
+        size_t cap = n > 65536 ? n : 65536;
+        ArenaChunk *c = malloc(sizeof(ArenaChunk) + cap);
+        if (!c) { fputs("💀 out of memory\n", stderr); exit(1); }
+        c->next = a->head;
+        c->used = 0;
+        c->cap = cap;
+        a->head = c;
+    }
+    void *p = a->head->data + a->head->used;
+    a->head->used += n;
+    memset(p, 0, n);
+    return p;
+}
+
+void arena_free(Arena *a)
+{
+    ArenaChunk *c = a->head;
+    while (c) { ArenaChunk *next = c->next; free(c); c = next; }
+    a->head = NULL;
+}
+
+/* ====================================================================== text */
+
+Str str_dup(Arena *a, const char *s, size_t n)
+{
+    char *p = arena_alloc(a, n + 1);
+    if (n) memcpy(p, s, n);
+    p[n] = '\0';
+    return (Str){p, n};
+}
+
+Str str_cstr(const char *s) { return (Str){s, strlen(s)}; }
+
+bool str_eq(Str a, const char *lit) { size_t n = strlen(lit); return a.n == n && memcmp(a.s, lit, n) == 0; }
+
+bool str_same(Str a, Str b) { return a.n == b.n && (a.n == 0 || memcmp(a.s, b.s, a.n) == 0); }
+
+static char *xstrndup(const char *s, size_t n)
+{
+    char *p = malloc(n + 1);
+    if (!p) { fputs("💀 out of memory\n", stderr); exit(1); }
+    memcpy(p, s, n);
+    p[n] = '\0';
+    return p;
+}
+
+static bool read_file(const char *path, char **data, size_t *len)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    StrBuf sb;
+    sb_init(&sb);
+    char buf[8192];
+    size_t k;
+    while ((k = fread(buf, 1, sizeof buf, f)) > 0) sb_append(&sb, buf, k);
+    fclose(f);
+    *data = sb.data ? sb.data : xstrndup("", 0);
+    *len = sb.len;
+    return true;
+}
+
+/* Python's str.strip() / str.split() whitespace */
+static bool is_space_at(const char *s, size_t n, size_t i, size_t *width)
+{
+    uint32_t cp;
+    int k = utf8_decode(s + i, n - i, &cp);
+    if (k <= 0) return false;
+    if (u_is_space(cp)) { *width = (size_t)k; return true; }
+    return false;
+}
+
+static void strip(const char **s, size_t *n)
+{
+    size_t w;
+    while (*n && is_space_at(*s, *n, 0, &w)) { *s += w; *n -= w; }
+    for (;;) {                                   /* trailing: find the last character's start */
+        if (!*n) break;
+        size_t i = *n - 1;
+        while (i > 0 && (((unsigned char)(*s)[i]) & 0xC0) == 0x80) i--;
+        if (is_space_at(*s, *n, i, &w) && i + w == *n) *n = i;
+        else break;
+    }
+}
+
+/* lowercases UTF-8 text with str.lower() semantics for single characters */
+static void lower_into(StrBuf *out, const char *s, size_t n)
+{
+    size_t i = 0;
+    while (i < n) {
+        uint32_t cp;
+        int k = utf8_decode(s + i, n - i, &cp);
+        if (k <= 0) { sb_append_char(out, s[i]); i++; continue; }
+        uint32_t low = u_lower(cp);
+        if (low == U_LOWER_MULTI) low = 0xFFFD;  /* can never match a keyword, like the reference */
+        char enc[4];
+        int m = utf8_encode(low, enc);
+        sb_append(out, enc, (size_t)m);
+        i += (size_t)k;
+    }
+}
+
+/* ====================================================================== language maps */
+
+const char *const LANG_CODES[LANG_COUNT] = {"en", "ru"};
+
+static const char *const KEYWORDS[] = {
+    "let", "if", "else", "while", "for", "in", "not", "and", "or",
+    "true", "false", "nothing", "func", "return", "break", "continue",
+    "say", "ask", "repeat", "times", "inspect", "use",
+    "plan", "move", "fail", "resign",
+    "when", "tactic", "enable", "disable",
+    "class", "self", "super",
+};
+
+typedef struct {
+    char **canon;            /* canonical words */
+    int ncanon;
+    char **alts;             /* each alternative: lowercased words joined by single spaces */
+    int nalts;
+} MapEntry;
+
+typedef struct { MapEntry *data; size_t len, cap; } MapEntries;
+static MapEntries g_maps[LANG_COUNT];
+
+typedef struct { char *canon[2]; int ncanon; unsigned langs; } Phrase;
+static StrMap g_phrases;          /* key -> Phrase* */
+static int g_max_phrase = 1;
+
+static bool is_keyword(const char *w)
+{
+    for (size_t i = 0; i < sizeof KEYWORDS / sizeof KEYWORDS[0]; i++)
+        if (strcmp(KEYWORDS[i], w) == 0) return true;
+    return false;
+}
+
+/* splits on whitespace runs (str.split()) into malloc'd words */
+static int split_words(const char *s, size_t n, char ***out)
+{
+    int count = 0;
+    char **words = NULL;
+    size_t i = 0, w;
+    while (i < n) {
+        while (i < n && is_space_at(s, n, i, &w)) i += w;
+        if (i >= n) break;
+        size_t start = i;
+        while (i < n && !is_space_at(s, n, i, &w)) i++;
+        words = realloc(words, sizeof(char *) * (size_t)(count + 1));
+        if (!words) { fputs("💀 out of memory\n", stderr); exit(1); }
+        words[count++] = xstrndup(s + start, i - start);
+    }
+    *out = words;
+    return count;
+}
+
+static bool load_map(const char *dir, int lang)
+{
+    char path[4096];
+    snprintf(path, sizeof path, "%s/%s.map", dir, LANG_CODES[lang]);
+    char *data;
+    size_t len;
+    if (!read_file(path, &data, &len)) { fprintf(stderr, "💀 can't read %s\n", path); return false; }
+    size_t pos = 0;
+    while (pos < len) {
+        size_t eol = pos;
+        while (eol < len && data[eol] != '\n') eol++;
+        const char *line = data + pos;
+        size_t n = eol - pos;
+        pos = eol + 1;
+        const char *hash = memchr(line, '#', n);
+        if (hash) n = (size_t)(hash - line);
+        strip(&line, &n);
+        const char *eq = memchr(line, '=', n);
+        if (!n || !eq) continue;
+        MapEntry e = {0};
+        e.ncanon = split_words(line, (size_t)(eq - line), &e.canon);
+        const char *right = eq + 1;
+        size_t rn = n - (size_t)(right - line);
+        size_t i = 0;
+        while (i <= rn) {
+            size_t j = i;
+            while (j < rn && right[j] != '|') j++;
+            const char *alt = right + i;
+            size_t an = j - i;
+            const char *t = alt;
+            size_t tn = an;
+            strip(&t, &tn);
+            if (tn) {
+                StrBuf low;
+                sb_init(&low);
+                lower_into(&low, alt, an);
+                char **words;
+                int nw = split_words(sb_cstr(&low), low.len, &words);
+                StrBuf joined;
+                sb_init(&joined);
+                for (int k = 0; k < nw; k++) {
+                    if (k) sb_append_char(&joined, ' ');
+                    sb_append_cstr(&joined, words[k]);
+                    free(words[k]);
+                }
+                free(words);
+                sb_free(&low);
+                e.alts = realloc(e.alts, sizeof(char *) * (size_t)(e.nalts + 1));
+                if (!e.alts) { fputs("💀 out of memory\n", stderr); exit(1); }
+                e.alts[e.nalts++] = xstrndup(sb_cstr(&joined), joined.len);
+                sb_free(&joined);
+            }
+            i = j + 1;
+        }
+        if (!VEC_PUSH(g_maps[lang], e)) { fputs("💀 out of memory\n", stderr); exit(1); }
+    }
+    free(data);
+    return true;
+}
+
+bool maps_load(const char *dir)
+{
+    strmap_init(&g_phrases);
+    for (int lang = 0; lang < LANG_COUNT; lang++)
+        if (!load_map(dir, lang)) return false;
+    for (int lang = 0; lang < LANG_COUNT; lang++) {
+        for (size_t i = 0; i < g_maps[lang].len; i++) {
+            MapEntry *e = &g_maps[lang].data[i];
+            bool kw = e->ncanon > 0;
+            for (int c = 0; c < e->ncanon; c++) if (!is_keyword(e->canon[c])) kw = false;
+            if (!kw) continue;                   /* Weathergirl names aren't phrases */
+            for (int a = 0; a < e->nalts; a++) {
+                const char *key = e->alts[a];
+                void *found;
+                if (strmap_get(&g_phrases, key, strlen(key), &found)) {
+                    ((Phrase *)found)->langs |= 1u << lang;
+                    continue;
+                }
+                Phrase *p = calloc(1, sizeof *p);
+                if (!p) { fputs("💀 out of memory\n", stderr); exit(1); }
+                p->ncanon = e->ncanon > 2 ? 2 : e->ncanon;
+                for (int c = 0; c < p->ncanon; c++) p->canon[c] = e->canon[c];
+                p->langs = 1u << lang;
+                strmap_set(&g_phrases, key, strlen(key), p);
+                int words = 1;
+                for (const char *c = key; *c; c++) if (*c == ' ') words++;
+                if (words > g_max_phrase) g_max_phrase = words;
+            }
+        }
+    }
+    return true;
+}
+
+bool maps_phrase(const char *key, size_t key_len, const char **canon, int *ncanon, unsigned *langs)
+{
+    void *v;
+    if (!strmap_get(&g_phrases, key, key_len, &v)) return false;
+    Phrase *p = v;
+    for (int i = 0; i < p->ncanon; i++) canon[i] = p->canon[i];
+    *ncanon = p->ncanon;
+    *langs = p->langs;
+    return true;
+}
+
+int maps_max_phrase(void) { return g_max_phrase; }
+
+const char *maps_word_for(const char *canon, int lang)
+{
+    for (size_t i = 0; i < g_maps[lang].len; i++) {
+        MapEntry *e = &g_maps[lang].data[i];
+        if (e->ncanon == 1 && strcmp(e->canon[0], canon) == 0 && e->nalts) return e->alts[0];
+    }
+    return canon;
+}
+
+/* ====================================================================== message catalog */
+
+static StrMap g_catalog[LANG_COUNT];     /* "section\x1fkey" -> text */
+
+static char *decode_text(const char *s, size_t n)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    for (size_t i = 0; i < n; i++) {
+        if (s[i] == '\\' && i + 1 < n && (s[i + 1] == 'n' || s[i + 1] == '\\')) {
+            sb_append_char(&sb, s[i + 1] == 'n' ? '\n' : '\\');
+            i++;
+        } else {
+            sb_append_char(&sb, s[i]);
+        }
+    }
+    char *r = xstrndup(sb_cstr(&sb), sb.len);
+    sb_free(&sb);
+    return r;
+}
+
+bool catalog_load(const char *dir)
+{
+    for (int lang = 0; lang < LANG_COUNT; lang++) {
+        strmap_init(&g_catalog[lang]);
+        char path[4096];
+        snprintf(path, sizeof path, "%s/messages.%s", dir, LANG_CODES[lang]);
+        char *data;
+        size_t len;
+        if (!read_file(path, &data, &len)) { fprintf(stderr, "💀 can't read %s\n", path); return false; }
+        char section[64] = "";
+        size_t pos = 0;
+        while (pos < len) {
+            size_t eol = pos;
+            while (eol < len && data[eol] != '\n') eol++;
+            const char *line = data + pos;
+            size_t n = eol - pos;
+            pos = eol + 1;
+            const char *t = line;
+            size_t tn = n;
+            strip(&t, &tn);
+            if (!tn || t[0] == '#') continue;
+            if (line[0] == '[' && n >= 2 && line[n - 1] == ']') {
+                size_t sl = n - 2 < sizeof section - 1 ? n - 2 : sizeof section - 1;
+                memcpy(section, line + 1, sl);
+                section[sl] = '\0';
+                continue;
+            }
+            const char *sep = NULL;
+            for (size_t i = 0; i + 3 <= n; i++)
+                if (line[i] == ' ' && line[i + 1] == '=' && line[i + 2] == ' ') { sep = line + i; break; }
+            if (!sep) { fprintf(stderr, "💀 %s: expected `key = text`\n", path); free(data); return false; }
+            char key[256];
+            snprintf(key, sizeof key, "%s\x1f%.*s", section, (int)(sep - line), line);
+            char *text = decode_text(sep + 3, n - (size_t)(sep + 3 - line));
+            strmap_set(&g_catalog[lang], key, strlen(key), text);
+        }
+        free(data);
+    }
+    return true;
+}
+
+const char *catalog_get(const char *section, const char *key, int lang)
+{
+    char k[256];
+    snprintf(k, sizeof k, "%s\x1f%s", section, key);
+    void *v;
+    if (strmap_get(&g_catalog[lang], k, strlen(k), &v)) return v;
+    return NULL;
+}
+
+/* ====================================================================== languages of a run */
+
+int g_lang = LANG_EN;
+int g_display = LANG_EN;
+
+static int lang_index(const char *code2)
+{
+    for (int i = 0; i < LANG_COUNT; i++) if (strcmp(LANG_CODES[i], code2) == 0) return i;
+    return -1;
+}
+
+int system_lang(void)
+{
+    const char *q = getenv("QUEEN_LANG");
+    if (q && *q) {
+        char low[8] = {0};
+        for (int i = 0; i < 7 && q[i]; i++) low[i] = (char)((q[i] >= 'A' && q[i] <= 'Z') ? q[i] + 32 : q[i]);
+        int k = lang_index(low);
+        if (k >= 0) return k;
+    }
+    const char *vars[] = {"LC_ALL", "LC_MESSAGES", "LANG"};
+    for (int i = 0; i < 3; i++) {
+        const char *v = getenv(vars[i]);
+        if (v && *v) {                         /* the first non-empty one decides */
+            char code[3] = {0};
+            for (int j = 0; j < 2 && v[j]; j++) code[j] = (char)((v[j] >= 'A' && v[j] <= 'Z') ? v[j] + 32 : v[j]);
+            return lang_index(code);
+        }
+    }
+    return -1;
+}
+
+/* ====================================================================== fill() */
+
+static const char *const KEYWORD_PARAMS[][2] = {
+    {"LET", "let"}, {"FOR", "for"}, {"IN", "in"}, {"IF", "if"}, {"RETURN", "return"}, {"ASK", "ask"},
+    {"T", "true"}, {"F", "false"}, {"RANGE", "range"}, {"NUM", "number"}, {"TXT", "text"},
+    {"LEN", "length"}, {"PLAN", "plan"}, {"MOVE", "move"}, {"FAIL", "fail"}, {"BREAK", "break"},
+    {"WHEN", "when"}, {"GET", "get"}, {"FUNC", "func"}, {"AND", "and"}, {"EXISTS", "exists"},
+    {"SAVE", "save"}, {"INIT", "init"}, {"SELF", "self"},
+};
+
+static const char *lookup_param(const char *name, size_t n, const Param *params, int nparams, size_t *len)
+{
+    for (int i = nparams - 1; i >= 0; i--)          /* later params win, like dict.update */
+        if (strlen(params[i].name) == n && memcmp(params[i].name, name, n) == 0) {
+            *len = params[i].len;
+            return params[i].value;
+        }
+    for (size_t i = 0; i < sizeof KEYWORD_PARAMS / sizeof KEYWORD_PARAMS[0]; i++)
+        if (strlen(KEYWORD_PARAMS[i][0]) == n && memcmp(KEYWORD_PARAMS[i][0], name, n) == 0) {
+            const char *w = maps_word_for(KEYWORD_PARAMS[i][1], g_display);
+            *len = strlen(w);
+            return w;
+        }
+    return NULL;
+}
+
+void fill(StrBuf *out, const char *t, const Param *params, int nparams)
+{
+    size_t n = strlen(t);
+    for (size_t i = 0; i < n; i++) {
+        if (t[i] == '{' && i + 1 < n && t[i + 1] == '{') { sb_append_char(out, '{'); i++; continue; }
+        if (t[i] == '}' && i + 1 < n && t[i + 1] == '}') { sb_append_char(out, '}'); i++; continue; }
+        if (t[i] == '{') {
+            const char *close = strchr(t + i + 1, '}');
+            if (close) {
+                size_t len = (size_t)(close - (t + i + 1));
+                size_t vlen;
+                const char *v = lookup_param(t + i + 1, len, params, nparams, &vlen);
+                if (v) sb_append(out, v, vlen);
+                else sb_append(out, t + i, len + 2);              /* unknown: left as {name} */
+                i = (size_t)(close - t);
+                continue;
+            }
+        }
+        sb_append_char(out, t[i]);
+    }
+}
+
+/* ====================================================================== errors */
+
+void err_reset(FrontCtx *ctx) { memset(&ctx->err, 0, sizeof ctx->err); }
+
+void err_param_str(FrontCtx *ctx, const char *name, Str value)
+{
+    if (ctx->err.nparams < MAX_PARAMS) {
+        Str v = str_dup(ctx->arena, value.s, value.n);
+        ctx->err.params[ctx->err.nparams++] = (Param){name, v.s, v.n};
+    }
+}
+
+void err_param(FrontCtx *ctx, const char *name, const char *value)
+{
+    err_param_str(ctx, name, (Str){value, strlen(value)});
+}
+
+void err_param_int(FrontCtx *ctx, const char *name, long value)
+{
+    char buf[32];
+    snprintf(buf, sizeof buf, "%ld", value);
+    err_param(ctx, name, buf);
+}
+
+_Noreturn void raise_error(FrontCtx *ctx, const char *key, int line, int col, int length)
+{
+    ctx->err.key = key;
+    ctx->err.line = line;
+    ctx->err.col = col;
+    ctx->err.length = length < 1 ? 1 : length;
+    longjmp(ctx->jmp, 1);
+}
+
+static const char *ui(const char *key) { const char *s = catalog_get("ui", key, g_lang); return s ? s : key; }
+
+static void colored(StrBuf *out, const char *code, const char *s, size_t n, bool on)
+{
+    if (on) { sb_append_cstr(out, "\033["); sb_append_cstr(out, code); sb_append_char(out, 'm'); }
+    sb_append(out, s, n);
+    if (on) sb_append_cstr(out, "\033[0m");
+}
+
+void render_error(StrBuf *out, const QError *e, const char *src, size_t n, const char *filename, bool color)
+{
+    StrBuf line;
+    sb_init(&line);
+    sb_append_cstr(&line, ui("error"));
+    if (e->line) {
+        char tail[64];
+        sb_append_cstr(&line, " — ");
+        sb_append_cstr(&line, filename);
+        snprintf(tail, sizeof tail, ", %s %d", ui("line"), e->line);
+        sb_append_cstr(&line, tail);
+    }
+    colored(out, "1;31", line.data, line.len, color);
+
+    /* the source line: lines = source.split("\n"), shown with tabs as 4 spaces */
+    if (e->line && n > 0) {
+        int ln = 1;
+        size_t start = 0;
+        for (size_t i = 0; i < n && ln < e->line; i++) if (src[i] == '\n') { ln++; start = i + 1; }
+        if (ln == e->line) {
+            size_t end = start;
+            while (end < n && src[end] != '\n') end++;
+            while (end > start && src[end - 1] == '\r') end--;          /* rstrip("\r") */
+            char num[16];
+            int numlen = snprintf(num, sizeof num, "%d", e->line);
+            sb_append_cstr(out, "\n  ");
+            sb_append_cstr(out, num);
+            sb_append_cstr(out, " │ ");
+            for (size_t i = start; i < end; i++) {
+                if (src[i] == '\t') sb_append_cstr(out, "    ");
+                else sb_append_char(out, src[i]);
+            }
+            if (e->col) {
+                sb_clear(&line);
+                sb_append_cstr(&line, "  ");
+                for (int i = 0; i < numlen + 3 + e->col - 1; i++) sb_append_char(&line, ' ');
+                for (int i = 0; i < e->length; i++) sb_append_char(&line, '^');
+                sb_append_char(out, '\n');
+                colored(out, "31", line.data, line.len, color);
+            }
+        }
+    }
+
+    sb_append_cstr(out, "\n  ");
+    const char *tmpl = catalog_get("msg", e->key, g_lang);
+    if (tmpl) fill(out, tmpl, e->params, e->nparams);
+    else sb_append_cstr(out, e->key);
+
+    const char *hint_key = e->hint ? e->hint : e->key;
+    const char *htmpl = catalog_get("hint", hint_key, g_lang);
+    if (htmpl) {
+        sb_clear(&line);
+        sb_append_cstr(&line, "  💡 ");
+        fill(&line, htmpl, e->params, e->nparams);
+        sb_append_char(out, '\n');
+        colored(out, "33", line.data, line.len, color);
+    }
+    sb_free(&line);
+}

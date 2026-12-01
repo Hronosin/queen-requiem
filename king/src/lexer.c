@@ -1,0 +1,376 @@
+/* Lexer — a line-by-line port of queen_requiem/lexer.py. Works on code points so that every column
+ * and length is counted in characters, exactly like the reference. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "front.h"
+#include "unicode.h"
+
+static const char *const OPS[] = {"**", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=",
+                                  "+", "-", "*", "/", "%", "<", ">", "=", "(", ")", "[", "]", "{", "}",
+                                  ",", ":", "."};
+
+typedef struct {
+    uint32_t *cp;       /* code points of the line */
+    size_t *off;        /* byte offset of each code point (off[n] = end) */
+    size_t n;
+    const char *bytes;
+} Line;
+
+typedef struct { uint32_t ch; int line, col; } Bracket;
+
+static bool is_word_start(uint32_t c) { return u_is_word(c) && u_decimal_value(c) < 0; }
+
+/* end of a \w-run starting at i if line[i] starts a word ([^\W\d]\w*), else 0 */
+static size_t match_word(const Line *L, size_t i)
+{
+    if (i >= L->n || !is_word_start(L->cp[i])) return 0;
+    size_t j = i + 1;
+    while (j < L->n && u_is_word(L->cp[j])) j++;
+    return j;
+}
+
+/* end of \d[\d_]*(\.\d+)? at i, else 0 */
+static size_t match_number(const Line *L, size_t i)
+{
+    if (i >= L->n || u_decimal_value(L->cp[i]) < 0) return 0;
+    size_t j = i + 1;
+    while (j < L->n && (u_decimal_value(L->cp[j]) >= 0 || L->cp[j] == '_')) j++;
+    if (j + 1 < L->n && L->cp[j] == '.' && u_decimal_value(L->cp[j + 1]) >= 0) {
+        j += 2;
+        while (j < L->n && u_decimal_value(L->cp[j]) >= 0) j++;
+    }
+    return j;
+}
+
+static Str slice(FrontCtx *ctx, const Line *L, size_t a, size_t b)
+{
+    return str_dup(ctx->arena, L->bytes + L->off[a], L->off[b] - L->off[a]);
+}
+
+static Str encode_cps(FrontCtx *ctx, const uint32_t *cps, size_t n)
+{
+    StrBuf sb;
+    sb_init(&sb);
+    for (size_t i = 0; i < n; i++) {
+        char e[4];
+        int k = utf8_encode(cps[i], e);
+        sb_append(&sb, e, (size_t)k);
+    }
+    Str s = str_dup(ctx->arena, sb_cstr(&sb), sb.len);
+    sb_free(&sb);
+    return s;
+}
+
+static void push(FrontCtx *ctx, TokenList *out, TokKind kind, Str value, int line, int col, Str raw, int raw_chars)
+{
+    Token t = {kind, value, false, line, col, raw, raw_chars};
+    AVEC_PUSH(ctx->arena, *out, t);
+}
+
+/* Python's repr() of a one-character string, for "Unknown character ..." */
+static void py_repr_char(char *buf, size_t size, uint32_t c)
+{
+    char quote = c == '\'' ? '"' : '\'';
+    char body[16];
+    if (c == '\\') strcpy(body, "\\\\");
+    else if (c == '\t') strcpy(body, "\\t");
+    else if (c == '\n') strcpy(body, "\\n");
+    else if (c == '\r') strcpy(body, "\\r");
+    else if (c < 0x20 || c == 0x7F) snprintf(body, sizeof body, "\\x%02x", c);
+    else if (!u_is_printable(c)) {
+        if (c < 0x100) snprintf(body, sizeof body, "\\x%02x", c);
+        else if (c < 0x10000) snprintf(body, sizeof body, "\\u%04x", c);
+        else snprintf(body, sizeof body, "\\U%08x", c);
+    } else {
+        char e[4];
+        int k = utf8_encode(c, e);
+        memcpy(body, e, (size_t)k);
+        body[k] = '\0';
+    }
+    snprintf(buf, size, "%c%s%c", quote, body, quote);
+}
+
+static void cp_to_str(char out[8], uint32_t c)
+{
+    char e[4];
+    int k = utf8_encode(c, e);
+    memcpy(out, e, (size_t)k);
+    out[k] = '\0';
+}
+
+static uint32_t closing_quote(uint32_t c)
+{
+    switch (c) {
+    case '"': return '"';
+    case '\'': return '\'';
+    case 0xAB: return 0xBB;          /* « » */
+    case 0x201C: return 0x201D;      /* “ ” */
+    case 0x201E: return 0x201C;      /* „ “ */
+    default: return 0;
+    }
+}
+
+static bool starts_with(const Line *L, size_t i, const char *ascii)
+{
+    size_t k = strlen(ascii);
+    if (i + k > L->n) return false;
+    for (size_t j = 0; j < k; j++) if (L->cp[i + j] != (uint32_t)(unsigned char)ascii[j]) return false;
+    return true;
+}
+
+static uint32_t pair_of(uint32_t open)
+{
+    return open == '(' ? ')' : open == '[' ? ']' : '}';
+}
+
+void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
+{
+    memset(out, 0, sizeof *out);
+    struct { int *data; size_t len, cap; } indent = {0};
+    struct { Bracket *data; size_t len, cap; } brackets = {0};
+    AVEC_PUSH(ctx->arena, indent, 0);
+    Line L = {0};
+    size_t pos = 0;
+    int ln = 0;
+    int max_phrase = maps_max_phrase();
+
+    while (pos <= srclen) {
+        size_t eol = pos;
+        while (eol < srclen && src[eol] != '\n') eol++;
+        ln++;
+        /* decode the line (rstrip "\r") */
+        size_t end = eol;
+        while (end > pos && src[end - 1] == '\r') end--;
+        size_t cap = end - pos + 1;
+        L.cp = arena_alloc(ctx->arena, cap * sizeof(uint32_t));
+        L.off = arena_alloc(ctx->arena, (cap + 1) * sizeof(size_t));
+        L.bytes = src + pos;
+        L.n = 0;
+        size_t b = pos;
+        while (b < end) {
+            uint32_t c;
+            int k = utf8_decode(src + b, end - b, &c);
+            if (k <= 0) { c = 0xFFFD; k = 1; }          /* can't happen: input is validated */
+            L.off[L.n] = b - pos;
+            L.cp[L.n++] = c;
+            b += (size_t)k;
+        }
+        L.off[L.n] = end - pos;
+        size_t n = L.n, i = 0;
+
+        if (brackets.len == 0) {
+            size_t first = 0;
+            while (first < n && u_is_space(L.cp[first])) first++;
+            if (first == n || L.cp[first] == '#') { pos = eol + 1; continue; }   /* blank or comment */
+            size_t ws = 0;
+            bool sp = false, tab = false;
+            int width = 0;
+            while (ws < n && (L.cp[ws] == ' ' || L.cp[ws] == '\t')) {
+                if (L.cp[ws] == ' ') { sp = true; width += 1; } else { tab = true; width += 4; }
+                ws++;
+            }
+            if (sp && tab) raise_error(ctx, "mixed_indent", ln, 1, (int)ws);
+            if (width > indent.data[indent.len - 1]) {
+                AVEC_PUSH(ctx->arena, indent, width);
+                push(ctx, out, T_INDENT, (Str){"", 0}, ln, 1, (Str){"", 0}, 0);
+            } else {
+                while (width < indent.data[indent.len - 1]) {
+                    indent.len--;
+                    push(ctx, out, T_DEDENT, (Str){"", 0}, ln, 1, (Str){"", 0}, 0);
+                }
+                if (width != indent.data[indent.len - 1])
+                    raise_error(ctx, "bad_dedent", ln, 1, ws > 1 ? (int)ws : 1);
+            }
+            i = ws;
+        }
+
+        while (i < n) {
+            uint32_t c = L.cp[i];
+            int col = (int)i + 1;
+            if (c == ' ' || c == '\t') { i++; continue; }
+            if (c == '#') break;
+
+            /* --- text --- */
+            uint32_t close = closing_quote(c);
+            if (close) {
+                size_t j = i + 1;
+                struct { uint32_t *data; size_t len, cap; } buf = {0};
+                int depth = 0;
+                while (j < n && (L.cp[j] != close || depth > 0)) {
+                    if (depth == 0 && ((L.cp[j] == '{' && j + 1 < n && L.cp[j + 1] == '{') ||
+                                       (L.cp[j] == '}' && j + 1 < n && L.cp[j + 1] == '}'))) {
+                        AVEC_PUSH(ctx->arena, buf, L.cp[j]);
+                        AVEC_PUSH(ctx->arena, buf, L.cp[j + 1]);
+                        j += 2;
+                        continue;
+                    }
+                    if (L.cp[j] == '{') depth++;
+                    else if (L.cp[j] == '}' && depth > 0) depth--;
+                    if (L.cp[j] == '\\' && j + 1 < n && depth == 0) {
+                        uint32_t e = L.cp[j + 1];
+                        switch (e) {
+                        case 'n': AVEC_PUSH(ctx->arena, buf, '\n'); break;
+                        case 't': AVEC_PUSH(ctx->arena, buf, '\t'); break;
+                        case '\\': AVEC_PUSH(ctx->arena, buf, '\\'); break;
+                        case '"': AVEC_PUSH(ctx->arena, buf, '"'); break;
+                        case '\'': AVEC_PUSH(ctx->arena, buf, '\''); break;
+                        default: AVEC_PUSH(ctx->arena, buf, '\\'); AVEC_PUSH(ctx->arena, buf, e); break;
+                        }
+                        j += 2;
+                    } else {
+                        AVEC_PUSH(ctx->arena, buf, L.cp[j]);
+                        j++;
+                    }
+                }
+                if (j >= n) {
+                    if (depth > 0) raise_error(ctx, "interp_unclosed", ln, col, (int)(n - i));
+                    char q[8];
+                    cp_to_str(q, close);
+                    err_param(ctx, "q", q);
+                    raise_error(ctx, "unclosed_string", ln, col, (int)(n - i));
+                }
+                Str value = encode_cps(ctx, buf.data, buf.len);
+                push(ctx, out, T_STR, value, ln, col, slice(ctx, &L, i, j + 1), (int)(j + 1 - i));
+                i = j + 1;
+                continue;
+            }
+
+            /* --- numbers --- */
+            size_t m = match_number(&L, i);
+            if (m) {
+                size_t after = match_word(&L, m);
+                if (after) {
+                    Str raw = slice(ctx, &L, i, after);
+                    err_param_str(ctx, "raw", raw);
+                    raise_error(ctx, "bad_number", ln, col, (int)(after - i));
+                }
+                StrBuf digits;
+                sb_init(&digits);
+                bool is_float = false;
+                for (size_t k = i; k < m; k++) {
+                    uint32_t d = L.cp[k];
+                    if (d == '_') continue;
+                    if (d == '.') { sb_append_char(&digits, '.'); is_float = true; continue; }
+                    sb_append_char(&digits, (char)('0' + u_decimal_value(d)));
+                }
+                Str value = str_dup(ctx->arena, sb_cstr(&digits), digits.len);
+                sb_free(&digits);
+                push(ctx, out, T_NUM, value, ln, col, slice(ctx, &L, i, m), (int)(m - i));
+                out->data[out->len - 1].is_float = is_float;
+                i = m;
+                continue;
+            }
+
+            /* --- words: keywords (possibly several words) or names --- */
+            size_t we = match_word(&L, i);
+            if (we) {
+                size_t ws_[8], we_[8];
+                int nw = 0;
+                ws_[nw] = i;
+                we_[nw++] = we;
+                size_t k = we;
+                while (nw < max_phrase && nw < 8) {
+                    size_t s = k;
+                    while (s < n && (L.cp[s] == ' ' || L.cp[s] == '\t')) s++;
+                    if (s == k) break;
+                    size_t e = match_word(&L, s);
+                    if (!e) break;
+                    ws_[nw] = s;
+                    we_[nw++] = e;
+                    k = e;
+                }
+                bool matched = false;
+                for (int size = nw; size >= 1 && !matched; size--) {
+                    StrBuf key;
+                    sb_init(&key);
+                    for (int w = 0; w < size; w++) {
+                        if (w) sb_append_char(&key, ' ');
+                        for (size_t q = ws_[w]; q < we_[w]; q++) {
+                            uint32_t low = u_lower(L.cp[q]);
+                            if (low == U_LOWER_MULTI) low = 0xFFFD;
+                            char e[4];
+                            int kk = utf8_encode(low, e);
+                            sb_append(&key, e, (size_t)kk);
+                        }
+                    }
+                    const char *canon[2];
+                    int nc;
+                    unsigned langs;
+                    if (maps_phrase(sb_cstr(&key), key.len, canon, &nc, &langs)) {
+                        size_t s = ws_[0], e = we_[size - 1];
+                        Str raw = slice(ctx, &L, s, e);
+                        for (int q = 0; q < nc; q++)
+                            push(ctx, out, T_KW, str_cstr(canon[q]), ln, (int)s + 1, raw, (int)(e - s));
+                        if (langs == 1u << LANG_EN) out->counts[LANG_EN]++;
+                        else if (langs == 1u << LANG_RU) out->counts[LANG_RU]++;
+                        i = e;
+                        matched = true;
+                    }
+                    sb_free(&key);
+                }
+                if (!matched) {
+                    Str w = slice(ctx, &L, i, we);
+                    push(ctx, out, T_NAME, w, ln, col, w, (int)(we - i));
+                    i = we;
+                }
+                continue;
+            }
+
+            /* --- operators and brackets --- */
+            bool found = false;
+            for (size_t o = 0; o < sizeof OPS / sizeof OPS[0]; o++) {
+                if (!starts_with(&L, i, OPS[o])) continue;
+                const char *op = OPS[o];
+                size_t olen = strlen(op);
+                if (olen == 1 && (op[0] == '(' || op[0] == '[' || op[0] == '{')) {
+                    Bracket br = {(uint32_t)op[0], ln, col};
+                    AVEC_PUSH(ctx->arena, brackets, br);
+                } else if (olen == 1 && (op[0] == ')' || op[0] == ']' || op[0] == '}')) {
+                    if (brackets.len == 0) {
+                        err_param(ctx, "ch", op);
+                        raise_error(ctx, "unexpected_close", ln, col, 1);
+                    }
+                    Bracket o2 = brackets.data[--brackets.len];
+                    if (pair_of(o2.ch) != (uint32_t)op[0]) {
+                        char openc[2] = {(char)o2.ch, 0};
+                        err_param(ctx, "open", openc);
+                        err_param(ctx, "close", op);
+                        err_param_int(ctx, "oline", o2.line);
+                        raise_error(ctx, "bracket_mismatch", ln, col, 1);
+                    }
+                }
+                Str s = str_cstr(op);
+                push(ctx, out, T_OP, s, ln, col, s, (int)olen);
+                i += olen;
+                found = true;
+                break;
+            }
+            if (!found) {
+                char rep[32];
+                py_repr_char(rep, sizeof rep, c);
+                err_param(ctx, "ch", rep);
+                raise_error(ctx, "unknown_char", ln, col, 1);
+            }
+        }
+
+        if (brackets.len == 0) push(ctx, out, T_NEWLINE, (Str){"", 0}, ln, (int)n + 1, (Str){"", 0}, 0);
+        pos = eol + 1;
+    }
+
+    if (brackets.len) {
+        Bracket o = brackets.data[brackets.len - 1];
+        char openc[2] = {(char)o.ch, 0};
+        char closec[2] = {(char)pair_of(o.ch), 0};
+        err_param(ctx, "open", openc);
+        err_param(ctx, "close", closec);
+        raise_error(ctx, "unclosed_bracket", o.line, o.col, 1);
+    }
+    int last = out->len ? out->data[out->len - 1].line : 1;
+    while (indent.len > 1) {
+        indent.len--;
+        push(ctx, out, T_DEDENT, (Str){"", 0}, last, 1, (Str){"", 0}, 0);
+    }
+    push(ctx, out, T_EOF, (Str){"", 0}, last, 1, (Str){"", 0}, 0);
+}

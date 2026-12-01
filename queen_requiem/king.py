@@ -831,6 +831,28 @@ def report(e, source, filename):
     print(errors.render(e, source, filename), file=sys.stderr, flush=True)
 
 
+def check_source(source, filename="<code>", lang=None, ast=False):
+    """`queen check`: lex and parse only (no running). Reports compile errors exactly like a run does;
+    with ast=True prints the parse tree in the canonical form both engines share (astdump.py)."""
+    from .astdump import dump_program
+    source = source.lstrip("\ufeff")
+    try:
+        lexres = lex(source)
+    except QueenError as e:
+        choose_langs(source, None, lang, False)
+        report(e, source, filename)
+        return False
+    choose_langs(source, lexres, lang, False)
+    try:
+        body = parse_tokens(lexres.tokens)
+    except QueenError as e:
+        report(e, source, filename)
+        return False
+    if ast and body:
+        print(dump_program(body))
+    return True
+
+
 def run_source(source, filename="<code>", lang=None, scope=None, ctx=None, base_dir=None):
     """Runs QUEEN code. Returns True if everything went fine."""
     weathergirl.BASE_DIR = base_dir or os.getcwd()

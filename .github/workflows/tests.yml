@@ -29,5 +29,8 @@ jobs:
             san: "-O2"
     steps:
       - uses: actions/checkout@v4
-      - name: KING v1 base layer (${{ matrix.cc }})
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"   # the Unicode tables were generated from 3.13 (Unicode 15.1)
+      - name: KING v1 (${{ matrix.cc }}) — base layer + front end vs the reference
         run: make -C king test CC=${{ matrix.cc }} SAN="${{ matrix.san }}"

@@ -194,6 +194,8 @@ on = on
 off = off
 rule_line = rule {n} (line {line}): {WHEN} {cond} — fired {fired} time(s)
 more_vars = ... and {n} more
+cli_file_missing = 💀 File not found: {path}
+cli_file_not_utf8 = 💀 File {path} is not UTF-8.
 
 [type]
 number = number

@@ -403,3 +403,28 @@ gcc + sanitizers and clang -O2.
 на единицу в последнем знаке, потому что у степеней двойки правильно округлённые цифры могут не читаться обратно,
 а соседние — читаться (2^-24 — это `5.960464477539063e-08`); `0 / -5` должно быть `-0.0`, что видно в `лупе`. CI
 собирает базовый слой на gcc с санитайзерами и на clang -O2.
+
+### D-033 — KING v1, milestone 2: the front end, proven by breaking things · KING v1, веха 2: фронтенд, проверенный поломками (2026-12-01)
+
+**EN.** The C lexer and parser are ports of the reference, function by function, with the same error keys and the same
+token for every position; positions count characters, like Python. Character classes (what is a letter, a digit, a
+space, printable) are **generated from Python itself** (`king/tools/gen_unicode.py`, Unicode 15.1), because the reference
+follows Python's Unicode rules — an Arabic `٣` is a digit, `²` may start a name, `İ` lowercases into two characters.
+A new reference command `queen check [--ast]` (parse only; `--ast` prints the tree in a canonical form, `astdump.py`)
+is the ruler: `king check` must print the same bytes and exit with the same code. Verified on all 177 test/example
+programs plus ~14,500 randomly broken versions of them, on gcc with ASan+UBSan, gcc -O2 and clang -O3: 0 differences.
+The breaking found two C traps that Python can't have: a local changed between `setjmp` and `longjmp` must be
+`volatile` (otherwise the language of the error message was picked wrongly), and text with a NUL character was cut
+at it (message parameters now carry their length). Also moved to the catalog: the CLI's "file not found / not UTF-8".
+CI runs the comparison with Python 3.13 (the Unicode version the tables come from).
+**RU.** Лексер и парсер на C — перенос эталона функция за функцией, с теми же ключами ошибок и тем же токеном для каждой
+позиции; позиции считаются в символах, как в Python. Классы символов (что буква, цифра, пробел, печатный символ)
+**генерируются из самого Python** (`king/tools/gen_unicode.py`, Unicode 15.1), потому что эталон следует юникодным
+правилам Python: арабская `٣` — цифра, `²` может начинать имя, `İ` в нижнем регистре — два символа. Новая команда
+эталона `queen check [--ast]` (только разбор; `--ast` печатает дерево в каноническом виде, `astdump.py`) — линейка:
+`king check` обязан напечатать те же байты и выйти с тем же кодом. Проверено на всех 177 тестовых программах и
+примерах плюс ~14 500 случайно сломанных их версиях, на gcc с ASan+UBSan, gcc -O2 и clang -O3: 0 различий. Поломки
+нашли две ловушки C, которых у Python не бывает: локальная переменная, меняющаяся между `setjmp` и `longjmp`, должна
+быть `volatile` (иначе язык сообщения об ошибке выбирался неверно), а текст с символом NUL обрезался на нём (параметры
+сообщений теперь хранят длину). Ещё в словарь переехали «файл не найден / не UTF-8» командной строки. CI гоняет сверку
+на Python 3.13 (той версии Unicode, из которой взяты таблицы).

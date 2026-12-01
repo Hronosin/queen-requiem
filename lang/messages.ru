@@ -194,6 +194,8 @@ on = включена
 off = выключена
 rule_line = правило {n} (строка {line}): {WHEN} {cond} — сработало раз: {fired}
 more_vars = ... и ещё {n}
+cli_file_missing = 💀 Файл не найден: {path}
+cli_file_not_utf8 = 💀 Файл {path} не в кодировке UTF-8.
 
 [type]
 number = число

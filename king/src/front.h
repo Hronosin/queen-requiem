@@ -1,0 +1,150 @@
+/* KING v1 front end: language maps, message catalog, lexer, parser, error rendering, tree dump.
+ * Ports queen_requiem/{langs,catalog,lexer,parser,errors,astdump}.py ONE TO ONE: same algorithm, same
+ * error keys, same positions. Positions count characters (code points), like the reference.
+ *
+ * Memory: everything the front end builds lives in an Arena, freed at once.
+ * Errors: QUEEN's compile errors are raised with longjmp (the reference raises an exception). */
+#ifndef KING_FRONT_H
+#define KING_FRONT_H
+
+#include <setjmp.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "base.h"
+
+/* ---------- arena ---------- */
+typedef struct ArenaChunk ArenaChunk;
+typedef struct { ArenaChunk *head; } Arena;
+void *arena_alloc(Arena *a, size_t n);           /* zeroed; exits with a message on out-of-memory */
+void arena_free(Arena *a);
+/* A growable array living in an arena (nothing to free, nothing leaks when an error longjmps out). */
+#define AVEC_PUSH(arena, v, value) do { \
+        if ((v).len == (v).cap) { \
+            size_t nc_ = (v).cap ? (v).cap * 2 : 16; \
+            void *p_ = arena_alloc((arena), nc_ * sizeof(*(v).data)); \
+            if ((v).len) memcpy(p_, (v).data, (v).len * sizeof(*(v).data)); \
+            (v).data = p_; \
+            (v).cap = nc_; \
+        } \
+        (v).data[(v).len++] = (value); \
+    } while (0)
+
+/* ---------- text (UTF-8, not necessarily NUL-terminated, but arena copies are) ---------- */
+typedef struct { const char *s; size_t n; } Str;
+Str str_dup(Arena *a, const char *s, size_t n);
+Str str_cstr(const char *s);
+bool str_eq(Str a, const char *lit);
+bool str_same(Str a, Str b);
+
+/* ---------- language maps (lang/<code>.map) ---------- */
+enum { LANG_EN = 0, LANG_RU = 1, LANG_COUNT = 2 };
+extern const char *const LANG_CODES[LANG_COUNT];
+bool maps_load(const char *lang_dir);            /* prints a reason and returns false on failure */
+/* Looks up a keyword phrase (lowercased words joined by single spaces). On success fills the canonical
+ * keywords (1..2) and the bitmask of languages that spell it this way. */
+bool maps_phrase(const char *key, size_t key_len, const char **canon, int *ncanon, unsigned *langs);
+int maps_max_phrase(void);
+/* How a canonical keyword or Weathergirl name is written in a language (first spelling in its map). */
+const char *maps_word_for(const char *canon, int lang);
+
+/* ---------- message catalog (lang/messages.<code>) ---------- */
+bool catalog_load(const char *lang_dir);
+const char *catalog_get(const char *section, const char *key, int lang);  /* NULL if missing */
+
+typedef struct { const char *name; const char *value; size_t len; } Param;  /* value may contain NUL */
+#define MAX_PARAMS 8
+
+/* ---------- the two languages of a run (spec §4.5) ---------- */
+extern int g_lang;      /* message language: what the human reads */
+extern int g_display;   /* program language: how the program speaks */
+int system_lang(void);  /* QUEEN_LANG, then LC_ALL / LC_MESSAGES / LANG; -1 if none / unsupported */
+
+/* fill(template, params) exactly like the reference: str.format_map with keyword words of the program
+ * language added, `{{`/`}}` as braces, and unknown names left as `{name}`. */
+void fill(StrBuf *out, const char *tmpl, const Param *params, int nparams);
+
+/* ---------- compile errors ---------- */
+typedef struct {
+    const char *key;
+    int line, col, length;            /* line 0 = no position */
+    Param params[MAX_PARAMS];
+    int nparams;
+    const char *hint;                 /* explicit hint key (NULL = the default hint for `key`, if any) */
+} QError;
+
+typedef struct {
+    jmp_buf jmp;
+    QError err;
+    Arena *arena;
+} FrontCtx;
+
+_Noreturn void raise_error(FrontCtx *ctx, const char *key, int line, int col, int length);
+void err_param(FrontCtx *ctx, const char *name, const char *value);   /* call before raise_error */
+void err_param_str(FrontCtx *ctx, const char *name, Str value);       /* keeps NULs inside */
+void err_param_int(FrontCtx *ctx, const char *name, long value);
+void err_reset(FrontCtx *ctx);
+
+/* Renders an error report exactly like errors.render (no autopsy: compile errors have none). */
+void render_error(StrBuf *out, const QError *e, const char *source, size_t source_len,
+                  const char *filename, bool color);
+
+/* ---------- tokens ---------- */
+typedef enum { T_NUM, T_STR, T_NAME, T_KW, T_OP, T_NEWLINE, T_INDENT, T_DEDENT, T_EOF } TokKind;
+
+typedef struct {
+    TokKind kind;
+    Str value;          /* NAME / KW (canonical) / OP / STR (decoded text); NUM: ASCII digits, no '_' */
+    bool is_float;      /* NUM only */
+    int line, col;      /* col counts characters, 1-based */
+    Str raw;            /* as written in the source */
+    int raw_chars;      /* length of raw in characters */
+} Token;
+
+typedef struct {
+    Token *data;
+    size_t len, cap;
+    int counts[LANG_COUNT];   /* keywords seen that only one language spells this way */
+} TokenList;
+
+/* Lexes a source (already decoded from the file: universal newlines, BOMs stripped). */
+void lex(FrontCtx *ctx, const char *src, size_t n, TokenList *out);
+
+/* ---------- parse tree ---------- */
+typedef enum {
+    N_LET, N_ASSIGN, N_EXPRSTMT, N_IF, N_WHILE, N_FOR, N_REPEAT, N_FUNC, N_RETURN, N_BREAK, N_CONTINUE,
+    N_SAY, N_INSPECT, N_USE, N_PLAN, N_MOVE, N_RESIGN, N_WHEN, N_TACTIC, N_SWITCH, N_CLASS, N_FIELD,
+    N_NUM, N_STR, N_INTERP, N_NAME, N_CONST, N_LIST, N_DICT, N_BIN, N_LOGIC, N_NOT, N_NEG, N_IN,
+    N_INDEX, N_ATTR, N_CALL, N_ASK, N_SELF, N_SUPER, N_KIND_COUNT
+} NodeKind;
+
+typedef struct Node Node;
+typedef struct { Node **data; size_t len, cap; bool present; } NodeList;   /* present=false: nil */
+typedef struct { Str *data; size_t len, cap; } StrList;
+
+/* Generic slots; which slot means what is listed per kind in parser.c (and printed by astdump.c). */
+struct Node {
+    NodeKind kind;
+    int line, col, length;
+    Str s1, s2;             /* names, operators, texts */
+    bool has_s2;            /* s2 is nil when false (For.var2, Class.parent) */
+    Node *n1, *n2, *n3;     /* child expressions / statements */
+    NodeList l1, l2;        /* bodies, argument lists, ... */
+    StrList params;         /* Func.params */
+    bool flag;              /* Switch.on, In.negate */
+    int cval;               /* Const: 0 nil, 1 true, 2 false */
+    bool is_float;          /* Num */
+    Node **keys;            /* Dict keys (values in l1) */
+    /* Interp: parts in l1; a NULL item means "text", whose text is in texts[i] */
+    Str *texts;
+};
+
+/* Parses tokens into a program (list of statements). */
+NodeList parse_program(FrontCtx *ctx, TokenList *toks);
+
+/* The canonical text form of a program (astdump.py). */
+void dump_program(StrBuf *out, const NodeList *body);
+
+#endif

@@ -1,0 +1,849 @@
+/* Parser — a function-by-function port of queen_requiem/parser.py.
+ *
+ * Node slots per kind (the order astdump prints them in is in astdump.c):
+ *   Let: s1=name n1=value            Assign: n1=target s1=op n2=value     ExprStmt: n1=expr
+ *   If: n1=cond l1=body l2=orelse    While: n1=cond l1=body               For: s1=var s2=var2 n1=iterable l1=body
+ *   Repeat: n1=count l1=body         Func: s1=name params l1=body         Return: n1=value
+ *   Say: l1=args                     Inspect: n1=expr                     Use: s1=name
+ *   Plan: s1=name l1=moves l2=fallback   Move: l1=body                    Resign: n1=reason
+ *   When: n1=cond s2=cond_text l1=body   Tactic: s1=name l1=rules         Switch: s1=name flag=on n1=name_tok_node
+ *   Class: s1=name s2=parent n1=parent_node l1=fields l2=methods          Field: s1=name n1=value
+ *   Num: s1=digits is_float          Str: s1=value                        Interp: l1=parts (NULL = texts[i])
+ *   Name: s1=name                    Const: cval                          List: l1=items
+ *   Dict: l2=keys l1=values          Bin/Logic: s1=op n1=left n2=right    Not/Neg: n1=expr
+ *   In: flag=negate n1=left n2=right Index: n1=obj n2=index               Attr: n1=obj s1=name
+ *   Call: n1=callee l1=args          Ask: n1=prompt                       Super: s1=name
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "front.h"
+#include "unicode.h"
+
+typedef struct {
+    FrontCtx *ctx;
+    TokenList *toks;
+    size_t pos;
+    int func_depth, loop_depth, move_depth;
+    bool in_method, in_rule;
+} Parser;
+
+static Node *statement(Parser *p);
+static Node *expression(Parser *p);
+static Node *postfix(Parser *p);
+static Node *unary(Parser *p);
+static NodeList block(Parser *p, bool loop);
+
+/* ---------- helpers ---------- */
+
+static Token *peek(Parser *p, size_t k)
+{
+    size_t i = p->pos + k;
+    if (i >= p->toks->len) i = p->toks->len - 1;
+    return &p->toks->data[i];
+}
+
+static Token *next(Parser *p) { Token *t = peek(p, 0); p->pos++; return t; }
+
+static bool is_kw(Parser *p, const char *v, size_t k) { Token *t = peek(p, k); return t->kind == T_KW && str_eq(t->value, v); }
+static bool is_op(Parser *p, const char *v, size_t k) { Token *t = peek(p, k); return t->kind == T_OP && str_eq(t->value, v); }
+static bool is_end_kind(TokKind k) { return k == T_NEWLINE || k == T_EOF || k == T_DEDENT; }
+static bool at_end(Parser *p) { return is_end_kind(peek(p, 0)->kind); }
+
+static _Noreturn void fail(Parser *p, const char *key, Token *t)
+{
+    raise_error(p->ctx, key, t->line, t->col, t->raw_chars ? t->raw_chars : 1);
+}
+
+static void param(Parser *p, const char *name, Str value) { err_param_str(p->ctx, name, value); }
+
+static Node *node(Parser *p, NodeKind kind, Token *t)
+{
+    Node *n = arena_alloc(p->ctx->arena, sizeof *n);
+    n->kind = kind;
+    n->line = t->line;
+    n->col = t->col;
+    n->length = t->raw_chars > 1 ? t->raw_chars : 1;
+    return n;
+}
+
+static void list_push(Parser *p, NodeList *l, Node *n) { l->present = true; AVEC_PUSH(p->ctx->arena, *l, n); }
+
+static Token *expect_name(Parser *p, const char *key, const char *pname, Str pvalue)
+{
+    Token *t = peek(p, 0);
+    if (t->kind == T_KW) { param(p, "word", t->raw); fail(p, "kw_not_value", t); }
+    if (t->kind != T_NAME) { if (pname) param(p, pname, pvalue); fail(p, key, t); }
+    return next(p);
+}
+
+static Token *expect_close(Parser *p, const char *ch)
+{
+    if (!is_op(p, ch, 0)) { err_param(p->ctx, "ch", ch); fail(p, "expected_close", peek(p, 0)); }
+    return next(p);
+}
+
+/* ---------- program and blocks ---------- */
+
+NodeList parse_program(FrontCtx *ctx, TokenList *toks)
+{
+    Parser P = {ctx, toks, 0, 0, 0, 0, false, false};
+    Parser *p = &P;
+    NodeList body = {0};
+    body.present = true;
+    while (peek(p, 0)->kind != T_EOF) {
+        Token *t = peek(p, 0);
+        if (t->kind == T_NEWLINE) { next(p); continue; }
+        if (t->kind == T_INDENT) fail(p, "unexpected_indent", t);
+        list_push(p, &body, statement(p));
+    }
+    return body;
+}
+
+static NodeList block(Parser *p, bool loop)
+{
+    if (!is_op(p, ":", 0)) fail(p, "missing_colon", peek(p, 0));
+    next(p);
+    if (loop) p->loop_depth++;
+    NodeList body = {0};
+    body.present = true;
+    if (peek(p, 0)->kind != T_NEWLINE) {                 /* inline: if x: say 1 */
+        list_push(p, &body, statement(p));
+        if (loop) p->loop_depth--;
+        return body;
+    }
+    next(p);
+    if (peek(p, 0)->kind != T_INDENT) fail(p, "expected_block", peek(p, 0));
+    next(p);
+    while (peek(p, 0)->kind != T_DEDENT && peek(p, 0)->kind != T_EOF) {
+        if (peek(p, 0)->kind == T_NEWLINE) { next(p); continue; }
+        if (peek(p, 0)->kind == T_INDENT) fail(p, "unexpected_indent", peek(p, 0));
+        list_push(p, &body, statement(p));
+    }
+    if (peek(p, 0)->kind == T_DEDENT) next(p);
+    if (loop) p->loop_depth--;
+    return body;
+}
+
+static void end_statement(Parser *p)
+{
+    Token *t = peek(p, 0);
+    if (t->kind == T_NEWLINE) next(p);
+    else if (t->kind != T_EOF && t->kind != T_DEDENT) { param(p, "got", t->raw); fail(p, "extra_stuff", t); }
+}
+
+/* ---------- statements ---------- */
+
+static Node *if_statement(Parser *p);
+static Node *func_statement(Parser *p);
+static Node *class_statement(Parser *p);
+static Node *when_statement(Parser *p);
+static Node *tactic_statement(Parser *p);
+static Node *plan_statement(Parser *p);
+static Node *simple_statement(Parser *p);
+static NodeList expr_list(Parser *p);
+
+static Node *statement(Parser *p)
+{
+    Token *tok = peek(p, 0);
+    Node *n;
+    if (tok->kind == T_KW) {
+        Str v = tok->value;
+        if (str_eq(v, "if")) return if_statement(p);
+        if (str_eq(v, "while")) {
+            next(p);
+            n = node(p, N_WHILE, tok);
+            n->n1 = expression(p);
+            n->l1 = block(p, true);
+            return n;
+        }
+        if (str_eq(v, "for")) {
+            next(p);
+            n = node(p, N_FOR, tok);
+            n->s1 = expect_name(p, "for_needs_name", "kw", tok->raw)->value;
+            if (is_op(p, ",", 0)) {
+                next(p);
+                n->s2 = expect_name(p, "for_needs_name", "kw", tok->raw)->value;
+                n->has_s2 = true;
+            }
+            if (!is_kw(p, "in", 0)) fail(p, "for_needs_in", peek(p, 0));
+            next(p);
+            n->n1 = expression(p);
+            n->l1 = block(p, true);
+            return n;
+        }
+        if (str_eq(v, "repeat")) {
+            next(p);
+            n = node(p, N_REPEAT, tok);
+            n->n1 = expression(p);
+            if (is_kw(p, "times", 0)) next(p);
+            n->l1 = block(p, true);
+            return n;
+        }
+        if (str_eq(v, "func")) return func_statement(p);
+        if (str_eq(v, "plan")) return plan_statement(p);
+        if (str_eq(v, "when")) return when_statement(p);
+        if (str_eq(v, "class")) return class_statement(p);
+        if (str_eq(v, "tactic")) return tactic_statement(p);
+        if (str_eq(v, "else")) { param(p, "kw", tok->raw); fail(p, "else_without_if", tok); }
+        if (str_eq(v, "move") || str_eq(v, "fail")) { param(p, "kw", tok->raw); fail(p, "move_outside_plan", tok); }
+
+        if (str_eq(v, "let")) {
+            next(p);
+            Token *name = expect_name(p, "let_needs_name", "kw", tok->raw);
+            if (!is_op(p, "=", 0)) { param(p, "name", name->value); fail(p, "let_needs_eq", peek(p, 0)); }
+            next(p);
+            n = node(p, N_LET, tok);
+            n->s1 = name->value;
+            n->n1 = expression(p);
+        } else if (str_eq(v, "return")) {
+            if (p->func_depth == 0) { param(p, "kw", tok->raw); fail(p, p->in_rule ? "flow_in_rule" : "return_outside", tok); }
+            next(p);
+            n = node(p, N_RETURN, tok);
+            n->n1 = at_end(p) ? NULL : expression(p);
+        } else if (str_eq(v, "break") || str_eq(v, "continue")) {
+            bool brk = str_eq(v, "break");
+            if (p->loop_depth == 0) {
+                param(p, "kw", tok->raw);
+                fail(p, p->in_rule ? "flow_in_rule" : brk ? "break_outside" : "continue_outside", tok);
+            }
+            next(p);
+            n = node(p, brk ? N_BREAK : N_CONTINUE, tok);
+        } else if (str_eq(v, "resign")) {
+            if (p->move_depth == 0) { param(p, "kw", tok->raw); fail(p, p->in_rule ? "flow_in_rule" : "resign_outside", tok); }
+            next(p);
+            n = node(p, N_RESIGN, tok);
+            n->n1 = at_end(p) ? NULL : expression(p);
+        } else if (str_eq(v, "enable") || str_eq(v, "disable")) {
+            next(p);
+            Token *name = expect_name(p, "switch_needs_name", "kw", tok->raw);
+            n = node(p, N_SWITCH, tok);
+            n->s1 = name->value;
+            n->flag = str_eq(v, "enable");
+            n->n1 = node(p, N_NAME, name);
+            n->n1->s1 = name->value;
+        } else if (str_eq(v, "say")) {
+            next(p);
+            n = node(p, N_SAY, tok);
+            if (at_end(p)) n->l1.present = true;
+            else n->l1 = expr_list(p);
+        } else if (str_eq(v, "inspect")) {
+            next(p);
+            n = node(p, N_INSPECT, tok);
+            n->n1 = expression(p);
+        } else if (str_eq(v, "use")) {
+            next(p);
+            Token *name = expect_name(p, "use_needs_name", "kw", tok->raw);
+            n = node(p, N_USE, tok);
+            n->s1 = name->value;
+        } else {
+            n = simple_statement(p);
+        }
+    } else {
+        n = simple_statement(p);
+    }
+    end_statement(p);
+    return n;
+}
+
+static Node *if_statement(Parser *p)
+{
+    Token *tok = next(p);
+    Node *n = node(p, N_IF, tok);
+    n->n1 = expression(p);
+    n->l1 = block(p, false);
+    if (is_kw(p, "else", 0)) {
+        next(p);
+        if (is_kw(p, "if", 0)) { NodeList l = {0}; list_push(p, &l, if_statement(p)); n->l2 = l; }
+        else n->l2 = block(p, false);
+    }
+    return n;
+}
+
+static Node *func_statement(Parser *p)
+{
+    Token *tok = next(p);
+    Token *name = expect_name(p, "func_needs_name", "kw", tok->raw);
+    if (!is_op(p, "(", 0)) { param(p, "name", name->value); fail(p, "func_needs_paren", peek(p, 0)); }
+    next(p);
+    Node *n = node(p, N_FUNC, tok);
+    n->s1 = name->value;
+    if (!is_op(p, ")", 0)) {
+        for (;;) {
+            AVEC_PUSH(p->ctx->arena, n->params, expect_name(p, "param_needs_name", NULL, (Str){0})->value);
+            if (is_op(p, ",", 0)) { next(p); continue; }
+            break;
+        }
+    }
+    expect_close(p, ")");
+    p->func_depth++;
+    int saved_loop = p->loop_depth, saved_move = p->move_depth;
+    bool saved_rule = p->in_rule;
+    p->loop_depth = 0;
+    p->move_depth = 0;
+    p->in_rule = false;
+    n->l1 = block(p, false);
+    p->func_depth--;
+    p->loop_depth = saved_loop;
+    p->move_depth = saved_move;
+    p->in_rule = saved_rule;
+    return n;
+}
+
+static Node *class_statement(Parser *p)
+{
+    Token *tok = next(p);
+    Token *name = expect_name(p, "class_needs_name", "kw", tok->raw);
+    Node *n = node(p, N_CLASS, tok);
+    n->s1 = name->value;
+    if (is_op(p, "(", 0)) {
+        next(p);
+        Token *pt = expect_name(p, "class_parent_needs_name", NULL, (Str){0});
+        n->s2 = pt->value;
+        n->has_s2 = true;
+        n->n1 = node(p, N_NAME, pt);
+        n->n1->s1 = pt->value;
+        expect_close(p, ")");
+    }
+    if (!is_op(p, ":", 0)) fail(p, "missing_colon", peek(p, 0));
+    next(p);
+    if (peek(p, 0)->kind != T_NEWLINE || peek(p, 1)->kind != T_INDENT) fail(p, "class_needs_block", peek(p, 0));
+    next(p);
+    next(p);
+    n->l1.present = n->l2.present = true;
+    struct { Str *data; size_t len, cap; } seen = {0};
+    while (peek(p, 0)->kind != T_DEDENT && peek(p, 0)->kind != T_EOF) {
+        Token *t = peek(p, 0);
+        if (t->kind == T_NEWLINE) { next(p); continue; }
+        Str member;
+        Token *mtok;
+        if (is_kw(p, "func", 0)) {
+            bool saved = p->in_method;
+            p->in_method = true;
+            Node *m = func_statement(p);
+            p->in_method = saved;
+            member = m->s1;
+            mtok = t;
+            list_push(p, &n->l2, m);
+        } else if (is_kw(p, "let", 0) || (t->kind == T_NAME && is_op(p, "=", 1))) {
+            if (is_kw(p, "let", 0)) next(p);
+            mtok = expect_name(p, "field_needs_name", NULL, (Str){0});
+            if (!is_op(p, "=", 0)) { param(p, "name", mtok->value); fail(p, "let_needs_eq", peek(p, 0)); }
+            next(p);
+            Node *f = node(p, N_FIELD, mtok);
+            f->s1 = mtok->value;
+            f->n1 = expression(p);
+            end_statement(p);
+            member = mtok->value;
+            list_push(p, &n->l1, f);
+        } else {
+            param(p, "got", t->raw.n ? t->raw : str_cstr("?"));
+            fail(p, "class_bad_line", t);
+        }
+        for (size_t i = 0; i < seen.len; i++) {
+            if (str_same(seen.data[i], member)) {
+                param(p, "name", member);
+                param(p, "cls", name->value);
+                fail(p, "class_clash", mtok);
+            }
+        }
+        AVEC_PUSH(p->ctx->arena, seen, member);
+    }
+    if (peek(p, 0)->kind == T_DEDENT) next(p);
+    return n;
+}
+
+static Node *when_statement(Parser *p)
+{
+    Token *tok = next(p);
+    size_t start = p->pos;
+    Node *n = node(p, N_WHEN, tok);
+    n->n1 = expression(p);
+    StrBuf text;
+    sb_init(&text);
+    for (size_t i = start; i < p->pos; i++) {
+        if (i > start) sb_append_char(&text, ' ');
+        sb_append(&text, p->toks->data[i].raw.s, p->toks->data[i].raw.n);
+    }
+    n->s2 = str_dup(p->ctx->arena, sb_cstr(&text), text.len);
+    n->has_s2 = true;
+    sb_free(&text);
+    int sf = p->func_depth, sl = p->loop_depth, sm = p->move_depth;
+    bool sr = p->in_rule;
+    p->func_depth = p->loop_depth = p->move_depth = 0;
+    p->in_rule = true;
+    n->l1 = block(p, false);
+    p->func_depth = sf;
+    p->loop_depth = sl;
+    p->move_depth = sm;
+    p->in_rule = sr;
+    return n;
+}
+
+static Node *tactic_statement(Parser *p)
+{
+    Token *tok = next(p);
+    Token *name = expect_name(p, "tactic_needs_name", "kw", tok->raw);
+    if (!is_op(p, ":", 0)) fail(p, "missing_colon", peek(p, 0));
+    next(p);
+    if (peek(p, 0)->kind != T_NEWLINE) fail(p, "tactic_needs_block", peek(p, 0));
+    next(p);
+    if (peek(p, 0)->kind != T_INDENT) fail(p, "tactic_needs_block", peek(p, 0));
+    next(p);
+    Node *n = node(p, N_TACTIC, tok);
+    n->s1 = name->value;
+    n->l1.present = true;
+    while (peek(p, 0)->kind != T_DEDENT && peek(p, 0)->kind != T_EOF) {
+        Token *t = peek(p, 0);
+        if (t->kind == T_NEWLINE) { next(p); continue; }
+        if (!is_kw(p, "when", 0)) { param(p, "got", t->raw.n ? t->raw : str_cstr("?")); fail(p, "tactic_bad_line", t); }
+        list_push(p, &n->l1, when_statement(p));
+    }
+    if (peek(p, 0)->kind == T_DEDENT) next(p);
+    if (n->l1.len == 0) { param(p, "name", name->value); fail(p, "tactic_needs_rule", tok); }
+    return n;
+}
+
+static Node *plan_statement(Parser *p)
+{
+    Token *tok = next(p);
+    Token *name = expect_name(p, "plan_needs_name", "kw", tok->raw);
+    if (!is_op(p, ":", 0)) fail(p, "missing_colon", peek(p, 0));
+    next(p);
+    if (peek(p, 0)->kind != T_NEWLINE) fail(p, "plan_needs_block", peek(p, 0));
+    next(p);
+    if (peek(p, 0)->kind != T_INDENT) fail(p, "plan_needs_block", peek(p, 0));
+    next(p);
+    Node *n = node(p, N_PLAN, tok);
+    n->s1 = name->value;
+    n->l1.present = true;
+    while (peek(p, 0)->kind != T_DEDENT && peek(p, 0)->kind != T_EOF) {
+        Token *t = peek(p, 0);
+        if (t->kind == T_NEWLINE) { next(p); continue; }
+        if (n->l2.present) fail(p, "fail_not_last", t);
+        if (is_kw(p, "move", 0)) {
+            next(p);
+            p->move_depth++;
+            Node *m = node(p, N_MOVE, t);
+            m->l1 = block(p, false);
+            p->move_depth--;
+            list_push(p, &n->l1, m);
+        } else if (is_kw(p, "fail", 0)) {
+            next(p);
+            n->l2 = block(p, false);
+        } else {
+            param(p, "got", t->raw.n ? t->raw : str_cstr("?"));
+            fail(p, "plan_bad_line", t);
+        }
+    }
+    if (peek(p, 0)->kind == T_DEDENT) next(p);
+    if (n->l1.len == 0) { param(p, "name", name->value); fail(p, "plan_needs_move", tok); }
+    return n;
+}
+
+static Node *simple_statement(Parser *p)
+{
+    size_t start = p->pos;
+    Token *tok = peek(p, 0);
+    if (tok->kind == T_NAME || is_kw(p, "self", 0)) {          /* possible assignment target */
+        Node *target = postfix(p);
+        Token *op = peek(p, 0);
+        if (op->kind == T_OP && (str_eq(op->value, "=") || str_eq(op->value, "+=") || str_eq(op->value, "-=") ||
+                                 str_eq(op->value, "*=") || str_eq(op->value, "/="))) {
+            next(p);
+            if (target->kind != N_NAME && target->kind != N_INDEX && target->kind != N_ATTR) fail(p, "bad_target", tok);
+            Node *n = node(p, N_ASSIGN, tok);
+            n->n1 = target;
+            n->s1 = op->value;
+            n->n2 = expression(p);
+            return n;
+        }
+        p->pos = start;
+    }
+    Node *n = node(p, N_EXPRSTMT, tok);
+    n->n1 = expression(p);
+    return n;
+}
+
+/* ---------- expressions ---------- */
+
+static NodeList expr_list(Parser *p)
+{
+    NodeList l = {0};
+    list_push(p, &l, expression(p));
+    while (is_op(p, ",", 0)) { next(p); list_push(p, &l, expression(p)); }
+    return l;
+}
+
+static Node *bin(Parser *p, NodeKind kind, Token *tok, Str op, Node *left, Node *right)
+{
+    Node *n = node(p, kind, tok);
+    n->s1 = op;
+    n->n1 = left;
+    n->n2 = right;
+    return n;
+}
+
+static Node *and_expr(Parser *p);
+static Node *not_expr(Parser *p);
+static Node *comparison(Parser *p);
+static Node *additive(Parser *p);
+static Node *term(Parser *p);
+static Node *power(Parser *p);
+static Node *primary(Parser *p);
+
+static Node *expression(Parser *p)
+{
+    Node *left = and_expr(p);
+    while (is_kw(p, "or", 0)) {
+        Token *t = next(p);
+        Node *right = and_expr(p);
+        left = bin(p, N_LOGIC, t, str_cstr("or"), left, right);
+    }
+    return left;
+}
+
+static Node *and_expr(Parser *p)
+{
+    Node *left = not_expr(p);
+    while (is_kw(p, "and", 0)) {
+        Token *t = next(p);
+        Node *right = not_expr(p);
+        left = bin(p, N_LOGIC, t, str_cstr("and"), left, right);
+    }
+    return left;
+}
+
+static Node *not_expr(Parser *p)
+{
+    if (is_kw(p, "not", 0)) {
+        Token *t = next(p);
+        Node *n = node(p, N_NOT, t);
+        n->n1 = not_expr(p);
+        return n;
+    }
+    return comparison(p);
+}
+
+static Node *comparison(Parser *p)
+{
+    Node *left = additive(p);
+    for (;;) {
+        Token *t = peek(p, 0);
+        if (t->kind == T_OP && (str_eq(t->value, "==") || str_eq(t->value, "=") || str_eq(t->value, "!=") ||
+                                str_eq(t->value, "<") || str_eq(t->value, ">") || str_eq(t->value, "<=") ||
+                                str_eq(t->value, ">="))) {
+            next(p);
+            Str op = str_eq(t->value, "=") ? str_cstr("==") : t->value;   /* '=' inside a condition means "equals" */
+            Node *right = additive(p);
+            left = bin(p, N_BIN, t, op, left, right);
+        } else if (is_kw(p, "in", 0)) {
+            next(p);
+            Node *right = additive(p);
+            Node *n = bin(p, N_IN, t, (Str){0}, left, right);
+            n->flag = false;
+            left = n;
+        } else if (is_kw(p, "not", 0) && is_kw(p, "in", 1)) {
+            next(p);
+            next(p);
+            Node *right = additive(p);
+            Node *n = bin(p, N_IN, t, (Str){0}, left, right);
+            n->flag = true;
+            left = n;
+        } else {
+            return left;
+        }
+    }
+}
+
+static Node *additive(Parser *p)
+{
+    Node *left = term(p);
+    while (is_op(p, "+", 0) || is_op(p, "-", 0)) {
+        Token *t = next(p);
+        Node *right = term(p);
+        left = bin(p, N_BIN, t, t->value, left, right);
+    }
+    return left;
+}
+
+static Node *term(Parser *p)
+{
+    Node *left = unary(p);
+    while (is_op(p, "*", 0) || is_op(p, "/", 0) || is_op(p, "%", 0)) {
+        Token *t = next(p);
+        Node *right = unary(p);
+        left = bin(p, N_BIN, t, t->value, left, right);
+    }
+    return left;
+}
+
+static Node *unary(Parser *p)
+{
+    if (is_op(p, "-", 0)) {
+        Token *t = next(p);
+        Node *n = node(p, N_NEG, t);
+        n->n1 = unary(p);
+        return n;
+    }
+    return power(p);
+}
+
+static Node *power(Parser *p)
+{
+    Node *base = postfix(p);
+    if (is_op(p, "**", 0)) {
+        Token *t = next(p);
+        Node *right = unary(p);
+        return bin(p, N_BIN, t, str_cstr("**"), base, right);
+    }
+    return base;
+}
+
+static Node *postfix(Parser *p)
+{
+    Node *n = primary(p);
+    for (;;) {
+        if (is_op(p, "(", 0)) {
+            Token *t = next(p);
+            Node *c = node(p, N_CALL, t);
+            c->n1 = n;
+            if (is_op(p, ")", 0)) c->l1.present = true;
+            else c->l1 = expr_list(p);
+            expect_close(p, ")");
+            n = c;
+        } else if (is_op(p, "[", 0)) {
+            Token *t = next(p);
+            Node *ix = node(p, N_INDEX, t);
+            ix->n1 = n;
+            ix->n2 = expression(p);
+            expect_close(p, "]");
+            n = ix;
+        } else if (is_op(p, ".", 0)) {
+            next(p);
+            Token *name = peek(p, 0);
+            if (name->kind == T_KW) { param(p, "word", name->raw); fail(p, "dot_keyword", name); }
+            if (name->kind != T_NAME) fail(p, "dot_needs_name", name);
+            next(p);
+            Node *a = node(p, N_ATTR, name);
+            a->n1 = n;
+            a->s1 = name->value;
+            n = a;
+        } else {
+            return n;
+        }
+    }
+}
+
+static Node *string_node(Parser *p, Token *tok);
+static Node *dict_literal(Parser *p);
+
+static Node *primary(Parser *p)
+{
+    Token *tok = peek(p, 0);
+    Node *n;
+    switch (tok->kind) {
+    case T_NUM:
+        next(p);
+        n = node(p, N_NUM, tok);
+        n->s1 = tok->value;
+        n->is_float = tok->is_float;
+        return n;
+    case T_STR:
+        next(p);
+        return string_node(p, tok);
+    case T_NAME:
+        next(p);
+        n = node(p, N_NAME, tok);
+        n->s1 = tok->value;
+        return n;
+    case T_KW:
+        if (str_eq(tok->value, "true") || str_eq(tok->value, "false") || str_eq(tok->value, "nothing")) {
+            next(p);
+            n = node(p, N_CONST, tok);
+            n->cval = str_eq(tok->value, "true") ? 1 : str_eq(tok->value, "false") ? 2 : 0;
+            return n;
+        }
+        if (str_eq(tok->value, "self")) {
+            if (!p->in_method) { param(p, "kw", tok->raw); fail(p, "self_outside", tok); }
+            next(p);
+            return node(p, N_SELF, tok);
+        }
+        if (str_eq(tok->value, "super")) {
+            if (!p->in_method) { param(p, "kw", tok->raw); fail(p, "self_outside", tok); }
+            next(p);
+            if (!is_op(p, ".", 0)) { param(p, "kw", tok->raw); fail(p, "super_needs_dot", peek(p, 0)); }
+            next(p);
+            Token *name = expect_name(p, "dot_needs_name", NULL, (Str){0});
+            n = node(p, N_SUPER, name);
+            n->s1 = name->value;
+            return n;
+        }
+        if (str_eq(tok->value, "ask")) {
+            next(p);
+            n = node(p, N_ASK, tok);
+            Token *nx = peek(p, 0);
+            bool starts = nx->kind == T_NUM || nx->kind == T_STR || nx->kind == T_NAME ||
+                          is_op(p, "(", 0) || is_op(p, "[", 0) || is_op(p, "{", 0) || is_op(p, "-", 0) ||
+                          (nx->kind == T_KW && (str_eq(nx->value, "true") || str_eq(nx->value, "false") ||
+                                                str_eq(nx->value, "nothing") || str_eq(nx->value, "self") ||
+                                                str_eq(nx->value, "super") || str_eq(nx->value, "ask")));
+            if (starts) n->n1 = unary(p);              /* `ask -1` asks "-1"; it is not `(ask) - 1` */
+            return n;
+        }
+        param(p, "word", tok->raw);
+        fail(p, "kw_not_value", tok);
+    default:
+        break;
+    }
+    if (is_op(p, "(", 0)) {
+        next(p);
+        n = expression(p);
+        expect_close(p, ")");
+        return n;
+    }
+    if (is_op(p, "[", 0)) {
+        next(p);
+        n = node(p, N_LIST, tok);
+        n->l1.present = true;
+        while (!is_op(p, "]", 0)) {
+            list_push(p, &n->l1, expression(p));
+            if (is_op(p, ",", 0)) next(p);
+            else break;
+        }
+        expect_close(p, "]");
+        return n;
+    }
+    if (is_op(p, "{", 0)) return dict_literal(p);
+    if (is_end_kind(tok->kind)) fail(p, "expr_cut", tok);
+    if (is_op(p, ".", 0) && peek(p, 1)->kind == T_NUM) {
+        param(p, "got", tok->raw);
+        p->ctx->err.hint = "leading_dot";
+        raise_error(p->ctx, "expected_value", tok->line, tok->col, 1);
+    }
+    param(p, "got", tok->raw);
+    fail(p, "expected_value", tok);
+}
+
+static Node *dict_literal(Parser *p)
+{
+    Token *tok = next(p);
+    Node *n = node(p, N_DICT, tok);
+    n->l1.present = n->l2.present = true;
+    while (!is_op(p, "}", 0)) {
+        Token *kt = peek(p, 0);
+        Node *key;
+        if (kt->kind == T_NAME && is_op(p, ":", 1)) {
+            next(p);
+            key = node(p, N_STR, kt);
+            key->s1 = kt->value;
+        } else {
+            key = expression(p);
+        }
+        if (!is_op(p, ":", 0)) fail(p, "dict_needs_colon", peek(p, 0));
+        next(p);
+        list_push(p, &n->l2, key);
+        list_push(p, &n->l1, expression(p));
+        if (is_op(p, ",", 0)) next(p);
+        else break;
+    }
+    expect_close(p, "}");
+    return n;
+}
+
+/* ---------- texts with {expressions} ---------- */
+
+static Node *sub_expression(Parser *p, Str code, Token *tok)
+{
+    FrontCtx *ctx = p->ctx;
+    jmp_buf saved;
+    memcpy(saved, ctx->jmp, sizeof saved);
+    Node *result = NULL;
+    if (setjmp(ctx->jmp) == 0) {
+        TokenList sub;
+        lex(ctx, code.s, code.n, &sub);
+        for (size_t i = 0; i < sub.len; i++) {
+            sub.data[i].line = tok->line;
+            sub.data[i].col = tok->col;
+            sub.data[i].raw = tok->raw;
+            sub.data[i].raw_chars = tok->raw_chars;
+        }
+        Parser q = {ctx, &sub, 0, 0, 0, 0, p->in_method, false};   /* {self.name} inside a method's text */
+        Node *e = expression(&q);
+        if (peek(&q, 0)->kind != T_NEWLINE && peek(&q, 0)->kind != T_EOF) raise_error(ctx, "interp_bad", 0, 0, 1);
+        result = e;
+        memcpy(ctx->jmp, saved, sizeof saved);
+        return result;
+    }
+    memcpy(ctx->jmp, saved, sizeof saved);            /* any error inside -> interp_bad on the whole text */
+    err_reset(ctx);
+    err_param_str(ctx, "code", code);
+    raise_error(ctx, "interp_bad", tok->line, tok->col, tok->raw_chars);
+}
+
+static Node *string_node(Parser *p, Token *tok)
+{
+    /* walk the decoded text by code points */
+    const char *s = tok->value.s;
+    size_t n = tok->value.n;
+    NodeList parts = {0};
+    parts.present = true;
+    struct { Str *data; size_t len, cap; } texts = {0};
+    StrBuf buf, all;
+    sb_init(&buf);
+    sb_init(&all);
+    bool any_expr = false;
+    size_t i = 0;
+    while (i < n) {
+        if (s[i] == '{') {
+            if (i + 1 < n && s[i + 1] == '{') { sb_append_char(&buf, '{'); sb_append_char(&all, '{'); i += 2; continue; }
+            const char *close = memchr(s + i, '}', n - i);
+            if (!close) { sb_free(&buf); sb_free(&all); fail(p, "interp_unclosed", tok); }
+            size_t j = (size_t)(close - s);
+            Str code = str_dup(p->ctx->arena, s + i + 1, j - i - 1);
+            if (buf.len) {
+                AVEC_PUSH(p->ctx->arena, texts, str_dup(p->ctx->arena, buf.data, buf.len));
+                list_push(p, &parts, NULL);
+                sb_clear(&buf);
+            }
+            Node *e;
+            {
+                /* sub_expression may longjmp: release the scratch buffers first via copies */
+                StrBuf b2 = buf, a2 = all;
+                sb_init(&buf);
+                sb_init(&all);
+                sb_free(&b2);
+                sb_free(&a2);
+                e = sub_expression(p, code, tok);
+            }
+            list_push(p, &parts, e);
+            AVEC_PUSH(p->ctx->arena, texts, (Str){0});
+            any_expr = true;
+            i = j + 1;
+        } else if (s[i] == '}' && i + 1 < n && s[i + 1] == '}') {
+            sb_append_char(&buf, '}');
+            sb_append_char(&all, '}');
+            i += 2;
+        } else {
+            sb_append_char(&buf, s[i]);
+            sb_append_char(&all, s[i]);
+            i++;
+        }
+    }
+    if (buf.len) {
+        AVEC_PUSH(p->ctx->arena, texts, str_dup(p->ctx->arena, buf.data, buf.len));
+        list_push(p, &parts, NULL);
+    }
+    Node *node_;
+    if (!any_expr) {
+        node_ = node(p, N_STR, tok);
+        node_->s1 = str_dup(p->ctx->arena, sb_cstr(&all), all.len);
+    } else {
+        node_ = node(p, N_INTERP, tok);
+        node_->l1 = parts;
+        node_->texts = texts.data;
+    }
+    sb_free(&buf);
+    sb_free(&all);
+    return node_;
+}

@@ -1,0 +1,2 @@
+let x = {name: "Q", n: [1, 2.50, 007]}
+if x.n[0] = 1: say "{x.name}!"

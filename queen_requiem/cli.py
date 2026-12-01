@@ -5,7 +5,7 @@ import sys
 
 from . import errors
 from .errors import QueenError
-from .king import Ctx, make_global_scope, run_source, system_lang
+from .king import Ctx, check_source, make_global_scope, run_source, system_lang
 from .translate import translate
 
 VERSION = "0.7.0"
@@ -16,6 +16,7 @@ USAGE_RU = """👑 Queen Requiem v{v} — движок KING, библиотек�
   queen файл.qn               запустить программу
   queen run файл.qn           то же самое
   queen show файл.qn --to en  показать программу на другом языке (en / ru)
+  queen check файл.qn [--ast]  только разобрать программу (без запуска); --ast — показать дерево
   queen test [папка|файл]     прогнать тесты (--update — переписать ожидаемый вывод)
   queen version               версия
 
@@ -29,6 +30,7 @@ USAGE_EN = """👑 Queen Requiem v{v} — KING engine, Weathergirl stdlib
   queen file.qn               run a program
   queen run file.qn           same thing
   queen show file.qn --to ru  show a program in another language (en / ru)
+  queen check file.qn [--ast] only parse the program (don't run it); --ast prints the tree
   queen test [dir|file]       run the tests (--update rewrites expected output)
   queen version               version
 
@@ -42,11 +44,10 @@ def _read(path):
         with open(path, encoding="utf-8") as f:
             return f.read().lstrip("\ufeff")
     except FileNotFoundError:
-        msg = f"💀 Файл не найден: {path}" if errors.LANG == "ru" else f"💀 File not found: {path}"
+        msg = errors.t(errors.UI, "cli_file_missing").format(path=path)
         print(msg, file=sys.stderr)
     except UnicodeDecodeError:
-        msg = (f"💀 Файл {path} не в кодировке UTF-8." if errors.LANG == "ru"
-               else f"💀 File {path} is not UTF-8.")
+        msg = errors.t(errors.UI, "cli_file_not_utf8").format(path=path)
         print(msg, file=sys.stderr)
     return None
 
@@ -135,6 +136,16 @@ def main(argv):
             print(errors.render(e, source, args[1]), file=sys.stderr)
             return 1
         return 0
+    if cmd == "check":                       # lex + parse only; --ast prints the parse tree
+        ast = "--ast" in args
+        rest = [a for a in args[1:] if a != "--ast"]
+        if not rest:
+            print("queen check файл.qn [--ast]", file=sys.stderr)
+            return 2
+        source = _read(rest[0])
+        if source is None:
+            return 1
+        return 0 if check_source(source, os.path.basename(rest[0]), lang=lang, ast=ast) else 1
     if cmd == "run":
         args = args[1:]
         if not args:
