@@ -1,0 +1,9 @@
+💀 Error — err_super_no_parent.qn, line 2
+  2 │     func f(): return super.f()
+                                 ^
+  Class A has no parent, so 'super' has nowhere to go.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     A = <class A>
+  📜 Path to death: main program → A.f (called on line 3)
+[exit 1]

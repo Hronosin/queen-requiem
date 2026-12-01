@@ -1,0 +1,17 @@
+{"name": "Hronos", "gold": 10, "items": ["sword"]} {"potion": 2, 7: "lucky", 2.5: "x"} {}
+Hronos 10 lucky 3
+{"name": "Hronos", "gold": 15, "items": ["sword", "shield"]} {"potion": 1, 7: "lucky", 2.5: "x", "bomb": 1}
+{"gold": 1}
+true false false
+["name", "gold", "items"] [1, 2]
+nothing 0 1
+{"potion": 1, 7: "lucky", 2.5: "x"}
+true true false
+{"stats": {"hp": 99}}
+0
+🔍 inspect: {"name": "Hronos", "gold": 15, "items": ["sword", "shield"]}
+   type: dictionary, keys: 3
+   "name" → "Hronos"  (text)
+   "gold" → 15  (number)
+   "items" → ["sword", "shield"]  (list)
+[exit 0]

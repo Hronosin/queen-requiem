@@ -1,0 +1,10 @@
+💀 Error — rt_unknown_name.qn, line 2
+  2 │ say countr
+          ^^^^^^
+  I don't know what 'countr' is. There's no such variable or function.
+  💡 Did you mean 'counter'?
+  💡 If it's a new variable, create it: let countr = ...
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     counter = 0
+[exit 1]

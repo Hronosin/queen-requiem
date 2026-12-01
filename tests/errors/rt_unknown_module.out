@@ -1,0 +1,5 @@
+💀 Error — rt_unknown_module.qn, line 1
+  1 │ use aboba
+      ^^^
+  Weathergirl has no module 'aboba'. Available: files, math, random, sound, text, window.
+[exit 1]

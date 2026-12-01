@@ -1,0 +1,5 @@
+💀 Error — err_bad_key.qn, line 1
+  1 │ say {[1]: 2}
+           ^
+  A dictionary key can only be text or a number, got list.
+[exit 1]

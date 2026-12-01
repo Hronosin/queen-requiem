@@ -1,0 +1,13 @@
+# §8.1 let / §8.2 assignment
+let x = 1
+x = x + 1
+x += 10
+x -= 2
+x *= 3
+x /= 2
+say x
+let x = "rebound"
+say x
+let a = 0
+a += 0.5
+say a

@@ -1,0 +1,8 @@
+💀 Error — rt_not_callable.qn, line 2
+  2 │ x()
+       ^
+  'x' is a number, not a function. It can't be called with ( ).
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     x = 5
+[exit 1]

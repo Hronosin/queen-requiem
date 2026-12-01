@@ -1,0 +1,5 @@
+💀 Error — err_fail_not_last.qn, line 4
+  4 │     move: 3
+          ^^^^
+  'fail:' must be last in a plan — no moves after the way out.
+[exit 1]

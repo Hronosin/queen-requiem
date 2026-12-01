@@ -1,0 +1,16 @@
+odd 1
+odd 3
+odd 5
+odd 7
+r
+r
+r
+integral fraction ok
+integral fraction ok
+[1, 2, 3, 1, 2, 3]
+0 a
+1 b
+0 x
+1 y
+loop variable keeps last value: b
+[exit 0]

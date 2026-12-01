@@ -1,0 +1,9 @@
+💀 Error — rt_text_plus_number.qn, line 2
+  2 │ say "score: " + score
+                    ^
+  Can't do text + number:  "score: " + 5
+  💡 To glue a number to text: text(x), or inside the text: "score: {x}"
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     score = 5
+[exit 1]

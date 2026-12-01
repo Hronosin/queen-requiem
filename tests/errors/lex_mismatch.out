@@ -1,0 +1,5 @@
+💀 Error — lex_mismatch.qn, line 1
+  1 │ say [1, 2)
+               ^
+  Bracket [ (opened on line 1) is closed with ). Pairs are ( ), [ ] and { }.
+[exit 1]

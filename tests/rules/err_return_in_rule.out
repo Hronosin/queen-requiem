@@ -1,0 +1,5 @@
+💀 Error — err_return_in_rule.qn, line 3
+  3 │         return 1
+              ^^^^^^
+  'return' can't be used inside a 'when' rule: a rule fires on its own, outside the program's flow, so there's nowhere to go back to.
+[exit 1]

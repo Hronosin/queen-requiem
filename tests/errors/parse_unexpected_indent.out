@@ -1,0 +1,6 @@
+💀 Error — parse_unexpected_indent.qn, line 2
+  2 │     say 2
+      ^
+  Unexpected indent. Indents only go inside a block, after a line ending with ':'.
+  💡 Remove the spaces at the start of the line.
+[exit 1]

@@ -1,0 +1,8 @@
+💀 Error — err_remove_missing.qn, line 2
+  2 │ remove(d, "b")
+            ^
+  The dictionary has no key "b".
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     d = {"a": 1}
+[exit 1]

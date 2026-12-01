@@ -1,0 +1,5 @@
+💀 Error — parse_break_outside.qn, line 1
+  1 │ break
+      ^^^^^
+  'break' only works inside a loop.
+[exit 1]

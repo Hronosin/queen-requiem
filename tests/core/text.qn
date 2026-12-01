@@ -1,0 +1,10 @@
+# §3.4 texts, quotes, escapes, §3.5 interpolation
+say "double", 'single', «ёлочки», “лапки”
+say "tab:\tend", "quote: \"hi\"", "back\\slash", "unknown \q stays"
+say "multi\nline"
+let n = 3
+say "n = {n}, n*2 = {n * 2}, list = {[1, n]}, text inside: {"x"}"
+say "{{braces}} and {{n}}"
+let t = "hello"
+say t[0], t[-1], length(t)
+for each ch in "аб": say ch

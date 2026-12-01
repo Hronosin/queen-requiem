@@ -1,0 +1,8 @@
+# comment stays
+let инвентарь = {"зелье": 2}
+for each предмет, сколько in инвентарь:
+    if сколько > 1 and not false: say "{предмет}: {сколько}"
+plan p:
+    move: 1 / 0
+    fail: say length([1])
+[exit 0]

@@ -1,0 +1,5 @@
+💀 Error — err_no_colon.qn, line 1
+  1 │ say {a 1}
+             ^
+  In a dictionary a key must be followed by ':' and a value.
+[exit 1]

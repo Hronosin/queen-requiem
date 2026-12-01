@@ -38,8 +38,9 @@ MSG = {
                           "Unexpected indent. Indents only go inside a block, after a line ending with ':'."),
     "unexpected_close": ("Закрывающая скобка {ch}, но её никто не открывал.",
                          "Closing bracket {ch}, but nobody opened it."),
-    "bracket_mismatch": ("Скобка {open} (открыта на строке {oline}) закрывается скобкой {close}. Пары такие: ( ) и [ ].",
-                         "Bracket {open} (opened on line {oline}) is closed with {close}. Pairs are ( ) and [ ]."),
+    "bracket_mismatch": ("Скобка {open} (открыта на строке {oline}) закрывается скобкой {close}. Пары такие: ( ), [ ] и {{ }}.",
+                         "Bracket {open} (opened on line {oline}) is closed with {close}. Pairs are ( ), [ ] and {{ }}."),
+    "bad_number": ("Сразу после числа идут буквы: «{raw}».", "Letters right after a number: '{raw}'."),
     "unclosed_bracket": ("Скобка {open} открылась здесь и так и не закрылась.",
                          "Bracket {open} opened here and never closed."),
     "let_needs_name": ("После «{kw}» должно идти имя — как назвать то, что запоминаем.",
@@ -90,6 +91,10 @@ MSG = {
                       "'{FAIL}:' must be last in a plan — no moves after the way out."),
     "move_outside_plan": ("«{kw}» имеет смысл только внутри «{PLAN}».", "'{kw}' only makes sense inside a '{PLAN}'."),
     "resign_outside": ("«{kw}» можно сказать только внутри хода плана.", "'{kw}' only works inside a plan's move."),
+    "plan_lost_short": ("вложенный план «{name}» проигран — все его ходы провалились",
+                        "inner plan '{name}' lost — every one of its moves failed"),
+    "flow_in_rule": ("«{kw}» нельзя писать внутри правила «{WHEN}»: правило срабатывает само, вне хода программы, и ему некуда возвращаться.",
+                     "'{kw}' can't be used inside a '{WHEN}' rule: a rule fires on its own, outside the program's flow, so there's nowhere to go back to."),
     "plan_lost": ("Все ходы плана «{name}» провалились, а запасного выхода («{FAIL}:») нет. Разбор партии:",
                   "Every move of plan '{name}' failed, and there's no way out ('{FAIL}:'). Game review:"),
     "tactic_needs_name": ("После «{kw}» нужно имя тактики — по нему её включают и выключают.",
@@ -141,16 +146,16 @@ MSG = {
                      "Can't compare {a_type} and {b_type} with {op}."),
     "div_zero": ("Деление на ноль. Даже королева на такое не способна.",
                  "Division by zero. Not even the Queen can do that."),
-    "not_iterable": ("Тут нужен список или текст, а пришло значение типа «{type}».",
-                     "A list or a text is needed here, got a {type}."),
+    "not_iterable": ("Тут нужен список, текст или словарь, а пришло значение типа «{type}».",
+                     "A list, a text or a dictionary is needed here, got a {type}."),
     "repeat_bad": ("Повторить можно только целое неотрицательное число раз, а тут {val}.",
                    "Repeat needs a whole non-negative number of times, got {val}."),
     "not_indexable": ("У значения типа «{type}» нельзя взять элемент по номеру через [ ].",
                       "You can't take an item by number with [ ] from a {type}."),
     "index_type": ("Номер элемента должен быть целым числом, а тут {type}: {val}.",
                    "An item number must be a whole number, got {type}: {val}."),
-    "index_range": ("Элемента с номером [{idx}] нет — всего элементов {n}.",
-                    "There's no item [{idx}] — there are only {n} items."),
+    "index_range": ("Элемента с номером [{idx}] нет — всего элементов: {n}.",
+                    "There's no item [{idx}] — the number of items is {n}."),
     "text_immutable": ("Текст нельзя менять по одной букве.", "Text can't be changed letter by letter."),
     "not_callable": ("«{name}» — это {type}, а не функция. Вызвать через ( ) нельзя.",
                      "'{name}' is a {type}, not a function. It can't be called with ( )."),
@@ -168,6 +173,8 @@ MSG = {
     "bad_key": ("Ключом словаря может быть только текст или число, а тут {type}.",
                 "A dictionary key can only be text or a number, got {type}."),
     "dup_key": ("Ключ {k} встречается в словаре дважды.", "The key {k} appears twice in the dictionary."),
+    "class_clash_parent": ("«{name}» в классе {cls} совпадает с именем из родителя {parent}: поле не может заменить метод, а метод — поле.",
+                           "'{name}' in class {cls} clashes with a name from parent {parent}: a field can't replace a method, nor a method a field."),
     "not_a_class": ("Родителем может быть только класс, а «{name}» — это {type}.",
                     "Only a class can be a parent, but '{name}' is a {type}."),
     "no_member": ("У объекта {cls} нет поля или метода «{name}».", "An object of {cls} has no field or method '{name}'."),
@@ -206,6 +213,11 @@ HINT = {
     "unexpected_indent": ("Убери пробелы в начале строки.", "Remove the spaces at the start of the line."),
     "unexpected_close": ("Проверь пары скобок или убери лишнюю.", "Check bracket pairs or remove the extra one."),
     "unclosed_bracket": ("Добавь закрывающую {close}.", "Add the closing {close}."),
+    "bad_number": ("Записи вроде 1e5 в QUEEN нет — пиши 100000. А если это имя, оно не может начинаться с цифры.",
+                   "QUEEN has no 1e5 notation — write 100000. And if it's a name, it can't start with a digit."),
+    "leading_dot": ("Дробь пишется с нулём впереди: 0.5", "Write fractions with a leading zero: 0.5"),
+    "no_chain": ("Сравнения не цепляются друг за друга: вместо 1 < x < 5 пиши 1 < x {AND} x < 5",
+                 "Comparisons don't chain: instead of 1 < x < 5 write 1 < x {AND} x < 5"),
     "let_needs_name": ("Например: {LET} счёт = 0", "For example: {LET} score = 0"),
     "let_needs_eq": ("Вот так: {LET} {name} = ...", "Like this: {LET} {name} = ..."),
     "missing_colon": ("Поставь ':' в конце строки с условием, циклом или функцией.",
@@ -314,8 +326,10 @@ class _Safe(dict):
 
 
 def keyword_params():
+    """Code words used inside messages and hints. They are in the PROGRAM's language,
+    because a hint is code the user will paste into that program."""
     from .langs import word_for
-    code = LANG
+    code = DISPLAY
     return {
         "LET": word_for("let", code), "FOR": word_for("for", code), "IN": word_for("in", code),
         "IF": word_for("if", code), "RETURN": word_for("return", code), "ASK": word_for("ask", code),
@@ -324,7 +338,7 @@ def keyword_params():
         "TXT": word_for("text", code), "LEN": word_for("length", code),
         "PLAN": word_for("plan", code), "MOVE": word_for("move", code), "FAIL": word_for("fail", code),
         "BREAK": word_for("break", code), "WHEN": word_for("when", code), "GET": word_for("get", code),
-        "FUNC": word_for("func", code),
+        "FUNC": word_for("func", code), "AND": word_for("and", code),
     }
 
 
@@ -350,7 +364,8 @@ def note(key, line, **params):
 
 def short_message(err, same_line=None):
     """One-line version of an error, for game reviews."""
-    msg = fill(t(MSG, err.key), err.params) if err.key in MSG else err.key
+    key = "plan_lost_short" if err.key == "plan_lost" else err.key
+    msg = fill(t(MSG, key), err.params) if key in MSG else key
     if err.line and err.line != same_line:
         msg += f" ({t(UI, 'line')} {err.line})"
     return msg
@@ -419,7 +434,7 @@ def render(err, source, filename, color=None):
             # collapse repeats: f → f → f → f  becomes  f ×4
             steps = []
             for n, ln in err.stack:
-                label = f"{n} ({t(UI, 'from_line')} {ln})"
+                label = n if ln is None else f"{n} ({t(UI, 'from_line')} {ln})"
                 if steps and steps[-1][0] == label:
                     steps[-1][1] += 1
                 else:

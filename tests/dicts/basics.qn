@@ -1,0 +1,24 @@
+let hero = {name: "Hronos", gold: 10, items: ["sword"]}
+let bag = {"potion": 2, 7: "lucky", 2.5: "x"}
+say hero, bag, {}
+say hero.name, hero["gold"], bag[7], length(hero)
+hero.gold += 5
+bag["bomb"] = 1
+bag["potion"] -= 1
+push(hero.items, "shield")
+say hero, bag
+let k = "gold"
+say {(k): 1}
+say "gold" in hero, "laser" in hero, [1] in hero
+say keys(hero), values({a: 1, b: 2})
+say get(bag, "laser"), get(bag, "laser", 0), get(bag, "potion", 0)
+remove(bag, "bomb")
+say bag
+say {a: 1, b: 2} == {b: 2, a: 1}, {a: [1]} == {a: [1]}, {a: 1} == {a: 2}
+let nested = {stats: {hp: 100}}
+nested.stats.hp -= 1
+say nested
+let alias = nested
+alias.stats.hp = 0
+say nested.stats.hp
+inspect hero

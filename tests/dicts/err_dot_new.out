@@ -1,0 +1,10 @@
+💀 Error — err_dot_new.qn, line 2
+  2 │ p.glod = 5
+        ^^^^
+  There's no field 'glod' in the dictionary, and a dot can only change existing fields.
+  💡 Did you mean 'gold'?
+  💡 Add a new field with brackets: p["glod"] = ...
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     p = {"gold": 1}
+[exit 1]

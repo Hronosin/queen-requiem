@@ -86,8 +86,17 @@ def lex(source):
                 close = QUOTES[c]
                 j = i + 1
                 buf = []
-                while j < n and line[j] != close:
-                    if line[j] == "\\" and j + 1 < n:
+                depth = 0                 # inside {…} quotes don't end the text: "a {"b"} c"
+                while j < n and (line[j] != close or depth > 0):
+                    if line.startswith("{{", j) and depth == 0 or line.startswith("}}", j) and depth == 0:
+                        buf.append(line[j:j + 2])     # literal braces, decoded later by the parser
+                        j += 2
+                        continue
+                    if line[j] == "{":
+                        depth += 1
+                    elif line[j] == "}" and depth > 0:
+                        depth -= 1
+                    if line[j] == "\\" and j + 1 < n and depth == 0:
                         e = line[j + 1]
                         buf.append(ESCAPES.get(e, "\\" + e))
                         j += 2
@@ -95,6 +104,8 @@ def lex(source):
                         buf.append(line[j])
                         j += 1
                 if j >= n:
+                    if depth > 0:      # the quote was there, but a { before it was never closed
+                        raise QueenError("interp_unclosed", ln, col, length=n - i)
                     raise QueenError("unclosed_string", ln, col, length=n - i, q=close)
                 tokens.append(Token("STR", "".join(buf), ln, col,
                                     line_start + i, line_start + j + 1, line[i:j + 1]))
@@ -104,6 +115,10 @@ def lex(source):
             # --- numbers ---
             m = NUM_RE.match(line, i)
             if m:
+                after = WORD_RE.match(line, m.end())
+                if after:                                    # 1e5, 3abc
+                    raise QueenError("bad_number", ln, col, length=after.end() - i,
+                                     raw=line[i:after.end()])
                 txt = m.group(0).replace("_", "")
                 val = float(txt) if "." in txt else int(txt)
                 tokens.append(Token("NUM", val, ln, col, line_start + i, line_start + m.end(), m.group(0)))

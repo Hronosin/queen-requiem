@@ -1,0 +1,8 @@
+💀 Error — err_ctor_arity.qn, line 4
+  4 │ A()
+       ^
+  Function 'A.init' expects 1 value(s) (a), got 0.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     A = <class A>
+[exit 1]

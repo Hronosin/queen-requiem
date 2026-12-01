@@ -1,0 +1,5 @@
+💀 Error — err_dot_keyword.qn, line 2
+  2 │ say d.if
+            ^^
+  'if' is a keyword and can't follow a dot. Use brackets: x["if"]
+[exit 1]

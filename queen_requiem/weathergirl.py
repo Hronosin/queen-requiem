@@ -1,6 +1,7 @@
 """Weathergirl — the standard library. Every morning she tells you what's available.
 Core functions live here and need no 'use'. Big modules (window, sound...) come later."""
 
+import os
 import random as _random
 import time as _time
 from decimal import Decimal, ROUND_HALF_UP
@@ -10,6 +11,9 @@ from .langs import BUILTIN_ALIASES
 from .values import Builtin, fmt, is_num, is_int, is_key, tn, type_name, deep_eq
 
 BUILTINS = {}
+
+if os.environ.get("QUEEN_SEED"):            # reproducible randomness (used by `queen test`)
+    _random.seed(int(os.environ["QUEEN_SEED"]))
 
 # module name (any language) -> canonical module name
 MODULES = {

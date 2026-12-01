@@ -224,7 +224,7 @@ def s_class(node, scope, ctx):
     cls.fields = list(parent.fields) if parent else []
     for f in node.fields:
         if parent and parent.find_method(f.name)[0] is not None:
-            raise err("class_clash", f, name=f.name, cls=node.name)
+            raise err("class_clash_parent", f, name=f.name, cls=node.name, parent=parent.name)
         entry = (f.name, f.value, scope)
         names = cls.field_names()
         if f.name in names:
@@ -233,7 +233,7 @@ def s_class(node, scope, ctx):
             cls.fields.append(entry)
     for m in node.methods:
         if m.name in cls.field_names():
-            raise err("class_clash", m, name=m.name, cls=node.name)
+            raise err("class_clash_parent", m, name=m.name, cls=node.name, parent=parent.name if parent else "?")
         cls.methods[m.name] = Func(m.name, m.params, m.body, scope)
     depth = sum(1 for _ in cls.chain())
     if depth > 3:
@@ -367,7 +367,7 @@ def check_rules(ctx):
                     w.last = True
                     w.fired += 1
                     fired = True
-                    ctx.stack.append((rule_label(w), w.node.line))
+                    ctx.stack.append((f"{rule_label(w)} ({errors.t(errors.UI, 'line')} {w.node.line})", None))
                     try:
                         exec_block(w.node.body, w.scope, ctx)
                     finally:
@@ -524,7 +524,9 @@ def e_bin(node, scope, ctx):
         return not deep_eq(a, b)
     if op in ("<", ">", "<=", ">="):
         if not ((is_num(a) and is_num(b)) or (isinstance(a, str) and isinstance(b, str))):
-            raise err("cant_compare", node, a_type=type_name(a), b_type=type_name(b), op=op)
+            chained = isinstance(a, bool) and node.left.kind == "Bin" and node.left.op in ("<", ">", "<=", ">=")
+            raise err("cant_compare", node, hints=[("no_chain", {})] if chained else None,
+                      a_type=type_name(a), b_type=type_name(b), op=op)
         return {"<": a < b, ">": a > b, "<=": a <= b, ">=": a >= b}[op]
     return binop(op, a, b, node)
 

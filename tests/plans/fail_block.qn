@@ -1,0 +1,9 @@
+let x = 0
+plan risky:
+    move: 10 / x
+    move:
+        if x = 0: resign "x is zero"
+        say "unreachable"
+    fail:
+        say "plan B: x was {x}"
+inspect risky

@@ -1,0 +1,7 @@
+# D-014: a failed move's effects stay
+let gold = 10
+plan buy:
+    move:
+        gold -= 5
+        say 1 / 0
+    move: say "second, gold = {gold}"

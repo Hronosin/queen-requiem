@@ -1,0 +1,6 @@
+outer move 2
+🔍 inspect: <game outer: ✓ move 2>
+   game review of 'outer':
+   move 1 (line 2): ✗ failed — inner plan 'inner' lost — every one of its moves failed (line 3)
+   move 2 (line 6): ✓ worked
+[exit 0]

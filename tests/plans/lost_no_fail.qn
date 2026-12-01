@@ -1,0 +1,7 @@
+let x = 0
+plan risky:
+    move: 10 / x
+    move: false
+    move:
+        resign
+say "never"

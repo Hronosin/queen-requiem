@@ -1,0 +1,9 @@
+class A:
+    a = 1
+class B(A):
+    b = 1
+class C(B):
+    c = 1
+class D(C):
+    d = 1
+say D()

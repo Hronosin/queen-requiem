@@ -1,0 +1,8 @@
+💀 Error — rt_remove_missing.qn, line 2
+  2 │ remove(xs, 2)
+            ^
+  The list has no 2 — nothing to remove.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     xs = [1]
+[exit 1]

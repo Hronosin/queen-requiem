@@ -1,0 +1,7 @@
+# §6.6 equality is type-strict, ordering only number/number and text/text
+say 1 == 1, 1 = 1, 1 != 2
+say 1 == true, "1" == 1, 0 == false, nothing == false
+say [1, [2, "x"]] == [1, [2, "x"]], [1, 2] == [2, 1]
+say 1 < 2, 2 <= 2, 3 > 4, 3 >= 3
+say "a" < "b", "Я" > "А", "abc" < "abd"
+say 1.0 == 1, 0.5 < 1

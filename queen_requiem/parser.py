@@ -28,6 +28,7 @@ class Parser:
         self.loop_depth = 0
         self.move_depth = 0
         self.in_method = False
+        self.in_rule = False
 
     # --- helpers ---
     def peek(self, k=0):
@@ -166,17 +167,17 @@ class Parser:
                 node = Node("Let", tok, name=name.value, value=self.expression())
             elif v == "return":
                 if self.func_depth == 0:
-                    self.fail("return_outside", tok, kw=tok.raw)
+                    self.fail("flow_in_rule" if self.in_rule else "return_outside", tok, kw=tok.raw)
                 self.next()
                 node = Node("Return", tok, value=None if self.at_end() else self.expression())
             elif v in ("break", "continue"):
                 if self.loop_depth == 0:
-                    self.fail(v + "_outside", tok, kw=tok.raw)
+                    self.fail("flow_in_rule" if self.in_rule else v + "_outside", tok, kw=tok.raw)
                 self.next()
                 node = Node(v.capitalize(), tok)
             elif v == "resign":
                 if self.move_depth == 0:
-                    self.fail("resign_outside", tok, kw=tok.raw)
+                    self.fail("flow_in_rule" if self.in_rule else "resign_outside", tok, kw=tok.raw)
                 self.next()
                 node = Node("Resign", tok, reason=None if self.at_end() else self.expression())
             elif v in ("enable", "disable"):
@@ -232,12 +233,14 @@ class Parser:
         self.func_depth += 1
         saved_loop, self.loop_depth = self.loop_depth, 0
         saved_move, self.move_depth = self.move_depth, 0
+        saved_rule, self.in_rule = self.in_rule, False
         try:
             body = self.block()
         finally:
             self.func_depth -= 1
             self.loop_depth = saved_loop
             self.move_depth = saved_move
+            self.in_rule = saved_rule
         return Node("Func", tok, name=name.value, params=params, body=body)
 
     def class_statement(self):
@@ -300,12 +303,13 @@ class Parser:
         cond = self.expression()
         text = " ".join(t.raw for t in self.toks[start:self.pos])
         # a rule is not part of the program's flow: no return/break/continue/resign inside
-        saved = (self.func_depth, self.loop_depth, self.move_depth)
+        saved = (self.func_depth, self.loop_depth, self.move_depth, self.in_rule)
         self.func_depth = self.loop_depth = self.move_depth = 0
+        self.in_rule = True
         try:
             body = self.block()
         finally:
-            self.func_depth, self.loop_depth, self.move_depth = saved
+            self.func_depth, self.loop_depth, self.move_depth, self.in_rule = saved
         return Node("When", tok, cond=cond, cond_text=text, body=body)
 
     def tactic_statement(self):
@@ -551,6 +555,9 @@ class Parser:
             return self.dict_literal()
         if tok.kind in END_KINDS:
             self.fail("expr_cut", tok)
+        if self.is_op(".") and self.peek(1).kind == "NUM":
+            raise QueenError("expected_value", tok.line, tok.col, length=1,
+                             hints=[("leading_dot", {})], got=tok.raw)
         self.fail("expected_value", tok, got=tok.raw)
 
     def dict_literal(self):

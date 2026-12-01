@@ -1,0 +1,6 @@
+💀 Error — err_enable_unknown.qn, line 1
+  1 │ enable nope
+             ^^^^
+  I don't know what 'nope' is. There's no such variable or function.
+  💡 If it's a new variable, create it: let nope = ...
+[exit 1]

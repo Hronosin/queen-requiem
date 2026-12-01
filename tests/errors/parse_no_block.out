@@ -1,0 +1,6 @@
+💀 Error — parse_no_block.qn, line 2
+  2 │ say "yes"
+      ^^^
+  After a colon there must be an indented block of commands, but there isn't.
+  💡 Add at least one line indented with 4 spaces below this one.
+[exit 1]

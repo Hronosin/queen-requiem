@@ -1,0 +1,6 @@
+💀 Error — parse_let_no_eq.qn, line 1
+  1 │ let x 5
+            ^
+  After the name 'x' there must be = and a value.
+  💡 Like this: let x = ...
+[exit 1]

@@ -1,0 +1,9 @@
+💀 Error — rt_chain_compare.qn, line 2
+  2 │ say 1 < x < 5
+                ^
+  Can't compare true/false and number with <.
+  💡 Comparisons don't chain: instead of 1 < x < 5 write 1 < x and x < 5
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     x = 3
+[exit 1]

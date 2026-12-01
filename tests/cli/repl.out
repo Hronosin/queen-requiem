@@ -1,0 +1,15 @@
+👑 Queen Requiem. Type commands. Quit with 'exit' or Ctrl+D.
+   A block (after ':') ends with an empty line.
+👑 👑 42
+👑 .. .. block works
+👑 💀 Error — <repl>, line 1
+  1 │ say y
+          ^
+  I don't know what 'y' is. There's no such variable or function.
+  💡 If it's a new variable, create it: let y = ...
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     x = 2
+👑 still alive after an error
+👑 
+[exit 0]

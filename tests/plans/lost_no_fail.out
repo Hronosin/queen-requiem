@@ -1,0 +1,13 @@
+💀 Error — lost_no_fail.qn, line 2
+  2 │ plan risky:
+      ^^^^
+  Every move of plan 'risky' failed, and there's no way out ('fail:'). Game review:
+     move 1 (line 3): ✗ failed — Division by zero. Not even the Queen can do that.
+     move 2 (line 4): ✗ failed — returned false
+     move 3 (line 5): ✗ failed — resigned
+  💡 Add another move, or 'fail:' at the end — what to do if nothing worked.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     x = 0
+     risky = <game risky: ✗ fail>
+[exit 1]

@@ -1,0 +1,9 @@
+💀 Error — err_assign_method.qn, line 4
+  4 │ a.f = 5
+        ^
+  'f' is a method of class A; it can't be overwritten with a value.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     A = <class A>
+     a = A{}
+[exit 1]

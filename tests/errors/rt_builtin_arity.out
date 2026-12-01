@@ -1,0 +1,5 @@
+💀 Error — rt_builtin_arity.qn, line 1
+  1 │ say length(1, 2)
+                ^
+  'length' takes 1 value(s), got 2.
+[exit 1]

@@ -1,0 +1,8 @@
+# §6.5 logic needs true/false, short-circuits
+say true and false, true or false, not true, not not true
+say yes, no
+func boom():
+    say "never evaluated"
+    return true
+say false and boom(), true or boom()
+say not (1 > 2) and 3 > 2

@@ -1,0 +1,5 @@
+💀 Error — err_clash.qn, line 3
+  3 │     x = 2
+          ^
+  'x' is declared twice in class A (or both as a field and a method).
+[exit 1]

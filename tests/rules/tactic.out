@@ -1,0 +1,11 @@
+<tactic defense: off, 2 × when>
+raise shield
+run!
+🔍 inspect: <tactic defense: off, 2 × when>
+   tactic 'defense': off
+   rule 1 (line 4): when hp < 20 — fired 1 time(s)
+   rule 2 (line 7): when shield and hp < 5 — fired 1 time(s)
+raise shield
+run!
+<tactic defense: on, 2 × when>
+[exit 0]

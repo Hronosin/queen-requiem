@@ -5,10 +5,10 @@ import sys
 
 from . import errors
 from .errors import QueenError
-from .king import Ctx, make_global_scope, run_source
+from .king import Ctx, make_global_scope, run_source, system_lang
 from .translate import translate
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 
 USAGE_RU = """👑 Queen Requiem v{v} — движок KING, библиотека Weathergirl
 
@@ -16,6 +16,7 @@ USAGE_RU = """👑 Queen Requiem v{v} — движок KING, библиотек�
   queen файл.qn               запустить программу
   queen run файл.qn           то же самое
   queen show файл.qn --to en  показать программу на другом языке (en / ru)
+  queen test [папка|файл]     прогнать тесты (--update — переписать ожидаемый вывод)
   queen version               версия
 
   --lang en|ru                язык сообщений об ошибках (по умолчанию — язык системы)
@@ -28,6 +29,7 @@ USAGE_EN = """👑 Queen Requiem v{v} — KING engine, Weathergirl stdlib
   queen file.qn               run a program
   queen run file.qn           same thing
   queen show file.qn --to ru  show a program in another language (en / ru)
+  queen test [dir|file]       run the tests (--update rewrites expected output)
   queen version               version
 
   --lang en|ru                language of error messages (default: the system language)
@@ -61,12 +63,13 @@ def _take_flag(args, name):
 
 
 def repl(lang):
+    errors.DISPLAY = lang or errors.LANG          # code in hints follows the person until they type something
     try:
         import readline  # noqa: F401  (arrow keys and history)
     except ImportError:
         pass
     ru = lang != "en"
-    print(f"👑 Queen Requiem v{VERSION}. " + ("Пиши команды. Выход — «выход» или Ctrl+D." if ru
+    print("👑 Queen Requiem. " + ("Пиши команды. Выход — «выход» или Ctrl+D." if ru
                                               else "Type commands. Quit with 'exit' or Ctrl+D."))
     print("   " + ("Блок (после ':') заканчивается пустой строкой." if ru
                    else "A block (after ':') ends with an empty line."))
@@ -104,8 +107,7 @@ def main(argv):
     if os.environ.get("QUEEN_QUIET"):
         errors.QUIET = True
     to = _take_flag(args, "--to")
-    if lang:
-        errors.LANG = lang
+    errors.LANG = lang or system_lang() or "en"     # until a program tells us more
 
     if not args:
         return repl(lang)
@@ -114,6 +116,9 @@ def main(argv):
     if cmd in ("help", "-h", "--help", "помощь"):
         print((USAGE_EN if lang == "en" else USAGE_RU).format(v=VERSION))
         return 0
+    if cmd == "test":
+        from .tester import main as test_main
+        return test_main(args[1:])
     if cmd in ("version", "--version", "-v"):
         print(f"Queen Requiem {VERSION} (KING tree-walker, Weathergirl core)")
         return 0

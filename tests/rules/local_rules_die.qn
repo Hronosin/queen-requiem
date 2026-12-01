@@ -1,0 +1,9 @@
+func fight():
+    let rage = 0
+    when rage >= 2: say "  berserk"
+    repeat 3:
+        rage += 1
+        when rage >= 2: say "  same when in a loop is not duplicated"
+fight()
+fight()
+say "done"

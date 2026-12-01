@@ -1,0 +1,6 @@
+let bag = {"potion": 2, "arrow": 30}
+for each item, count in bag: say item, count
+for each key in bag: say key
+for each key in bag:
+    bag["new_" + key] = 1     # the loop walks over a copy
+say bag

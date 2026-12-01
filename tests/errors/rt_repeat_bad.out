@@ -1,0 +1,5 @@
+💀 Error — rt_repeat_bad.qn, line 1
+  1 │ repeat -1:
+             ^
+  Repeat needs a whole non-negative number of times, got -1.
+[exit 1]

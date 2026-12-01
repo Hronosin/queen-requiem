@@ -1,0 +1,4 @@
+low: 20
+low: 5
+loops and functions inside a rule are fine
+[exit 0]

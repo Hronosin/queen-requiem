@@ -239,3 +239,18 @@ deeper than 3 classes → consider composition. Future discouraged-but-allowed t
 **RU.** «Язык поощряет» реализовано как **советы**: заметка с 🤔, печатается один раз на место в stderr, никогда
 не ошибка и никогда не меняет поведение, выключается `--quiet` / `QUEEN_QUIET=1`. Первый совет: наследование
 глубже 3 классов → подумай о композиции. Будущие «можно, но не стоит» получают советы так же.
+
+### D-024 — Golden-file tests guard everything · Тесты с эталонным выводом охраняют всё (2026-12-01)
+
+**EN.** Before rewriting the engine (KING v1) or adding big features, behaviour is pinned by tests: a `.qn`
+program plus the exact expected output **including teacher errors and autopsies** (they are a feature, so they are
+tested too). Expected output is never accepted blindly: every `.out` was read against the spec, and doing that
+already found real bugs (quotes inside `{…}`, misleading messages for `return` in a rule, a nested plan's review,
+hints suggesting code in the wrong language). `--update` only after reading the diff. CI runs the suite on
+Python 3.8–3.13 on every push. Rule for the future: every new feature or bug fix comes with tests.
+**RU.** Перед переписыванием движка (KING v1) и крупными фичами поведение закрепляется тестами: программа `.qn` и
+точный ожидаемый вывод, **включая учительские ошибки и вскрытия** (это фича, значит, её тоже тестируем). Эталон
+никогда не принимается вслепую: каждый `.out` прочитан и сверен со спекой, и это уже нашло настоящие баги (кавычки
+внутри `{…}`, сбивающие сообщения про `return` в правиле, разбор вложенного плана, подсказки с кодом не на том
+языке). `--update` — только после чтения diff. CI гоняет тесты на Python 3.8–3.13 на каждый пуш. Правило на будущее:
+каждая новая фича или исправление бага приходит вместе с тестами.

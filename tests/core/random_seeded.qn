@@ -1,0 +1,6 @@
+# random is reproducible under QUEEN_SEED (the test runner sets it)
+let r = random(1, 6)
+say r >= 1 and r <= 6, type(r)
+say random(["a"]), random(3, 3)
+let f = random()
+say f >= 0 and f < 1

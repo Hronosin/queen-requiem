@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 0.5 (matches implementation `queen` 0.5.0) · Decisions log: [decisions.md](decisions.md)
+**Version:** 0.5.1 (matches implementation `queen` 0.5.1) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -97,7 +97,8 @@ number = digit { digit | "_" } [ "." digit { digit } ]
 
 `_` may be used to group digits and is ignored (`1_000_000`). A number without a `.` is an
 **integer**, with a `.` it is a **fraction**. There is no exponent form and no leading-dot form
-(`.5` is not valid; write `0.5`). A negative number is written with unary minus (§6.4).
+(`.5` is not valid; write `0.5`). Letters directly after a number (`1e5`, `3abc`) are a compile-time
+error. A negative number is written with unary minus (§6.4).
 
 ### §3.4 Texts
 
@@ -120,6 +121,7 @@ character is kept as-is (both characters).
 
 Inside a text literal, `{expression}` is replaced at run time by the value of the expression,
 formatted as by `say` (§10.2). `{{` produces a literal `{` and `}}` produces a literal `}`.
+Inside the braces, quotes don't end the text, so `"a {"b"} c"` works.
 An unclosed `{` or an invalid expression inside braces is a compile-time error.
 
 ```
@@ -731,7 +733,7 @@ assignment) change variables of that scope, even after the defining call has fin
 | value | displayed as |
 |---|---|
 | integer | decimal digits: `42`, `-7` |
-| fraction | integral fractions below 10¹⁶ as integers (`2.0` → `2`); otherwise the shortest representation that reads back as the same number (`0.1 + 0.2` → `0.30000000000000004`) |
+| fraction | integral fractions below 10¹⁶ as integers (`2.0` → `2`); otherwise the shortest decimal representation of the stored value (`0.1 + 0.2` → `0.30000000000000004`); very large or small ones may use exponent form (`1e+17`), which QUEEN source can't contain yet |
 | text | its characters as they are; **inside a list** in double quotes: `["a", "b"]` |
 | true/false | `true`/`false` or `правда`/`ложь` (program language, §4.5) |
 | nothing | `nothing` / `ничего` |
@@ -842,6 +844,7 @@ number of arguments or an argument of a wrong type is a runtime error.
 queen                         interactive mode
 queen file.qn                 run a program (also: queen run file.qn)
 queen show file.qn --to en    show the program in another language
+queen test [dir|file]         run the golden-file tests (§13.1)
 queen version | help
 --lang en|ru                  set the message language (QUEEN_LANG works too)
 --quiet                       hide advice (§11.5; QUEEN_QUIET=1 works too)
@@ -849,6 +852,17 @@ queen version | help
 
 In interactive mode each line is run immediately in one persistent main scope; a line ending
 with `:` starts a block that ends with an empty line.
+
+---
+
+### §13.1 Tests
+
+`queen test` runs every `tests/**/name.qn` as a separate process and compares everything it printed
+(output and errors, in order) plus its exit code with `name.out`. `name.in` is fed as keyboard input,
+`name.args` replaces the command-line arguments (`{file}` stands for the test file). The environment is
+pinned (no colours, `C` locale, `QUEEN_SEED=42` for `random`) so results don't depend on the machine.
+`queen test --update` rewrites `.out` files; it is used only after reading the diff and agreeing that the
+new output is correct.
 
 ---
 

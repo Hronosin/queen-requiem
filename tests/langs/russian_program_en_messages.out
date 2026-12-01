@@ -1,0 +1,10 @@
+правда число
+💀 Error — russian_program_en_messages.qn, line 3
+  3 │ скажи "очки: " + очки
+                     ^
+  Can't do text + number:  "очки: " + 5
+  💡 To glue a number to text: текст(x), or inside the text: "score: {x}"
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     очки = 5
+[exit 1]

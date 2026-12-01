@@ -1,0 +1,10 @@
+💀 Error — err_missing_key.qn, line 2
+  2 │ say p["golds"]
+           ^
+  The dictionary has no key "golds".
+  💡 Did you mean 'gold'?
+  💡 Check first: "golds" in dict — or get(dict, "golds", fallback)
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     p = {"gold": 1}
+[exit 1]

@@ -1,0 +1,5 @@
+💀 Error — rt_bad_arg.qn, line 1
+  1 │ say length(5)
+                ^
+  'length': value #1 must be text / list / dictionary, got number: 5.
+[exit 1]

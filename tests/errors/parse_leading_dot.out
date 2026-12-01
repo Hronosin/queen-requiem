@@ -1,0 +1,6 @@
+💀 Error — parse_leading_dot.qn, line 1
+  1 │ say .5
+          ^
+  Expected a value (number, text, name, list...), got '.'.
+  💡 Write fractions with a leading zero: 0.5
+[exit 1]

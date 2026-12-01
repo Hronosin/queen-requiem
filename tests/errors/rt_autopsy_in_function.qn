@@ -1,0 +1,7 @@
+let inventory = ["sword", "shield", "potion"]
+let health = 100
+func hit(damage):
+    let left = health - damage
+    say "Taking: " + inventory[3]
+    return left
+hit(25)

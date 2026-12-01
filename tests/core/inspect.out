@@ -1,0 +1,30 @@
+🔍 inspect: 255
+   type: number (whole)
+   in binary: 11111111
+   in memory (8 bytes, little-endian): ff 00 00 00 00 00 00 00
+🔍 inspect: -1
+   type: number (whole)
+   in binary: -1
+   in memory (8 bytes, little-endian): ff ff ff ff ff ff ff ff
+🔍 inspect: 0.1
+   type: number (fractional, IEEE 754, 8 bytes)
+   sign | exponent | mantissa: 0 | 01111111011 | 1001100110011001100110011001100110011001100110011010
+   what's really stored: 0.1000000000000000055511151231…
+   (fractions are stored in binary, so they're almost always slightly off)
+🔍 inspect: "aб"
+   type: text, characters: 2, UTF-8 bytes: 3
+   'a' → code 97 → bytes 01100001
+   'б' → code 1073 → bytes 11010000 10110001
+🔍 inspect: [1, "x"]
+   type: list, items: 2
+   [0] = 1  (number)
+   [1] = "x"  (text)
+🔍 inspect: nothing
+   nothing — emptiness. Not zero, not empty text: the absence of a value.
+🔍 inspect: true
+   type: true/false. Inside it's just 1 — one bit of meaning in a whole byte.
+🔍 inspect: <function length — Weathergirl>
+   built-in function from Weathergirl
+🔍 inspect: <function f(a, b)>
+   your function 'f', parameters: a, b, commands inside: 1
+[exit 0]

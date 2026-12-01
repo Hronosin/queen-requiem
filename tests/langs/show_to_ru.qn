@@ -1,0 +1,6 @@
+let bag = {"potion": 2}
+for each item, count in bag:
+    if count > 1 and not false: say "{item}: {count}"
+class A:
+    func init():
+        self.x = 1

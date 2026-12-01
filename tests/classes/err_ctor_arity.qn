@@ -1,0 +1,4 @@
+class A:
+    func init(a):
+        say a
+A()

@@ -1,0 +1,6 @@
+potion 2
+arrow 30
+potion
+arrow
+{"potion": 2, "arrow": 30, "new_potion": 1, "new_arrow": 1}
+[exit 0]

@@ -1,0 +1,7 @@
+plan outer:
+    move:
+        plan inner:
+            move: 1 / 0
+        say "unreachable"
+    move: say "outer move 2"
+inspect outer

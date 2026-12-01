@@ -1,0 +1,11 @@
+3 2 1
+["a", "b", "c"] ["a", "b", "", "c"] ["a", "b", "c"]
+1atrue x-y
+42 3.5 1000 7 -2.5
+1 [1, "a"] nothing
+[0, 1, 2, 3, 4] [] [1, 2, 3, 4, 5] [5, 4, 3, 2, 1] [-1, 0, 1]
+3 -3 3.14 1.01 7
+1 9 a 6.5 0
+number text true/false list dictionary nothing function function
+[2, 1]
+[exit 0]

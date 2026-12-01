@@ -1,0 +1,35 @@
+class Unit:
+    name = "nobody"
+    hp = 100
+    loot = []
+    func hit(damage):
+        self.hp -= damage
+        say "{self.name} takes {damage}, hp = {self.hp}"
+    func alive():
+        return self.hp > 0
+
+class Mage(Unit):
+    mana = 50
+    hp = 80
+    func init(name):
+        self.name = name
+    func hit(damage):
+        say "  (shield)"
+        super.hit(damage - 5)
+
+let u = Unit("goblin", 30)
+let m = Mage("Hronos")
+let p = Unit()
+push(p.loot, "x")
+say u
+say m
+say Unit().loot, p.loot
+u.hit(10)
+m.hit(20)
+say m.alive(), type(m), type(Unit), Mage
+let f = m.hit
+f(1)
+say f
+say m == m, Unit() == Unit()
+inspect m
+inspect Mage

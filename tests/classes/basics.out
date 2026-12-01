@@ -1,0 +1,23 @@
+Unit{name: "goblin", hp: 30, loot: []}
+Mage{name: "Hronos", hp: 80, loot: [], mana: 50}
+[] ["x"]
+goblin takes 10, hp = 20
+  (shield)
+Hronos takes 15, hp = 65
+true Mage class <class Mage>
+  (shield)
+Hronos takes -4, hp = 69
+<function Mage.hit(damage)>
+true false
+🔍 inspect: Mage{name: "Hronos", hp: 69, loot: [], mana: 50}
+   object of class Mage ← Unit
+   .name = "Hronos"  (text)
+   .hp = 69  (number)
+   .loot = []  (list)
+   .mana = 50  (number)
+   methods: init(name), hit(damage), alive() ← Unit
+🔍 inspect: <class Mage>
+   class Mage ← Unit
+   fields: name, hp, loot, mana
+   methods: init(name), hit(damage), alive() ← Unit
+[exit 0]

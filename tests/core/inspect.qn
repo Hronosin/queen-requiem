@@ -1,0 +1,12 @@
+# §8.12 inspect (identity)
+inspect 255
+inspect -1
+inspect 0.1
+inspect "aб"
+inspect [1, "x"]
+inspect nothing
+inspect true
+inspect length
+func f(a, b):
+    return a
+inspect f

@@ -1,0 +1,5 @@
+💀 Error — rt_index_type.qn, line 1
+  1 │ say [1, 2][0.5]
+                ^
+  An item number must be a whole number, got number: 0.5.
+[exit 1]

@@ -1,0 +1,15 @@
+let hp = 100
+when hp < 30:
+    say "low:", hp
+hp -= 50
+hp -= 30
+hp -= 5
+hp += 50
+hp -= 60
+when hp < -100:
+    repeat 3:
+        break
+    func helper():
+        return "loops and functions inside a rule are fine"
+    say helper()
+hp = -200

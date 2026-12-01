@@ -1,0 +1,19 @@
+# §8.6-8.9 loops, break, continue
+let i = 0
+while i < 10:
+    i += 1
+    if i % 2 = 0: continue
+    if i > 7: break
+    say "odd", i
+repeat 3 times:
+    say "r"
+repeat 0:
+    say "never"
+repeat 2.0: say "integral fraction ok"
+let xs = [1, 2, 3]
+for each x in xs:
+    push(xs, x)        # the loop walks over a copy
+say xs
+for each i, x in ["a", "b"]: say i, x
+for each i, ch in "xy": say i, ch
+say "loop variable keeps last value:", x

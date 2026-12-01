@@ -1,0 +1,6 @@
+💀 Error — lex_mixed_indent.qn, line 2
+  2 │      say 1
+      ^^
+  Spaces and tabs are mixed in this indent. They look the same to you, not to me.
+  💡 Pick one — 4 spaces is best.
+[exit 1]

@@ -1,0 +1,5 @@
+let xs = []
+when length(xs) > 1:
+    say xs[5]
+push(xs, 1)
+push(xs, 2)

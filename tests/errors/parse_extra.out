@@ -1,0 +1,6 @@
+💀 Error — parse_extra.qn, line 1
+  1 │ say "a" "b"
+              ^^^
+  The line should have ended, but there's something more: '"b"'.
+  💡 Maybe a comma, + or quote is missing?
+[exit 1]

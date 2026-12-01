@@ -1,0 +1,6 @@
+💀 Error — lex_unexpected_close.qn, line 1
+  1 │ say 1)
+           ^
+  Closing bracket ), but nobody opened it.
+  💡 Check bracket pairs or remove the extra one.
+[exit 1]

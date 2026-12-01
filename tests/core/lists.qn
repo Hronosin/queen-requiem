@@ -1,0 +1,13 @@
+# §6.8 lists and indexing
+let xs = [10, 20, 30]
+say xs[0], xs[2], xs[-1], xs[-3]
+xs[1] = 99
+xs[0] += 1
+say xs, length(xs), length([])
+let ys = xs
+push(ys, 4)
+say xs
+say [1, 2,], []
+let grid = [[1, 2], [3, 4]]
+grid[1][0] = 30
+say grid, grid[1][0]

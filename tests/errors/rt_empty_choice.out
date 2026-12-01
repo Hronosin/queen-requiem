@@ -1,0 +1,5 @@
+💀 Error — rt_empty_choice.qn, line 1
+  1 │ say random([])
+                ^
+  Can't pick a random item from an empty list.
+[exit 1]

@@ -1,0 +1,4 @@
+let x = 5
+если x > 3:
+    say "mixed languages work"
+ЕСЛИ x = 5: SAY "keywords are case-insensitive"

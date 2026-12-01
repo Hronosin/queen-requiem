@@ -1,0 +1,6 @@
+# §6.10 ask returns text; end of input gives ""
+let name = ask "Name?"
+let age = number(ask "Age?")
+say "{name} is {age + 1} next year"
+let empty = ask
+say "[{empty}]"

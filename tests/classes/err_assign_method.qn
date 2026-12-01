@@ -1,0 +1,4 @@
+class A:
+    func f(): return 1
+let a = A()
+a.f = 5

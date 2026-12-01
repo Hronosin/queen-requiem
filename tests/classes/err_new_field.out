@@ -1,0 +1,10 @@
+💀 Error — err_new_field.qn, line 4
+  4 │ a.y = 2
+        ^
+  A has no field 'y'. An object's fields are declared in its class and can't be added on the fly.
+  💡 Need a new field? Add it to the class: y = initial_value. Need a bag of any keys? Use a dictionary.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     A = <class A>
+     a = A{x: 1}
+[exit 1]

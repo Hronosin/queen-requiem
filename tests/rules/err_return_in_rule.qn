@@ -1,0 +1,3 @@
+func f():
+    when true:
+        return 1

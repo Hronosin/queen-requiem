@@ -1,0 +1,9 @@
+💀 Error — rt_index_range.qn, line 2
+  2 │ say inv[2]
+             ^
+  There's no item [2] — the number of items is 2.
+  💡 Numbering starts at 0: first is [0], last is [1].
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     inv = ["sword", "shield"]
+[exit 1]

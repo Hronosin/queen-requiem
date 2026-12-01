@@ -1,0 +1,9 @@
+plan p:
+    move: 1 / 0
+    move: false
+    move:
+        say "third move works"
+    move:
+        say "never played"
+say p
+inspect p

@@ -1,0 +1,28 @@
+# §8.10 functions, recursion, closures
+func fact(n):
+    if n <= 1: return 1
+    return n * fact(n - 1)
+say fact(20)
+
+func nothing_back():
+    let a = 1
+say nothing_back()
+
+func counter():
+    let n = 0
+    func next():
+        n += 1
+        return n
+    return next
+let c = counter()
+c()
+c()
+say c(), counter()()
+
+let total = 0
+func add(x):
+    total += x          # functions may change outer variables
+add(5)
+add(7)
+say total
+say fact

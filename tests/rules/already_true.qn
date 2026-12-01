@@ -1,0 +1,3 @@
+let ready = true
+when ready: say "fires right after arming"
+say "next statement"

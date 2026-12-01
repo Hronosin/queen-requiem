@@ -1,0 +1,6 @@
+# §8.11 use
+use text
+use math
+use random
+say "core modules are a no-op"
+use window

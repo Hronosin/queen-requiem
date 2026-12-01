@@ -136,6 +136,17 @@ Inherit more than 3 levels deep and the Queen gives advice (🤔, never an error
 Built-in functions (Weathergirl): `length`, `split`, `join`, `number`, `text`, `random`, `push`,
 `remove`, `range`, `round`, `min`, `max`, `sum`, `type`, `wait`, `keys`, `values`, `get` — see [§12 of the spec](docs/spec.en.md#12-weathergirl-standard-library).
 
+## Tests
+
+```bash
+./queen test                 # 👑 133/133 passed
+./queen test tests/plans     # one folder (or one file)
+```
+
+Each test is a `.qn` program and a `.out` with its exact expected output — including errors and autopsies.
+CI runs them on Python 3.8–3.13 on every push. New feature or bug fix → new test. `--update` rewrites the
+expected output, but only after you've read the diff and agree the new output is right.
+
 ## Languages
 
 Every human language is just a dictionary in `queen_requiem/lang/*.map` on top of the English core.

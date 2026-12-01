@@ -1,0 +1,5 @@
+💀 Error — err_bad_line.qn, line 2
+  2 │     say 1
+          ^^^
+  Inside a plan there can only be 'move:' and 'fail:', got 'say'.
+[exit 1]

@@ -1,0 +1,17 @@
+let hp = 10
+let shield = false
+tactic defense:
+    when hp < 20:
+        say "raise shield"
+        shield = true
+    when shield and hp < 5:
+        say "run!"
+say defense
+hp -= 1
+enable defense
+hp -= 6
+disable defense
+hp = 1
+inspect defense
+enable defense
+say defense

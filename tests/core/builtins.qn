@@ -1,0 +1,16 @@
+# §12.1 Weathergirl core
+func say_hi():
+    return 1
+say length("абв"), length([1, 2]), length({a: 1})
+say split("a b  c"), split("a,b,,c", ","), split("abc", "")
+say join([1, "a", true]), join(["x", "y"], "-")
+say number("42"), number(" 3,5 "), number("1 000"), number(7), number("-2.5")
+say text(1.0), text([1, "a"]), text(nothing)
+say range(5), range(0), range(1, 5), range(5, 1), range(-1, 1)
+say round(2.5), round(-2.5), round(3.14159, 2), round(1.005, 2), round(7)
+say min(3, 1, 2), max([4, 9]), min(["b", "a"]), sum([1, 2, 3.5]), sum([])
+say type(1), type("x"), type(true), type([]), type({}), type(nothing), type(say_hi), type(length)
+let xs = [1, 2, 1]
+remove(xs, 1)
+say xs
+wait(0)

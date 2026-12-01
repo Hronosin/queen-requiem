@@ -1,0 +1,4 @@
+class Point:
+    x = 0
+    y = 0
+say Point(), Point(1), Point(1, 2)

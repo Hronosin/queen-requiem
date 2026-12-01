@@ -1,0 +1,6 @@
+💀 Error — rt_not_iterable.qn, line 1
+  1 │ for each x in 5:
+                    ^
+  A list, a text or a dictionary is needed here, got a number.
+  💡 To loop over numbers: for each i in range(1, 10):
+[exit 1]

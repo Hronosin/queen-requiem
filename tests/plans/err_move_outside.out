@@ -1,0 +1,5 @@
+💀 Error — err_move_outside.qn, line 1
+  1 │ move: 1
+      ^^^^
+  'move' only makes sense inside a 'plan'.
+[exit 1]

@@ -1,0 +1,9 @@
+💀 Error — rt_list_condition.qn, line 2
+  2 │ while xs:
+            ^^
+  A 'true' or 'false' answer is needed here, but got list: [1].
+  💡 For a list, usually check: length(x) > 0
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     xs = [1]
+[exit 1]

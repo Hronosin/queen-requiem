@@ -1,0 +1,11 @@
+# §8.5 if / else if / else, inline blocks
+func grade(n):
+    if n >= 90:
+        return "A"
+    else if n >= 70:
+        return "B"
+    else if n >= 50: return "C"
+    else:
+        return "F"
+for each n in [95, 70, 51, 3]: say n, grade(n)
+if 1 < 2: say "inline"

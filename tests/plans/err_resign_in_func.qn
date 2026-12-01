@@ -1,0 +1,4 @@
+plan p:
+    move:
+        func f():
+            resign

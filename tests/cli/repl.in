@@ -1,0 +1,8 @@
+let x = 2
+x * 21
+if x > 1:
+    say "block works"
+
+say y
+say "still alive after an error"
+exit
