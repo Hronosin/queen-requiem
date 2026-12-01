@@ -522,3 +522,24 @@ standard library" finds it by name instead of having to know that Weathergirl is
 отдельным файлом сборки (мост к C, `используй окно`), её файлы будут называться **`libq_weathergirl`**
 (`libq_weathergirl.a` / `.so`), по соглашению `lib*`: кто ищет «стандартную библиотеку», найдёт её по имени, а не
 будет гадать, что Weathergirl — это и есть stdlib. До тех пор она остаётся `king/src/weathergirl.c` внутри одного бинарника.
+
+### D-037 — Idea for later: QRDK, the Queen Requiem Development Kit · Идея на потом: QRDK (2026-12-01)
+
+**EN.** Recorded, built after milestone 5 (when KING v1 is the default and Python is no longer needed). QRDK is
+**one versioned download** that puts everything into **one folder**: `bin/queen` (the C engine — users type
+`queen`, the engine's name is an inside detail), `lang/` (maps and messages), `lib/libq_weathergirl`, `docs/`,
+`examples/`, and later the tools (formatter, editor support, test runner). A QRDK version pins a language version
+and an engine (e.g. QRDK 1.0 = QUEEN 0.7 + KING v1). Taken from Java: one kit, one version number. NOT taken from
+Java: the JDK/JRE split and `JAVA_HOME`/`CLASSPATH` pain — nothing is required to run a program except the
+`queen` binary next to its `lang/` folder (KING already finds `lang/` relative to itself), one `bin/` on `PATH`,
+no environment variables, uninstall = delete the folder. Several versions side by side (`qrdk use 1.2`) can come
+later if it's ever needed. First form: an archive + a small install script for Linux (Fedora first).
+**RU.** Записано, делается после вехи 5 (когда KING v1 станет основным и Python больше не нужен). QRDK — это **одна
+скачиваемая версия**, которая кладёт всё в **одну папку**: `bin/queen` (движок на C — пользователь пишет `queen`, имя
+движка — внутренняя подробность), `lang/` (карты и сообщения), `lib/libq_weathergirl`, `docs/`, `examples/`, позже
+инструменты (форматтер, поддержка редакторов, запуск тестов). Версия QRDK закрепляет версию языка и движка
+(например, QRDK 1.0 = QUEEN 0.7 + KING v1). Взято у Java: один набор, один номер версии. НЕ взято у Java: деление на
+JDK/JRE и мучения с `JAVA_HOME`/`CLASSPATH` — для запуска программы не нужно ничего, кроме бинарника `queen` рядом с
+папкой `lang/` (KING уже находит `lang/` относительно себя), один `bin/` в `PATH`, никаких переменных окружения,
+удаление = удалить папку. Несколько версий рядом (`qrdk use 1.2`) — потом, если когда-нибудь понадобится. Первая
+форма: архив + маленький скрипт установки для Linux (сначала Fedora).
