@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 0.6 (matches implementation `queen` 0.6.0) · Decisions log: [decisions.md](decisions.md)
+**Version:** 0.7 — 🧊 frozen reference (matches implementation `queen` 0.7.0) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -32,10 +32,10 @@ keeps a game review of what happened. The vocabulary comes from chess, after the
 | Name | Role |
 |---|---|
 | **Queen Requiem** | the language described here |
-| **KING** | the execution engine (v0.1: tree-walking interpreter) |
+| **KING** | the execution engine (v0.x: tree-walking interpreter in Python, the reference; v1: bytecode VM in C, D-025) |
 | **Weathergirl** | the standard library (§12) |
 | **identity** | the inspection facility (`inspect`, §8.12) |
-| **BRAIN** | a future JIT compiler (not part of v0.1) |
+| **BRAIN** | a future JIT compiler (not part of v0.x) |
 
 ### §1.3 Notation
 
@@ -48,6 +48,10 @@ keeps a game review of what happened. The vocabulary comes from chess, after the
 
 The specification version has the form `MAJOR.MINOR`. While `MAJOR` is `0`, any change may be
 incompatible. An implementation states which specification version it follows.
+
+**Freeze.** Version 0.7 is the frozen reference that KING v1 (the C engine) must match, checked by the
+golden tests (§13.1). Until KING v1 passes them all, 0.7 changes only to fix bugs, each with a
+decisions-log entry.
 
 ---
 
@@ -170,7 +174,7 @@ languages have identical meaning.
 
 ### §4.2 Map files
 
-Maps live in `lang/<code>.map` (v0.1: `en`, `ru`). Each line has the form:
+Maps live in `lang/<code>.map` (currently `en` and `ru`). Each line has the form:
 
 ```
 canonical = word | another word | ...
@@ -184,7 +188,8 @@ accepted spellings; the tables in §4.4 are informative copies.
 
 All maps are active at the same time. A program may mix languages freely, even inside one line.
 Consequently, every keyword spelling of every map is reserved everywhere (e.g. `и`, `в`, `да`
-can't be used as names even in an English program).
+can't be used as names even in an English program). The separate words of a multi-word spelling are
+not reserved on their own: `each` and `каждого` are ordinary names.
 
 ### §4.4 Canonical keywords (informative)
 
@@ -261,7 +266,7 @@ Every value has exactly one of these types:
 |---|---|---|
 | **number** | integers and fractions | integers have unlimited size; fractions are IEEE 754 64-bit |
 | **text** | sequences of Unicode characters | immutable |
-| **true/false** | `true`, `false` | not numbers: `true` is not `1` |
+| **boolean** | `true`, `false` | not numbers: `true` is not `1`; `type(true)` is `"boolean"` |
 | **list** | ordered, mutable sequence of any values | may contain mixed types |
 | **dictionary** | mutable mapping from keys (texts or numbers) to values | §6.12 |
 | **nothing** | `nothing` | the absence of a value |
@@ -317,7 +322,9 @@ Parentheses `( )` group.
 | `a ** b` | numbers | power; `0 ** negative` is a division-by-zero error |
 
 Any other combination is a runtime error (e.g. `"5" + 3`, `true + 1`). Division or remainder by
-zero is a runtime error.
+zero is a runtime error. Integers never overflow; a fractional result that would be infinite or
+undefined (beyond about ±1.8 × 10³⁰⁸) is a runtime error — there is no silent `∞` or `NaN`.
+Running out of memory (e.g. `"a" * 10 ** 12`) is a runtime error.
 
 ### §6.4 Unary minus
 
@@ -335,7 +342,8 @@ evaluated only when needed.
   the same type and equal values. Values of different types are never equal: `1 == true` and
   `"1" == 1` are both `false`. Lists are equal when they have equal lengths and pairwise equal
   items. Dictionaries are equal when they have the same keys with equal values (order doesn't matter).
-  Functions are equal only to themselves.
+  Functions are equal only to themselves. A value is always equal to itself, even a list that contains
+  itself.
 - `a != b` is the negation of `a == b`.
 - `<`, `>`, `<=`, `>=` work only on two numbers or two texts (texts compare by character codes).
   Any other combination is a runtime error.
@@ -365,7 +373,8 @@ error (see §8.10 and §12).
 
 ### §6.10 `ask`
 
-`ask` or `ask prompt` shows the prompt (formatted as by `say`, followed by a space if it doesn't
+`ask` or `ask prompt` shows the prompt (one value, like the operand of unary minus: `ask -1` asks
+`-1`, and `ask "a" + "b"` means `(ask "a") + "b"`) (formatted as by `say`, followed by a space if it doesn't
 end with one), reads one line from the user and returns it as **text**. At end of input it returns
 `""`. To get a number, convert explicitly: `number(ask "Age?")`.
 
@@ -386,7 +395,7 @@ let k = "gold"
 let d = {(k): 1}                            # parentheses: use the VALUE of a variable as the key
 ```
 
-- A key appearing twice in one literal is a runtime error.
+- A key appearing twice in one literal is a runtime error. `1` and `1.0` are the same key.
 - `d[key]` reads a value; a missing key is a runtime error (with did-you-mean hints).
   `get(d, key, fallback)` (§12) reads without an error.
 - (For objects, `.name` reads fields and methods instead, §8.17.)
@@ -682,7 +691,10 @@ parent method's name and vice versa. A chain deeper than 3 classes is allowed bu
    was defined (so two objects never share a default list or dictionary);
 2. if the class or a parent has a method named `init` (or its spelling in a language map, e.g.
    `создать`), it is called with the arguments; otherwise the arguments fill the fields in order of
-   declaration, and more arguments than fields is a runtime error.
+   declaration, and more arguments than fields is a runtime error. The value `init` returns is ignored.
+
+Field defaults are evaluated in the scope where the class is defined, so they don't see other fields
+(`y = x + 1` doesn't work; compute it in `init`).
 
 **Using objects.**
 
@@ -739,7 +751,7 @@ assignment) change variables of that scope, even after the defining call has fin
 | text | its characters as they are; **inside a list** in double quotes: `["a", "b"]` |
 | true/false | `true`/`false` or `правда`/`ложь` (program language, §4.5) |
 | nothing | `nothing` / `ничего` |
-| list | `[` items separated by `, ` `]` |
+| list | `[` items separated by `, ` `]`; a list (or dictionary) that contains itself shows the loop as `[...]` (`{...}`) |
 | dictionary | `{` `key: value` pairs separated by `, ` `}`, keys shown like list items: `{"gold": 10}` |
 | function | `<function name(params)>` |
 | game | `<game name: ✓ move N>` or `<game name: ✗ fail>` |
@@ -791,8 +803,8 @@ and every runtime error report additionally contains an **autopsy** (when non-em
 
 Some things are allowed but discouraged. For those the language prints **advice** (once per place,
 to the error stream, prefixed with 🤔) and keeps running. Advice is never an error and never changes
-what a program does. It can be silenced with `--quiet` or `QUEEN_QUIET=1`. v0.5 gives advice for
-class inheritance chains deeper than 3 classes.
+what a program does. It can be silenced with `--quiet` or `QUEEN_QUIET=1`. Currently advice is given
+for class inheritance chains deeper than 3 classes.
 
 ---
 
@@ -809,7 +821,7 @@ number of arguments or an argument of a wrong type is a runtime error.
 | `split(t)` | `разрежь` | text | list of words split by whitespace |
 | `split(t, sep)` | | text, text | list split by `sep`; `sep = ""` splits into characters |
 | `join(list)` / `join(list, sep)` | `склей` | list[, text] | items displayed (§10) and joined with `sep` (default `""`) |
-| `number(x)` | `число` | number or text | the number. A text may use `,` or `.` as decimal separator and may contain spaces (`"1 000"`, `"3,5"`). A non-numeric text is an error |
+| `number(x)` | `число` | number or text | the number. A text must look like a QUEEN number: an optional `+`/`-`, digits, and an optional fractional part after `.` or `,`; spaces and `_` are ignored (`"1 000"`, `"-3,25"`). Anything else (`"nan"`, `"inf"`, `"1e5"`, `".5"`, `""`) is an error |
 | `text(x)` | `текст` | any | the value displayed as text (§10) |
 | `random()` | `случайное`, `случайно` | — | fraction in `[0, 1)` |
 | `random(list)` | | list | a random item; an empty list is an error |
@@ -829,7 +841,7 @@ number of arguments or an argument of a wrong type is a runtime error.
 
 ### §12.2 Modules
 
-| module | Русский | status in v0.1 |
+| module | Русский | status |
 |---|---|---|
 | `text` | `текст` | in the core (no-op `use`) |
 | `math` | `математика` | in the core (no-op `use`) |

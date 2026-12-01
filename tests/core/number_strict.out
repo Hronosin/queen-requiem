@@ -1,0 +1,10 @@
+5 -3.25 1000 1000 0.5
+rejected: [nan]
+rejected: [inf]
+rejected: [1e5]
+rejected: [0x10]
+rejected: [.5]
+rejected: [5.]
+rejected: [1,2,3]
+rejected: []
+[exit 0]

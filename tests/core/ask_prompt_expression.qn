@@ -1,0 +1,5 @@
+# anything that can start a value after `ask` is the prompt — ONE value, like after unary minus:
+# `ask -1` asks "-1", and `ask "a" + "b"` means (ask "a") + "b"
+let x = ask -1
+let y = ask "a" + "b"
+say "[{x}] [{y}]"

@@ -1,0 +1,5 @@
+# field defaults are evaluated where the class is defined: they don't see other fields
+class A:
+    x = 1
+    y = x + 1
+say A()

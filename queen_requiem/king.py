@@ -14,6 +14,8 @@ from .parser import parse_tokens
 from .values import Builtin, BoundMethod, ClassV, Func, Game, Instance, Tactic, Watcher, deep_eq, fmt, is_int, is_key, is_num, type_key, type_name
 
 MAX_DEPTH = 400
+if hasattr(sys, "set_int_max_str_digits"):      # the spec promises unlimited integers, text included
+    sys.set_int_max_str_digits(0)
 MAX_CASCADE = 100     # rules that keep triggering each other
 sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
 
@@ -247,7 +249,12 @@ def s_class(node, scope, ctx):
 def instantiate(cls, args, node, ctx):
     obj = Instance(cls)
     for fname, expr, fscope in cls.fields:           # defaults are evaluated for EVERY new object
-        obj.fields[fname] = ev(expr, fscope, ctx)
+        try:
+            obj.fields[fname] = ev(expr, fscope, ctx)
+        except QueenError as e:
+            if e.key == "not_found" and e.params.get("name") in cls.field_names():
+                e.hints = [("field_sees_no_fields", {})]
+            raise
     ctor = None
     for c in cls.chain():
         for mname, f in c.methods.items():
@@ -564,6 +571,18 @@ def type_mix(op, a, b, node):
 
 
 def binop(op, a, b, node):
+    try:
+        r = _binop(op, a, b, node)
+    except OverflowError:
+        raise err("number_too_big", node)
+    except MemoryError:
+        raise err("out_of_memory", node)
+    if isinstance(r, float) and (r != r or r in (float("inf"), float("-inf"))):
+        raise err("number_too_big", node)       # no silent ∞ / NaN
+    return r
+
+
+def _binop(op, a, b, node):
     if op == "+":
         if is_num(a) and is_num(b):
             return a + b
@@ -831,8 +850,10 @@ def run_source(source, filename="<code>", lang=None, scope=None, ctx=None, base_
         return True
     except QueenError as e:
         report(e, source, filename)
+    except MemoryError:
+        report(QueenError("out_of_memory"), source, filename)
     except RecursionError:
-        line = ctx.stack[-1][1] if ctx.stack else None
+        line = ctx.stack[-1][1] if ctx.stack and ctx.stack[-1][1] else None
         e = QueenError("too_deep", line, 1)
         report(e, source, filename)
     except KeyboardInterrupt:

@@ -1,0 +1,9 @@
+# number() accepts exactly what QUEEN can write, plus a sign, a decimal comma, spaces and _
+say number("+5"), number("-3,25"), number(" 1 000 "), number("1_000"), number("0.5")
+let bad = ["nan", "inf", "1e5", "0x10", ".5", "5.", "1,2,3", ""]
+for each b in bad:
+    plan try_it:
+        move:
+            say "accepted?!", number(b)
+        fail:
+            say "rejected:", "[{b}]"

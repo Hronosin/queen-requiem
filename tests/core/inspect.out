@@ -22,7 +22,7 @@
 🔍 inspect: nothing
    nothing — emptiness. Not zero, not empty text: the absence of a value.
 🔍 inspect: true
-   type: true/false. Inside it's just 1 — one bit of meaning in a whole byte.
+   type: boolean. Inside it's just 1 — one bit of meaning in a whole byte.
 🔍 inspect: <function length — Weathergirl>
    built-in function from Weathergirl
 🔍 inspect: <function f(a, b)>

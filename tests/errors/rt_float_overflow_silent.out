@@ -1,0 +1,9 @@
+💀 Error — rt_float_overflow_silent.qn, line 2
+  2 │ repeat 400: x *= 10
+                  ^
+  The result is too big (or undefined) for a fractional number — beyond about 1.8 × 10³⁰⁸.
+  💡 Whole numbers in QUEEN are unlimited: if you can, compute with them (10 ** 400, not 10.0 ** 400).
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     x = 9.999999999999998e+307
+[exit 1]

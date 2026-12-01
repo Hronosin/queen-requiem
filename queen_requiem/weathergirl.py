@@ -2,6 +2,7 @@
 Core functions live here and need no 'use'. Big modules (window, sound...) come later."""
 
 import os
+import re as _re
 import random as _random
 import time as _time
 from decimal import Decimal, ROUND_HALF_UP
@@ -99,15 +100,12 @@ def _number(a, node, fname):
     if is_num(v):
         return v
     want(node, fname, 1, v, isinstance(v, str), "text", "number")
-    s = v.strip().replace(",", ".").replace(" ", "")
-    try:
-        return int(s)
-    except ValueError:
-        pass
-    try:
-        return float(s)
-    except ValueError:
+    s = v.strip().replace(" ", "").replace("_", "")
+    # exactly the numbers QUEEN itself can write (plus a sign and a decimal comma): no nan, inf, 1e5, 0x10
+    if not _re.fullmatch(r"[+-]?\d+([.,]\d+)?", s):
         raise QueenError("not_a_number", node.line, node.col, length=node.length, text=v)
+    s = s.replace(",", ".")
+    return float(s) if "." in s else int(s)
 
 
 @builtin("text", 1)

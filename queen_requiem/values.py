@@ -106,7 +106,7 @@ def is_int(v):
 TYPE_NAMES = {
     "number": ("число", "number"),
     "text": ("текст", "text"),
-    "bool": ("правда/ложь", "true/false"),
+    "bool": ("логическое", "boolean"),
     "list": ("список", "list"),
     "dict": ("словарь", "dictionary"),
     "nothing": ("ничего", "nothing"),
@@ -166,11 +166,16 @@ def _num(v):
     return str(v)
 
 
-def fmt(v, nested=False, _depth=0):
+def fmt(v, nested=False, _depth=0, _seen=None):
     """Turns a value into text the way a human expects to see it."""
     from .langs import word_for
     lang = errors.DISPLAY       # values speak the language of the program, not of the reader
-    if _depth > 20:
+    if isinstance(v, (list, dict, Instance)):
+        _seen = _seen or set()
+        if id(v) in _seen:      # a list that contains itself: show the loop, don't print forever
+            return "[...]" if isinstance(v, list) else "{...}"
+        _seen = _seen | {id(v)}
+    if _depth > 100:
         return "[...]"
     if v is None:
         return word_for("nothing", lang)
@@ -183,9 +188,9 @@ def fmt(v, nested=False, _depth=0):
     if isinstance(v, str):
         return '"' + v + '"' if nested else v
     if isinstance(v, list):
-        return "[" + ", ".join(fmt(x, True, _depth + 1) for x in v) + "]"
+        return "[" + ", ".join(fmt(x, True, _depth + 1, _seen) for x in v) + "]"
     if isinstance(v, dict):
-        return "{" + ", ".join(f"{fmt(k, True)}: {fmt(x, True, _depth + 1)}" for k, x in v.items()) + "}"
+        return "{" + ", ".join(f"{fmt(k, True)}: {fmt(x, True, _depth + 1, _seen)}" for k, x in v.items()) + "}"
     if isinstance(v, Func):
         return f"<{tn('func', lang)} {v.name}({', '.join(v.params)})>"
     if isinstance(v, Builtin):
@@ -197,7 +202,7 @@ def fmt(v, nested=False, _depth=0):
             state = "✗ " + word_for("fail", lang)
         return f"<{tn('game', lang)} {v.name}: {state}>"
     if isinstance(v, Instance):
-        inner = ", ".join(f"{k}: {fmt(x, True, _depth + 1)}" for k, x in v.fields.items())
+        inner = ", ".join(f"{k}: {fmt(x, True, _depth + 1, _seen)}" for k, x in v.fields.items())
         return f"{v.cls.name}{{{inner}}}"
     if isinstance(v, ClassV):
         return f"<{tn('class', lang)} {v.name}>"
@@ -209,15 +214,23 @@ def fmt(v, nested=False, _depth=0):
     return str(v)
 
 
-def deep_eq(a, b):
+def deep_eq(a, b, _seen=None):
     """Equality without surprises: 1 is not true, "1" is not 1."""
+    if a is b:
+        return True
     ka, kb = type_key(a), type_key(b)
     if ka != kb:
         return False
+    if ka in ("list", "dict"):
+        pair = (id(a), id(b))
+        _seen = _seen or set()
+        if pair in _seen:       # already comparing these two further up: cycles are equal so far
+            return True
+        _seen = _seen | {pair}
     if ka == "list":
-        return len(a) == len(b) and all(deep_eq(x, y) for x, y in zip(a, b))
+        return len(a) == len(b) and all(deep_eq(x, y, _seen) for x, y in zip(a, b))
     if ka == "dict":
-        return a.keys() == b.keys() and all(deep_eq(a[k], b[k]) for k in a)
+        return a.keys() == b.keys() and all(deep_eq(a[k], b[k], _seen) for k in a)
     if ka == "func":
         return a is b
     return a == b

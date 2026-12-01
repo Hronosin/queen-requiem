@@ -1,0 +1,5 @@
+💀 Error — rt_out_of_memory.qn, line 1
+  1 │ let s = "a" * 1000000000000
+                  ^
+  Out of memory: the value got far too huge.
+[exit 1]

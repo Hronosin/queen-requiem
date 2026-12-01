@@ -294,3 +294,26 @@ copy of their folder, so file tests can't leave junk behind.
 «загрузи или начни заново», но только для **отсутствующего** файла — сломанное сохранение остаётся ошибкой и
 никогда не заменяется молча. `удали` есть (свобода), папки удалить нельзя. Тесты теперь запускаются во временной
 копии своей папки, так что файловые тесты не оставляют мусор.
+
+### D-027 — The freeze review · Ревизия перед заморозкой (2026-12-01)
+
+**EN.** Before freezing, the whole language was probed for places where the host language (Python) leaks
+through, because those would become accidental "behaviour" the C engine has to copy. Found and fixed:
+float overflow crashed (`10.0 ** 400`) or silently gave `∞` → now a teacher error (integers stay unlimited);
+running out of memory crashed → error; integers longer than 4300 digits couldn't become text on new Pythons →
+fixed (the spec promises unlimited integers); `number()` accepted `nan`, `inf`, `1e5` → now exactly QUEEN's
+own number syntax; `ask -1` meant `(ask) - 1` → the prompt is any one value; self-containing lists printed 20
+levels deep and `a == a` crashed → shown as `[...]`, equal to itself; `type(true)` was `"true/false"` →
+`"boolean"` / `"логическое"`. Clarified in the spec: words of multi-word keywords aren't reserved alone, `1`
+and `1.0` are the same key, `init`'s return value is ignored, field defaults don't see other fields (with a
+precise hint). Spec 0.7 is the frozen reference for KING v1 (tag `v0.7.0`).
+**RU.** Перед заморозкой весь язык прощупан на места, где сквозь него «просачивается» язык-носитель (Python):
+иначе это стало бы случайным «поведением», которое движку на C пришлось бы копировать. Найдено и исправлено:
+переполнение дробных падало (`10.0 ** 400`) или молча давало `∞` → теперь учительская ошибка (целые по-прежнему
+не ограничены); нехватка памяти падала → ошибка; целые длиннее 4300 цифр не превращались в текст на новых Python
+→ исправлено (спека обещает неограниченные целые); `число()` принимало `nan`, `inf`, `1e5` → теперь ровно
+синтаксис чисел самого QUEEN; `спроси -1` значило `(спроси) - 1` → вопрос — любое одно значение; список,
+содержащий сам себя, печатался на 20 уровней, а `a == a` падало → показывается как `[...]` и равен себе;
+`тип(правда)` был `"true/false"` → `"boolean"` / `"логическое"`. Уточнено в спеке: слова многословных ключевых
+слов по отдельности не зарезервированы, `1` и `1.0` — один ключ, значение из `init` игнорируется, значения полей
+по умолчанию не видят другие поля (с точной подсказкой). Спека 0.7 — замороженный эталон для KING v1 (тег `v0.7.0`).

@@ -531,7 +531,9 @@ class Parser:
                 self.next()
                 prompt = None
                 nxt = self.peek()
-                if nxt.kind in ("NUM", "STR", "NAME") or self.is_op("(") or self.is_op("["):
+                starts = nxt.kind in ("NUM", "STR", "NAME") or any(self.is_op(o) for o in ("(", "[", "{", "-")) \
+                    or (nxt.kind == "KW" and nxt.value in ("true", "false", "nothing", "self", "super", "ask"))
+                if starts:                     # `ask -1` asks "-1"; it is not `(ask) - 1`
                     prompt = self.unary()
                 return Node("Ask", tok, prompt=prompt)
             self.fail("kw_not_value", tok, word=tok.raw)

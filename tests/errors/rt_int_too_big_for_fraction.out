@@ -1,0 +1,6 @@
+💀 Error — rt_int_too_big_for_fraction.qn, line 1
+  1 │ say (10 ** 400) / 3
+                      ^
+  The result is too big (or undefined) for a fractional number — beyond about 1.8 × 10³⁰⁸.
+  💡 Whole numbers in QUEEN are unlimited: if you can, compute with them (10 ** 400, not 10.0 ** 400).
+[exit 1]

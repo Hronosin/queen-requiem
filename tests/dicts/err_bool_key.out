@@ -1,5 +1,5 @@
 💀 Error — err_bool_key.qn, line 1
   1 │ say {true: 1}
            ^^^^
-  A dictionary key can only be text or a number, got true/false.
+  A dictionary key can only be text or a number, got boolean.
 [exit 1]

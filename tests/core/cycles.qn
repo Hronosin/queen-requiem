@@ -1,0 +1,7 @@
+# a list that contains itself: shown with [...], equal to itself
+let a = [1]
+push(a, a)
+say a, a == a
+let d = {"name": "loop"}
+d["me"] = d
+say d

@@ -1,0 +1,4 @@
+# "for each" is a keyword phrase, but "each" alone is an ordinary name
+let each = 1
+let каждого = 2
+for each x in [each]: say x, каждого

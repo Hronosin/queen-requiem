@@ -215,6 +215,10 @@ MSG = {
                        "Weathergirl has no module '{name}'. Available: {list}."),
     "module_not_ready": ("Модуль «{name}» пока не готов — он появится в следующих версиях.",
                          "Module '{name}' isn't ready yet — it's coming in future versions."),
+    "number_too_big": ("Число получилось слишком большим (или неопределённым) для дробного числа — больше примерно 1.8 × 10³⁰⁸.",
+                       "The result is too big (or undefined) for a fractional number — beyond about 1.8 × 10³⁰⁸."),
+    "out_of_memory": ("Не хватило памяти: значение получилось слишком огромным.",
+                      "Out of memory: the value got far too huge."),
     "internal": ("Это не твоя ошибка, а баг внутри самого QUEEN: {msg}",
                  "This isn't your fault, it's a bug inside QUEEN itself: {msg}"),
 }
@@ -281,6 +285,8 @@ HINT = {
                    "Make sure rules don't change what other rules depend on, back and forth."),
     "resign_outside": ("Чтобы просто остановить цикл — {BREAK}; чтобы сообщить об ошибке — верни значение.",
                        "To stop a loop use {BREAK}; to report a problem, return a value."),
+    "number_too_big": ("Целые числа в QUEEN не ограничены: если можно, считай в целых (10 ** 400, а не 10.0 ** 400).",
+                       "Whole numbers in QUEEN are unlimited: if you can, compute with them (10 ** 400, not 10.0 ** 400)."),
     "internal": ("Запусти с QUEEN_DEBUG=1, чтобы увидеть подробности.",
                  "Run with QUEEN_DEBUG=1 to see details."),
     # extra hints used dynamically
@@ -292,6 +298,8 @@ HINT = {
                          "Turn a number into text with {TXT}(x); save lists and dictionaries with {SAVE}(path, value)."),
     "save_bad": ("Объект класса можно сохранить, сложив его поля в словарь.", "To save an object, put its fields into a dictionary."),
     "save_number_key": ("Используй текстовые ключи: {TXT}(ключ).", "Use text keys: {TXT}(key)."),
+    "field_sees_no_fields": ("Значения полей по умолчанию не видят друг друга. Посчитай это в {INIT}: {SELF}.y = {SELF}.x + 1",
+                             "Field defaults can't see each other. Compute it in {INIT}: {SELF}.y = {SELF}.x + 1"),
     "did_you_mean": ("Может, ты имел в виду «{s}»?", "Did you mean '{s}'?"),
     "yo_hint": ("Похоже на «{s}» — проверь букву ё/е.", "Looks like '{s}' — check ё/е."),
     "maybe_new": ("Если это новая переменная, создай её: {LET} {name} = ...",
@@ -365,6 +373,7 @@ def keyword_params():
         "BREAK": word_for("break", code), "WHEN": word_for("when", code), "GET": word_for("get", code),
         "FUNC": word_for("func", code), "AND": word_for("and", code),
         "EXISTS": word_for("exists", code), "SAVE": word_for("save", code),
+        "INIT": word_for("init", code), "SELF": word_for("self", code),
     }
 
 

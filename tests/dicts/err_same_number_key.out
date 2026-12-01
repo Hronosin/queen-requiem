@@ -1,0 +1,5 @@
+💀 Error — err_same_number_key.qn, line 1
+  1 │ say {1: "a", 1.0: "b"}
+                   ^^^
+  The key 1 appears twice in the dictionary.
+[exit 1]
