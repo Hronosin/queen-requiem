@@ -199,7 +199,7 @@ Show the same program in another language:
 4. ~~Dictionaries~~ ✅ v0.4 · ~~Classes (simple on purpose)~~ ✅ v0.5
 5. ~~Tests (golden files, CI)~~ ✅ v0.5.1 · ~~Files~~ ✅ v0.6
 6. ~~Freeze v0.x — spec + tests become the contract~~ 🧊 v0.7 (D-025, D-027)
-7. KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test
+7. KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test — [progress](king/README.md): milestone 1/5 ✅
 8. `use window` — graphics via raylib, mini-games (on the C engine)
 9. Goals (`find … where …`), range promises (`let hp: 0..100`, D-031)
 10. Manual memory with a watching allocator (D-017), a bridge to C libraries

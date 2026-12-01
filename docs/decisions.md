@@ -376,3 +376,30 @@ constraints instead of bit sizes — `let hp: 0..100 = 100`; `hp -= 150` is then
 **RU.** Не сейчас (спека заморожена, сначала фундамент), записано, чтобы не потерялось: необязательные ограничения по
 смыслу вместо размеров в битах — `запомни hp: 0..100 = 100`; тогда `hp -= 150` — ошибка со вскрытием («hp ушло в -50,
 а ты обещал 0..100»). В человеческих терминах, по желанию, ловит настоящие баги. Выросла из идеи автора про `int0/int1` (D-030).
+
+### D-032 — KING v1, milestone 1: the base layer · KING v1, веха 1: базовый слой (2026-12-01)
+
+**EN.** Every text QUEEN says to a human moved from Python code to `lang/messages.en` / `lang/messages.ru`
+(sections `[msg] [hint] [note] [ui] [type]`, `key = text`); both engines read the same files, so they can't drift
+apart. The move was checked by the golden tests: 165/165 unchanged. (Some smaller texts — `inspect` layout, the CLI
+help — still live in code and move when KING v1 reaches them.) The C base layer (`king/src`) has byte buffers,
+dynamic arrays, UTF-8, a string hash map, unlimited integers (32-bit limbs, Knuth's division, floor semantics,
+correctly rounded conversion to fractions) and shortest round-trip printing of fractions. Verified by unit tests
+under AddressSanitizer + UBSan with `-Werror -Wconversion`, and by a differential test: 270k random cases compared
+with the reference's own arithmetic, 0 mismatches, on gcc and clang, -O1/-O2/-O3. Bugs the comparison caught:
+54-bit integers rounded wrongly to fractions; the "shortest" printing must also try the neighbour one unit
+away, because near powers of two the correctly rounded digits may not read back while the neighbour does
+(2^-24 is `5.960464477539063e-08`); `0 / -5` must be `-0.0`, which `inspect` can see. CI builds the base layer with
+gcc + sanitizers and clang -O2.
+**RU.** Все тексты, которые QUEEN говорит человеку, переехали из кода на Python в `lang/messages.en` / `lang/messages.ru`
+(секции `[msg] [hint] [note] [ui] [type]`, `ключ = текст`); оба движка читают одни файлы и не могут разойтись.
+Переезд проверен эталонными тестами: 165/165 без изменений. (Некоторые мелкие тексты — раскладка `лупы`, справка
+командной строки — пока в коде и переедут, когда до них дойдёт KING v1.) Базовый слой на C (`king/src`): байтовые
+буферы, динамические массивы, UTF-8, хэш-таблица со строковыми ключами, неограниченные целые (32-битные лимбы,
+деление Кнута, деление с округлением вниз, корректно округлённый перевод в дробные) и кратчайшая обратимая запись
+дробных. Проверено юнит-тестами под AddressSanitizer + UBSan с `-Werror -Wconversion` и дифференциальным тестом:
+270 тысяч случайных примеров сверены с арифметикой эталона, 0 расхождений, на gcc и clang, -O1/-O2/-O3. Баги,
+пойманные сверкой: 54-битные целые неверно округлялись в дробные; «кратчайшая» запись должна пробовать и соседа
+на единицу в последнем знаке, потому что у степеней двойки правильно округлённые цифры могут не читаться обратно,
+а соседние — читаться (2^-24 — это `5.960464477539063e-08`); `0 / -5` должно быть `-0.0`, что видно в `лупе`. CI
+собирает базовый слой на gcc с санитайзерами и на clang -O2.

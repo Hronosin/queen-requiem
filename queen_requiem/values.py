@@ -103,19 +103,9 @@ def is_int(v):
     return isinstance(v, int) and not isinstance(v, bool)
 
 
-TYPE_NAMES = {
-    "number": ("число", "number"),
-    "text": ("текст", "text"),
-    "bool": ("логическое", "boolean"),
-    "list": ("список", "list"),
-    "dict": ("словарь", "dictionary"),
-    "nothing": ("ничего", "nothing"),
-    "func": ("функция", "function"),
-    "game": ("партия", "game"),
-    "tactic": ("тактика", "tactic"),
-    "class": ("класс", "class"),
-    "object": ("объект", "object"),
-}
+from .catalog import CATALOG  # noqa: E402
+
+TYPE_NAMES = CATALOG["type"]   # key: (ru, en), from lang/messages.<code>
 
 
 def type_key(v):

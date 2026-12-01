@@ -1,0 +1,209 @@
+# Queen Requiem — messages (en).
+# Shared by every engine (Python reference and KING v1 in C): change a text here, not in code.
+# Format: [section], then `key = text`. In text: \n is a new line, \\ is a backslash,
+# {name} is a parameter, {{ and }} are literal braces. Keys must match in every language.
+
+[msg]
+unknown_char = Unknown character {ch}. It means nothing to me in code.
+unclosed_string = A text started with a quote but never closed before the end of the line.
+mixed_indent = Spaces and tabs are mixed in this indent. They look the same to you, not to me.
+bad_dedent = This indent doesn't match any level above, so I can't tell which block the line belongs to.
+unexpected_indent = Unexpected indent. Indents only go inside a block, after a line ending with ':'.
+unexpected_close = Closing bracket {ch}, but nobody opened it.
+bracket_mismatch = Bracket {open} (opened on line {oline}) is closed with {close}. Pairs are ( ), [ ] and {{ }}.
+bad_number = Letters right after a number: '{raw}'.
+unclosed_bracket = Bracket {open} opened here and never closed.
+let_needs_name = After '{kw}' there must be a name for the thing you remember.
+let_needs_eq = After the name '{name}' there must be = and a value.
+missing_colon = A colon ':' is expected here — it means 'a block of commands follows'.
+expected_block = After a colon there must be an indented block of commands, but there isn't.
+extra_stuff = The line should have ended, but there's something more: '{got}'.
+expr_cut = The line was cut short — a value was expected here.
+expected_value = Expected a value (number, text, name, list...), got '{got}'.
+kw_not_value = '{word}' is a keyword; it can't be used as a value or a name.
+for_needs_name = After '{kw}' there must be a name for the current item.
+for_needs_in = The word '{IN}' is needed here: '{FOR} X {IN} something'.
+func_needs_name = After '{kw}' there must be a function name.
+func_needs_paren = A function name must be followed by parameters in brackets, even empty: {name}()
+param_needs_name = A function parameter must be a name.
+expected_close = Expected '{ch}' here. Maybe a comma between values is missing?
+return_outside = '{kw}' only works inside a function.
+break_outside = '{kw}' only works inside a loop.
+continue_outside = '{kw}' only works inside a loop.
+else_without_if = '{kw}' without '{IF}' — nothing to attach it to.
+bad_target = You can only assign to a variable or a list item.
+interp_bad = Inside {{...}} in a text there must be a valid expression, got: '{code}'.
+interp_unclosed = A '{{' was opened in the text but never closed with '}}'.
+plan_needs_name = After '{kw}' there must be a plan name — it's used to review the game later.
+plan_needs_block = A plan needs a block of moves on the following lines, indented.
+plan_needs_move = Plan '{name}' has no moves.
+plan_bad_line = Inside a plan there can only be '{MOVE}:' and '{FAIL}:', got '{got}'.
+fail_not_last = '{FAIL}:' must be last in a plan — no moves after the way out.
+move_outside_plan = '{kw}' only makes sense inside a '{PLAN}'.
+resign_outside = '{kw}' only works inside a plan's move.
+plan_lost_short = inner plan '{name}' lost — every one of its moves failed
+flow_in_rule = '{kw}' can't be used inside a '{WHEN}' rule: a rule fires on its own, outside the program's flow, so there's nowhere to go back to.
+plan_lost = Every move of plan '{name}' failed, and there's no way out ('{FAIL}:'). Game review:
+tactic_needs_name = After '{kw}' there must be a tactic name — it's used to switch it on and off.
+tactic_needs_block = A tactic needs a block of '{WHEN}' rules on the following lines, indented.
+tactic_bad_line = Inside a tactic there can only be '{WHEN}' rules, got '{got}'.
+tactic_needs_rule = Tactic '{name}' has no rules.
+switch_needs_name = After '{kw}' there must be a tactic name.
+not_a_tactic = '{name}' is a {type}; only a tactic can be enabled or disabled.
+rule_storm = '{WHEN}' rules keep triggering each other — I stopped after {n} rounds.
+dict_needs_colon = In a dictionary a key must be followed by ':' and a value.
+dot_needs_name = A field name is needed after the dot.
+dot_keyword = '{word}' is a keyword and can't follow a dot. Use brackets: x["{word}"]
+class_needs_name = After '{kw}' there must be a class name.
+class_parent_needs_name = The brackets after a class name must contain the parent class name.
+class_needs_block = A class needs a block of fields and methods on the following lines, indented.
+class_bad_line = Inside a class there can only be fields (name = value) and methods ({FUNC}), got '{got}'.
+field_needs_name = A field name is needed here.
+class_clash = '{name}' is declared twice in class {cls} (or both as a field and a method).
+self_outside = '{kw}' only makes sense inside a class method.
+super_needs_dot = '{kw}' must be followed by a dot and a parent method name: {kw}.method(...)
+use_needs_name = After '{kw}' there must be a module name.
+not_found = I don't know what '{name}' is. There's no such variable or function.
+not_remembered = Variable '{name}' was never remembered, but you're trying to change it.
+assign_builtin = '{name}' is a built-in Weathergirl function; you can't just overwrite it.
+need_bool = A '{T}' or '{F}' answer is needed here, but got {type}: {val}.
+type_mix = Can't do {a_type} {op} {b_type}:  {a} {op} {b}
+neg_bad = A minus only goes before a number, got {type}: {val}.
+cant_compare = Can't compare {a_type} and {b_type} with {op}.
+div_zero = Division by zero. Not even the Queen can do that.
+not_iterable = A list, a text or a dictionary is needed here, got a {type}.
+repeat_bad = Repeat needs a whole non-negative number of times, got {val}.
+not_indexable = You can't take an item by number with [ ] from a {type}.
+index_type = An item number must be a whole number, got {type}: {val}.
+index_range = There's no item [{idx}] — the number of items is {n}.
+text_immutable = Text can't be changed letter by letter.
+not_callable = '{name}' is a {type}, not a function. It can't be called with ( ).
+func_arity = Function '{name}' expects {want} value(s) ({params}), got {got}.
+builtin_arity = '{name}' takes {want} value(s), got {got}.
+bad_arg = '{fn}': value #{n} must be {want}, got {got}: {val}.
+key_missing = The dictionary has no key {k}.
+dot_new_key = There's no field '{name}' in the dictionary, and a dot can only change existing fields.
+dot_not_dict = A dot ('.{name}') only works on a dictionary, got {type}.
+bad_key = A dictionary key can only be text or a number, got {type}.
+dup_key = The key {k} appears twice in the dictionary.
+class_clash_parent = '{name}' in class {cls} clashes with a name from parent {parent}: a field can't replace a method, nor a method a field.
+file_not_found = There's no file '{path}'.
+folder_not_found = Can't create '{path}': that folder doesn't exist.
+file_is_folder = '{path}' is a folder, not a file.
+file_no_permission = The system doesn't allow touching '{path}'.
+file_not_text = '{path}' is not a text file (or not UTF-8).
+write_needs_text = '{fn}' writes only text, got {type}: {val}.
+save_bad = Only data can be saved (numbers, text, true/false, nothing, lists, dictionaries), but {where} is {type}.
+save_number_key = In a file dictionary keys become text, but {where} has a number key {key} — after loading it would silently become text.
+load_bad = File '{path}' doesn't look like saved data (broken around line {at}).
+not_a_class = Only a class can be a parent, but '{name}' is a {type}.
+no_member = An object of {cls} has no field or method '{name}'.
+obj_new_field = {cls} has no field '{name}'. An object's fields are declared in its class and can't be added on the fly.
+assign_method = '{name}' is a method of class {cls}; it can't be overwritten with a value.
+ctor_too_many = {cls} has no init method, so values fill its fields in order — but it has {want} field(s) ({fields}) and you gave {got}.
+no_parent = Class {cls} has no parent, so 'super' has nowhere to go.
+no_method = Parent class {cls} has no method '{name}'.
+not_a_number = The text '{text}' doesn't look like a number.
+remove_missing = The list has no {val} — nothing to remove.
+empty_choice = Can't pick a random item from an empty list.
+too_deep = Recursion is too deep — a function keeps calling itself forever.
+module_unknown = Weathergirl has no module '{name}'. Available: {list}.
+module_not_ready = Module '{name}' isn't ready yet — it's coming in future versions.
+number_too_big = The result is too big (or undefined) for a fractional number — beyond about 1.8 × 10³⁰⁸.
+out_of_memory = Out of memory: the value got far too huge.
+internal = This isn't your fault, it's a bug inside QUEEN itself: {msg}
+
+[hint]
+unknown_char = If it's meant as text, put it in quotes: "..."
+unclosed_string = Add the closing quote {q} at the end of the text.
+mixed_indent = Pick one — 4 spaces is best.
+bad_dedent = Align the line with the start of the block it belongs to.
+unexpected_indent = Remove the spaces at the start of the line.
+unexpected_close = Check bracket pairs or remove the extra one.
+unclosed_bracket = Add the closing {close}.
+bad_number = QUEEN has no 1e5 notation — write 100000. And if it's a name, it can't start with a digit.
+leading_dot = Write fractions with a leading zero: 0.5
+no_chain = Comparisons don't chain: instead of 1 < x < 5 write 1 < x {AND} x < 5
+let_needs_name = For example: {LET} score = 0
+let_needs_eq = Like this: {LET} {name} = ...
+missing_colon = Put ':' at the end of the line with the condition, loop or function.
+expected_block = Add at least one line indented with 4 spaces below this one.
+extra_stuff = Maybe a comma, + or quote is missing?
+expr_cut = Finish the line with a value.
+kw_not_value = If it's a name, pick another, e.g. '{word}_'.
+for_needs_name = Like this: {FOR} item {IN} list:
+for_needs_in = Like this: {FOR} item {IN} list:
+else_without_if = '{kw}' must come right after an '{IF}' block, at the same indent.
+interp_unclosed = If you just need a curly brace, write it twice: {{{{
+not_remembered = Create it first: {LET} {name} = ...
+assign_builtin = Want your own value with that name — {LET} {name} = ...
+need_bool = Compare it with something, e.g.: x > 0  or  x = "yes"
+div_zero = Check the divisor first: {IF} divisor != 0: ...
+not_iterable = To loop over numbers: {FOR} i {IN} {RANGE}(1, 10):
+index_range = Numbering starts at 0: first is [0], last is [{last}].
+text_immutable = Build a new text instead, e.g. with +.
+key_missing = Check first: {k} {IN} dict — or {GET}(dict, {k}, fallback)
+dot_new_key = Add a new field with brackets: {obj}["{name}"] = ...
+obj_new_field = Need a new field? Add it to the class: {name} = initial_value. Need a bag of any keys? Use a dictionary.
+not_a_number = A number looks like: 42, -7, 3.14
+too_deep = Make sure the recursion has a stop condition ({RETURN} before calling again).
+plan_needs_block = Like this:\n       {PLAN} name:\n           {MOVE}: ...\n           {FAIL}: ...
+plan_lost = Add another move, or '{FAIL}:' at the end — what to do if nothing worked.
+rule_storm = Make sure rules don't change what other rules depend on, back and forth.
+resign_outside = To stop a loop use {BREAK}; to report a problem, return a value.
+number_too_big = Whole numbers in QUEEN are unlimited: if you can, compute with them (10 ** 400, not 10.0 ** 400).
+internal = Run with QUEEN_DEBUG=1 to see details.
+needs_use = '{name}' lives in a Weathergirl module. Switch it on at the top of the program: {use} {mod}
+file_not_found = Relative paths start at the folder your program is in. Check first: {EXISTS}(path)
+write_needs_text = Turn a number into text with {TXT}(x); save lists and dictionaries with {SAVE}(path, value).
+save_bad = To save an object, put its fields into a dictionary.
+save_number_key = Use text keys: {TXT}(key).
+field_sees_no_fields = Field defaults can't see each other. Compute it in {INIT}: {SELF}.y = {SELF}.x + 1
+did_you_mean = Did you mean '{s}'?
+yo_hint = Looks like '{s}' — check ё/е.
+maybe_new = If it's a new variable, create it: {LET} {name} = ...
+numeric_text = Looks like a number stored as text (e.g. from '{ASK}'). Convert it: {NUM}(...)
+text_join = To glue a number to text: {TXT}(x), or inside the text: "score: {{x}}"
+list_bool = For a list, usually check: {LEN}(x) > 0
+index_empty = It's completely empty.
+range_hint = For numbers in a row use {RANGE}(from, to).
+
+[note]
+deep_inheritance = Class {cls} inherits {depth} levels deep ({chain}). Allowed, but painful to read. Consider putting what you need into a field (composition) instead of another parent.
+
+[ui]
+error = 💀 Error
+line = line
+autopsy = 🔬 Autopsy — what was in memory at the moment of death:
+autopsy_empty = (memory was empty)
+path = 📜 Path to death:
+main = main program
+from_line = called on line
+interrupted = ⏹  Stopped with Ctrl+C. The Queen retreats.
+game_title = game review of '{name}':
+move_ok = ✓ worked
+move_lost = ✗ failed
+move_unplayed = · not needed
+move_word = move
+line_word = line
+fallback_played = → the way out '{FAIL}:' was played
+returned_false = returned {F}
+resigned = resigned
+tactic_title = tactic '{name}': {state}
+on = on
+off = off
+rule_line = rule {n} (line {line}): {WHEN} {cond} — fired {fired} time(s)
+more_vars = ... and {n} more
+
+[type]
+number = number
+text = text
+bool = boolean
+list = list
+dict = dictionary
+nothing = nothing
+func = function
+game = game
+tactic = tactic
+class = class
+object = object

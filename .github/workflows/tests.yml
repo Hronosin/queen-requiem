@@ -16,3 +16,18 @@ jobs:
         run: uv python install ${{ matrix.python }}
       - name: queen test
         run: uv run --no-project --python ${{ matrix.python }} python ./queen test
+
+  king-base:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cc: gcc
+            san: "-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g -O1"
+          - cc: clang
+            san: "-O2"
+    steps:
+      - uses: actions/checkout@v4
+      - name: KING v1 base layer (${{ matrix.cc }})
+        run: make -C king test CC=${{ matrix.cc }} SAN="${{ matrix.san }}"
