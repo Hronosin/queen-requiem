@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 0.2 (matches implementation `queen` 0.2.0) · Decisions log: [decisions.md](decisions.md)
+**Version:** 0.3 (matches implementation `queen` 0.3.0) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -214,6 +214,10 @@ can't be used as names even in an English program).
 | `move` | `move` | `ход` |
 | `fail` | `fail` | `провал` |
 | `resign` | `resign` | `сдаюсь` |
+| `when` | `when` | `когда` |
+| `tactic` | `tactic` | `тактика` |
+| `enable` | `enable` | `включи` |
+| `disable` | `disable` | `выключи` |
 
 Weathergirl function names are listed in §12. Unlike keywords, they are **not** reserved:
 they are ordinary names that may be shadowed with `let` (§9.2).
@@ -256,6 +260,7 @@ Every value has exactly one of these types:
 | **nothing** | `nothing` | the absence of a value |
 | **function** | user functions and Weathergirl functions | |
 | **game** | the record of a played plan (§8.13) | created only by `plan` |
+| **tactic** | a switchable group of `when` rules (§8.16) | created only by `tactic` |
 
 There is no implicit conversion between types. Conversions are explicit: `number(x)`, `text(x)`.
 
@@ -365,7 +370,7 @@ A program is a sequence of statements. Statements are executed in order, top to 
 
 ### §7.1 Blocks
 
-Compound statements (`if`, `while`, `for`, `repeat`, `func`; `plan` is special, §8.13) end their header with `:` followed by
+Compound statements (`if`, `while`, `for`, `repeat`, `func`, `when`; `plan` and `tactic` are special, §8.13, §8.16) end their header with `:` followed by
 a **block**, which is either:
 
 - a NEWLINE followed by one or more indented statements, or
@@ -565,6 +570,50 @@ Fails the current move on purpose; the optional `reason` (any value) is written 
 review. `resign` MUST appear inside a `move:` block (not inside a function defined there);
 anywhere else it is a compile-time error.
 
+### §8.15 `when`
+
+```
+when condition:
+    <block>
+```
+
+Executing a `when` statement **arms a rule** in the current scope; it does not run the block.
+After **every** statement executed from then on (at any depth), all armed rules are checked in the
+order they were armed: a rule **fires** — its block runs in the scope where it was armed — when its
+condition is true now and was not true at the previous check. A rule therefore fires once each time
+its condition *becomes* true (edge-triggered, like an interrupt), not on every statement while it
+stays true. A condition that is already true when the rule is armed fires at the next check.
+
+- The condition MUST be true/false.
+- While a rule's block runs, rules are not checked; after it, the check repeats until no rule fires.
+  More than 100 such rounds is a runtime error (rules triggering each other forever).
+- A rule's block is not part of the program's flow: `return`, `break`, `continue` and `resign` are
+  compile-time errors inside it.
+- Executing the same `when` statement again in the same scope (e.g. inside a loop) does not create a
+  second rule.
+- A rule armed inside a function call is disarmed when that call ends. Rules armed in the main scope
+  live until the program ends.
+- Errors inside a rule are ordinary runtime errors; the autopsy path shows the rule.
+
+### §8.16 `tactic`, `enable`, `disable`
+
+```
+tactic name:
+    when condition: <block>
+    when condition: <block>
+
+enable name
+disable name
+```
+
+A tactic is a named group of `when` rules (its body MUST contain only `when` statements, at least
+one). Executing the `tactic` statement binds `name`, as by `let`, to a **tactic** value that is
+**disabled**. `enable name` arms all its rules (with fresh state, so conditions already true fire at
+the next check); `disable name` disarms them. Enabling an enabled tactic re-arms it. Using
+`enable`/`disable` on something that is not a tactic is a runtime error. `inspect name` shows each
+rule with its condition and how many times it fired. A tactic created inside a function call is
+disabled when that call ends.
+
 ---
 
 ## §9 Names and scopes
@@ -610,6 +659,7 @@ assignment) change variables of that scope, even after the defining call has fin
 | list | `[` items separated by `, ` `]` |
 | function | `<function name(params)>` |
 | game | `<game name: ✓ move N>` or `<game name: ✗ fail>` |
+| tactic | `<tactic name: on, N × when>` (`off` when disabled) |
 
 ### §10.2 Where these rules apply
 
@@ -711,7 +761,10 @@ with `:` starts a block that ends with an empty line.
 
 ## §14 Not yet (reserved for the future)
 
-Dictionaries / records; watchers and tactics (`when`, §8.13's siblings); goals (`find … where …`); files, graphics and sound modules; a bridge to C
+Dictionaries / records; goals (`find … where …`); **manual memory** — a block where you allocate, read,
+write and free bytes yourself, with the language tracking every block (who allocated, who freed,
+who touched it after) so out-of-bounds, use-after-free and double free are explained errors and
+leaks are reported when the program ends (see decisions log D-017); files, graphics and sound modules; a bridge to C
 libraries and an `unsafe` (`опасно`) block with manual memory; the bytecode KING VM and the BRAIN
 JIT. Behaviour not described in this document is unspecified.
 
@@ -726,8 +779,10 @@ Keywords are written in canonical form; any spelling from a language map may be 
 program     = { NEWLINE | statement } ;
 
 statement   = compound | simple NEWLINE ;
-compound    = if_stmt | while_stmt | for_stmt | repeat_stmt | func_stmt | plan_stmt ;
+compound    = if_stmt | while_stmt | for_stmt | repeat_stmt | func_stmt | plan_stmt
+            | when_stmt | tactic_stmt ;
 simple      = let_stmt | assign | return_stmt | "break" | "continue" | resign_stmt
+            | switch_stmt
             | say_stmt | inspect_stmt | use_stmt | expression ;
 
 block       = ":" ( NEWLINE INDENT statement { statement } DEDENT | statement ) ;
@@ -741,6 +796,9 @@ plan_stmt   = "plan" NAME ":" NEWLINE INDENT
                 { "move" block } "move" block [ "fail" block ]
               DEDENT ;                                (* at least one move *)
 resign_stmt = "resign" [ expression ] ;              (* only inside a move *)
+when_stmt   = "when" expression block ;
+tactic_stmt = "tactic" NAME ":" NEWLINE INDENT when_stmt { when_stmt } DEDENT ;
+switch_stmt = ( "enable" | "disable" ) NAME ;
 
 let_stmt    = "let" NAME "=" expression ;
 assign      = target ( "=" | "+=" | "-=" | "*=" | "/=" ) expression ;

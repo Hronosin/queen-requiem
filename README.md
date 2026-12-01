@@ -14,7 +14,7 @@ The anti–Gold Experience Requiem: you **always** reach the truth of why you di
 
 | Name | What it is | Status |
 |---|---|---|
-| **Queen Requiem** | the language | v0.2 ✅ |
+| **Queen Requiem** | the language | v0.3 ✅ |
 | **KING** | the engine that runs your code | v0: tree-walker ✅ → later a bytecode VM |
 | **Weathergirl** | the standard library | core ✅, `window`/`sound`/`files` later |
 | **identity** | the magnifying glass: shows what any value is made of | ✅ |
@@ -91,6 +91,24 @@ plan get_food:
 inspect get_food      # move 1 ✗ (why), move 2 ✗ returned false, move 3 ✓ ...
 ```
 
+### Watchers and tactics
+
+`when` fires every time its condition *becomes* true — an interrupt, not polling.
+A `tactic` is a named group of rules you switch on and off.
+
+```
+when hp <= 0:
+    say "💀 game over"
+
+tactic careful:
+    when hp < 40 and potions > 0:
+        potions -= 1
+        hp += 30
+
+enable careful        # disable careful to switch it off
+inspect careful       # how many times each rule fired
+```
+
 Loops support `break` and `continue`. Logic: `and`, `or`, `not`, `in`, `not in`.
 Values: `true`, `false`, `nothing`. Numbers: `+ - * / % **`.
 Text: `+` joins, `*` repeats (`"a" * 3` → `aaa`). Lists: `[1, 2, 3]`, `list[0]` (numbering starts at 0, `list[-1]` is the last).
@@ -132,9 +150,10 @@ Show the same program in another language:
 
 1. ~~Core: variables, conditions, loops, functions, teacher-style errors, inspect~~ ✅ v0.1
 2. ~~Plans: moves, fail, resign, game review~~ ✅ v0.2
-3. Watchers and tactics (`when` rules), goals (`find … where …`)
-4. Dictionaries (`{"name": "Hronos"}`), files
-5. `use window` — graphics via raylib, mini-games
-6. KING v1: bytecode and a virtual machine
-7. A bridge to C libraries and an `unsafe` block with manual memory
-8. BRAIN — JIT. Someday. The Queen is patient.
+3. ~~Watchers and tactics: `when`, `tactic`, `enable`/`disable`~~ ✅ v0.3
+4. Goals (`find … where …`)
+5. Dictionaries (`{"name": "Hronos"}`), files
+6. `use window` — graphics via raylib, mini-games
+7. KING v1: bytecode and a virtual machine
+8. Manual memory with a watching allocator (decisions D-017), a bridge to C libraries
+9. BRAIN — JIT. Someday. The Queen is patient.

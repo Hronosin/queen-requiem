@@ -8,7 +8,7 @@ from .errors import QueenError
 from .king import Ctx, make_global_scope, run_source
 from .translate import translate
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 USAGE_RU = """👑 Queen Requiem v{v} — движок KING, библиотека Weathergirl
 

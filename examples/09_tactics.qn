@@ -1,0 +1,30 @@
+# Watchers and tactics: rules that react by themselves.
+# `when` fires each time its condition BECOMES true (like an interrupt, not polling).
+# A `tactic` is a named group of rules you can switch on and off.
+
+let hp = 100
+let potions = 2
+
+when hp <= 0:
+    say "💀 You died. The Queen is disappointed."
+
+tactic careful:
+    when hp < 40 and potions > 0:
+        potions -= 1
+        hp += 30
+        say "🧪 auto-potion! hp is now {hp}, potions left: {potions}"
+    when potions = 0:
+        say "⚠ out of potions, play safe"
+
+func hit(damage):
+    say "💥 -{damage} (hp was {hp})"
+    hp -= damage          # rules are checked right after this line
+
+hit(30)
+enable careful        # from now on the tactic watches
+hit(40)               # 30 -> potion -> 60
+hit(25)               # 35 -> potion -> 65, out of potions
+disable careful
+hit(70)               # nobody saves you now
+
+inspect careful       # how many times each rule fired

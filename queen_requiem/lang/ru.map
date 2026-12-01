@@ -34,6 +34,12 @@ move = ход
 fail = провал
 resign = сдаюсь
 
+# --- наблюдатели и тактики ---
+when = когда
+tactic = тактика
+enable = включи
+disable = выключи
+
 # --- Weathergirl (встроенные функции) ---
 length = длина
 split = разрежь

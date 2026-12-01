@@ -11,9 +11,10 @@ from .errors import QueenError
 from .langs import LANG_CODES, word_for
 from .lexer import lex
 from .parser import parse_tokens
-from .values import Builtin, Func, Game, deep_eq, fmt, is_int, is_num, type_key, type_name
+from .values import Builtin, Func, Game, Tactic, Watcher, deep_eq, fmt, is_int, is_num, type_key, type_name
 
 MAX_DEPTH = 400
+MAX_CASCADE = 100     # rules that keep triggering each other
 sys.setrecursionlimit(max(sys.getrecursionlimit(), 20000))
 
 
@@ -61,6 +62,9 @@ class Ctx:
     def __init__(self, repl=False):
         self.stack = []     # (function name, line it was called from)
         self.repl = repl
+        self.watchers = []  # active `when` rules, in the order they were armed
+        self.known = {}     # (id(node), id(scope)) -> Watcher or Tactic, so loops don't duplicate rules
+        self.in_rule = False
 
 
 def make_global_scope():
@@ -83,6 +87,8 @@ def exec_block(stmts, scope, ctx):
 def exec_stmt(node, scope, ctx):
     try:
         STATEMENTS[node.kind](node, scope, ctx)
+        if ctx.watchers and not ctx.in_rule:
+            check_rules(ctx)
     except QueenError as e:
         if e.scope is None:          # the moment of death: remember what was in memory
             e.scope = scope
@@ -218,6 +224,100 @@ def s_plan(node, scope, ctx):
         exec_block(node.fallback, scope, ctx)
 
 
+# --- watchers (`when`) and tactics -------------------------------------------------
+
+def rule_label(w):
+    from .langs import word_for
+    when = word_for("when", errors.LANG)
+    return f"{w.tactic.name}: {when}" if w.tactic else when
+
+
+def check_rules(ctx):
+    """Called after every statement. A rule fires when its condition goes from false to true."""
+    ctx.in_rule = True
+    try:
+        for _ in range(MAX_CASCADE):
+            fired = False
+            for w in list(ctx.watchers):
+                if w not in ctx.watchers:          # switched off by another rule meanwhile
+                    continue
+                try:
+                    now = need_bool(ev(w.node.cond, w.scope, ctx), w.node.cond)
+                except QueenError as e:
+                    if e.scope is None:
+                        e.scope, e.stack = w.scope, list(ctx.stack)
+                    raise
+                if now and not w.last:
+                    w.last = True
+                    w.fired += 1
+                    fired = True
+                    ctx.stack.append((rule_label(w), w.node.line))
+                    try:
+                        exec_block(w.node.body, w.scope, ctx)
+                    finally:
+                        ctx.stack.pop()
+                else:
+                    w.last = now
+            if not fired:
+                return
+        w = ctx.watchers[0] if ctx.watchers else None
+        raise QueenError("rule_storm", w.node.line if w else None, w.node.col if w else None, n=MAX_CASCADE)
+    finally:
+        ctx.in_rule = False
+
+
+def arm(w, ctx):
+    w.last = False                    # already true right now? then it fires on the next check
+    if w not in ctx.watchers:
+        ctx.watchers.append(w)
+
+
+def s_when(node, scope, ctx):
+    key = (id(node), id(scope))
+    w = ctx.known.get(key)
+    if w is None or w.scope is not scope:
+        w = Watcher(node, scope)
+        ctx.known[key] = w
+        arm(w, ctx)                   # executing the same `when` again (in a loop) keeps the rule as is
+
+
+def s_tactic(node, scope, ctx):
+    key = (id(node), id(scope))
+    t = ctx.known.get(key)
+    if t is None or t.scope is not scope:
+        t = Tactic(node.name, node.line, scope)
+        t.rules = [Watcher(r, scope, t) for r in node.rules]
+        ctx.known[key] = t
+    scope.vars[node.name] = t         # starts disabled: `enable name` to switch it on
+
+
+def s_switch(node, scope, ctx):
+    owner = scope.find(node.name)
+    if owner is None:
+        raise err("not_found", node.name_tok_node, hints=name_hints(node.name, scope), name=node.name)
+    t = owner.vars[node.name]
+    if not isinstance(t, Tactic):
+        raise err("not_a_tactic", node, name=node.name, type=type_name(t))
+    if node.on:
+        t.active = True
+        for w in t.rules:
+            arm(w, ctx)
+    else:
+        t.active = False
+        ctx.watchers = [w for w in ctx.watchers if w.tactic is not t]
+
+
+def forget_rules(scope, ctx):
+    """A function call ended: its local rules and tactics die with it."""
+    if any(w.scope is scope for w in ctx.watchers):
+        for w in ctx.watchers:
+            if w.scope is scope and w.tactic:
+                w.tactic.active = False
+        ctx.watchers = [w for w in ctx.watchers if w.scope is not scope]
+    for key in [k for k in ctx.known if k[1] == id(scope)]:
+        del ctx.known[key]
+
+
 def s_resign(node, scope, ctx):
     raise ResignSignal(None if node.reason is None else ev(node.reason, scope, ctx))
 
@@ -263,6 +363,7 @@ STATEMENTS = {
     "Repeat": s_repeat, "Func": s_func, "Return": s_return, "Break": s_break,
     "Continue": s_continue, "Say": s_say, "Inspect": s_inspect, "Use": s_use,
     "ExprStmt": s_expr, "Plan": s_plan, "Resign": s_resign,
+    "When": s_when, "Tactic": s_tactic, "Switch": s_switch,
 }
 
 
@@ -458,6 +559,7 @@ def call_value(f, args, node, fname, ctx):
             return r.value
         finally:
             ctx.stack.pop()
+            forget_rules(local, ctx)
         return None
     raise err("not_callable", node, name=fname, type=type_name(f))
 

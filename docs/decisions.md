@@ -129,3 +129,56 @@ separate try/catch.
 Проваленные ходы **не** откатываются (просто и честно; откат может появиться позже как явная фича). Без блока
 `провал:` проигранный план — ошибка с разбором партии внутри. Планы — единственная обработка ошибок, отдельного
 try/catch нет.
+
+### D-015 — `when` is edge-triggered and checked after every statement · `когда` срабатывает по фронту и проверяется после каждой команды (2026-12-01)
+
+**EN.** A rule fires when its condition *becomes* true, not while it stays true — like a hardware interrupt,
+not polling, and it can't spam. Rules are checked after every statement (simple and predictable; fast enough
+for v0). An already-true condition fires right after arming. A rule's block is not part of the program's flow,
+so `return`/`break`/`continue`/`resign` are forbidden inside. Re-running the same `when` doesn't duplicate it.
+Rules die with the function call that armed them. Endless cascades stop after 100 rounds with an error.
+**RU.** Правило срабатывает, когда условие *становится* истинным, а не пока оно истинно — как аппаратное
+прерывание, а не опрос, и спамить оно не может. Правила проверяются после каждой команды (просто и предсказуемо;
+для v0 достаточно быстро). Уже истинное условие срабатывает сразу после взвода. Блок правила — не часть хода
+программы, поэтому `верни`/`хватит`/`дальше`/`сдаюсь` внутри запрещены. Повторный `когда` не дублирует правило.
+Правила умирают вместе с вызовом функции, который их взвёл. Бесконечные каскады останавливаются после 100 кругов.
+
+### D-016 — Tactics start disabled · Тактики создаются выключенными (2026-12-01)
+
+**EN.** A plain `when` is "define and forget" and is armed immediately. A `tactic` exists to be switched, so it is
+created **off** and turned on with `enable`. Enabling re-arms with fresh state. `inspect` shows how often each rule
+fired — the tactic's version of the game review (D-013: all magic must be reviewable).
+**RU.** Обычный `когда` — «объявил и забыл», он взводится сразу. `тактика` существует, чтобы её переключали,
+поэтому создаётся **выключенной** и включается через `включи`. Включение перевзводит правила с чистого листа.
+`лупа` показывает, сколько раз сработало каждое правило — тактическая версия разбора партии (D-013: любая магия
+должна быть разбираемой).
+
+### D-017 — Manual memory: planned, not now · Ручная память: в планах, не сейчас (2026-12-01)
+
+**EN.** By default memory is automatic. Planned: a block (name TBD: `by hand` / `руками`, `unsafe` / `опасно`, or
+a chess word with real meaning) where you `allocate`, `read`, `write` and `free` bytes yourself. Because the
+allocator is ours, the language tracks every block — who allocated it, who freed it, who touched it after — so
+out-of-bounds, use-after-free and double free are teacher errors with an autopsy, leaks are grumbled about at the
+end of the program, `inspect` shows a hex dump, and memory errors inside a plan's move just fail the move.
+While KING is in Python this is a simulated byte heap; when KING moves to C it becomes real memory, and the
+checks become a debug mode (fast and dangerous in release, watched byte by byte in debug). Deferred because it
+doesn't affect the core and the core still lacks dictionaries and files.
+**RU.** По умолчанию память автоматическая. В планах — блок (название не выбрано: `by hand` / `руками`,
+`unsafe` / `опасно` или шахматное слово с честным смыслом), где ты сам делаешь `allocate`, `read`, `write` и
+`free`. Раз аллокатор наш, язык следит за каждым блоком — кто выделил, кто освободил, кто полез после, — так что
+выход за границу, чтение после освобождения и двойное освобождение — учительские ошибки со вскрытием, на утечки
+язык ворчит в конце программы, `лупа` показывает hex-дамп, а ошибка памяти внутри хода плана просто проваливает
+ход. Пока KING на Python, это симуляция байтовой кучи; когда KING переедет на C, память станет настоящей, а
+проверки — отладочным режимом (в релизе быстро и опасно, в отладке — слежка за каждым байтом). Отложено, потому
+что на ядро не влияет, а в ядре ещё нет словарей и файлов.
+
+### D-018 — A chimera on purpose · Химера — это нормально (2026-12-01)
+
+**EN.** QR borrows freely: Python's indentation, Lua's simplicity, Prolog/SQL-style goals, event rules like
+hardware interrupts, C-style manual memory, chess vocabulary. That's fine and fun. What keeps the chimera one
+animal is the character: freedom + honest review. Every new feature must answer "how does the user see what
+happened?" (game review, rule counters, autopsy, hex dump).
+**RU.** QR свободно заимствует: отступы из Python, простоту Lua, цели в духе Prolog/SQL, правила-события как
+аппаратные прерывания, ручную память как в C, шахматный словарь. Это нормально и весело. Химеру делает одним
+зверем характер: свобода + честный разбор. Каждая новая фича должна отвечать на вопрос «как пользователь увидит,
+что произошло?» (разбор партии, счётчики правил, вскрытие, hex-дамп).

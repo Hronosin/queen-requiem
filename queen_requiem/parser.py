@@ -141,6 +141,10 @@ class Parser:
                 return self.func_statement()
             if v == "plan":
                 return self.plan_statement()
+            if v == "when":
+                return self.when_statement()
+            if v == "tactic":
+                return self.tactic_statement()
             if v == "else":
                 self.fail("else_without_if", tok, kw=tok.raw)
             if v in ("move", "fail"):
@@ -168,6 +172,11 @@ class Parser:
                     self.fail("resign_outside", tok, kw=tok.raw)
                 self.next()
                 node = Node("Resign", tok, reason=None if self.at_end() else self.expression())
+            elif v in ("enable", "disable"):
+                self.next()
+                name = self.expect_name("switch_needs_name", kw=tok.raw)
+                node = Node("Switch", tok, name=name.value, on=(v == "enable"),
+                            name_tok_node=Node("Name", name, name=name.value))
             elif v == "say":
                 self.next()
                 node = Node("Say", tok, args=[] if self.at_end() else self.expr_list())
@@ -223,6 +232,49 @@ class Parser:
             self.loop_depth = saved_loop
             self.move_depth = saved_move
         return Node("Func", tok, name=name.value, params=params, body=body)
+
+    def when_statement(self):
+        """when condition: block — a rule that fires each time the condition BECOMES true."""
+        tok = self.next()
+        start = self.pos
+        cond = self.expression()
+        text = " ".join(t.raw for t in self.toks[start:self.pos])
+        # a rule is not part of the program's flow: no return/break/continue/resign inside
+        saved = (self.func_depth, self.loop_depth, self.move_depth)
+        self.func_depth = self.loop_depth = self.move_depth = 0
+        try:
+            body = self.block()
+        finally:
+            self.func_depth, self.loop_depth, self.move_depth = saved
+        return Node("When", tok, cond=cond, cond_text=text, body=body)
+
+    def tactic_statement(self):
+        """tactic name: a switchable group of when-rules (starts disabled)."""
+        tok = self.next()
+        name = self.expect_name("tactic_needs_name", kw=tok.raw)
+        if not self.is_op(":"):
+            self.fail("missing_colon", self.peek())
+        self.next()
+        if self.peek().kind != "NEWLINE":
+            self.fail("tactic_needs_block", self.peek())
+        self.next()
+        if self.peek().kind != "INDENT":
+            self.fail("tactic_needs_block", self.peek())
+        self.next()
+        rules = []
+        while self.peek().kind not in ("DEDENT", "EOF"):
+            t = self.peek()
+            if t.kind == "NEWLINE":
+                self.next()
+                continue
+            if not self.is_kw("when"):
+                self.fail("tactic_bad_line", t, got=t.raw or "?")
+            rules.append(self.when_statement())
+        if self.peek().kind == "DEDENT":
+            self.next()
+        if not rules:
+            self.fail("tactic_needs_rule", tok, name=name.value)
+        return Node("Tactic", tok, name=name.value, rules=rules)
 
     def plan_statement(self):
         """plan name:

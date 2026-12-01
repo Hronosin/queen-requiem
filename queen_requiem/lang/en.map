@@ -33,6 +33,12 @@ move = move
 fail = fail
 resign = resign
 
+# --- watchers and tactics ---
+when = when
+tactic = tactic
+enable = enable
+disable = disable
+
 # --- Weathergirl (built-in functions) ---
 length = length | len
 split = split

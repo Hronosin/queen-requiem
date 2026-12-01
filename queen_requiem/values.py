@@ -27,6 +27,26 @@ class Game:
         return None
 
 
+class Watcher:
+    """One `when` rule, alive in a particular scope."""
+    def __init__(self, node, scope, tactic=None):
+        self.node = node
+        self.scope = scope
+        self.tactic = tactic
+        self.last = False      # was the condition true at the previous check?
+        self.fired = 0
+
+
+class Tactic:
+    """A named, switchable group of `when` rules."""
+    def __init__(self, name, line, scope):
+        self.name = name
+        self.line = line
+        self.scope = scope
+        self.rules = []        # Watchers
+        self.active = False
+
+
 class Builtin:
     def __init__(self, name, fn, min_args, max_args):
         self.name = name
@@ -51,6 +71,7 @@ TYPE_NAMES = {
     "nothing": ("ничего", "nothing"),
     "func": ("функция", "function"),
     "game": ("партия", "game"),
+    "tactic": ("тактика", "tactic"),
 }
 
 
@@ -67,6 +88,8 @@ def type_key(v):
         return "list"
     if isinstance(v, Game):
         return "game"
+    if isinstance(v, Tactic):
+        return "tactic"
     return "func"
 
 
@@ -120,6 +143,9 @@ def fmt(v, nested=False, _depth=0):
         else:
             state = "✗ " + word_for("fail", lang)
         return f"<{tn('game', lang)} {v.name}: {state}>"
+    if isinstance(v, Tactic):
+        state = ("вкл" if v.active else "выкл") if lang == "ru" else ("on" if v.active else "off")
+        return f"<{tn('tactic', lang)} {v.name}: {state}, {len(v.rules)} × {word_for('when', lang)}>"
     return str(v)
 
 

@@ -4,7 +4,7 @@ import struct
 from decimal import Decimal
 
 from . import errors
-from .values import Builtin, Func, Game, fmt, is_num, type_name
+from .values import Builtin, Func, Game, Tactic, fmt, is_num, type_name
 
 def review_lines(game):
     """The game review of a plan: one line per move, plus the way out if it was played."""
@@ -102,6 +102,13 @@ def inspect(v):
         L.append("   " + errors.fill(errors.t(errors.UI, "game_title"), {"name": v.name}))
         for line in review_lines(v):
             L.append("   " + line)
+
+    elif isinstance(v, Tactic):
+        state = errors.t(errors.UI, "on" if v.active else "off")
+        L.append("   " + errors.fill(errors.t(errors.UI, "tactic_title"), {"name": v.name, "state": state}))
+        for i, w in enumerate(v.rules, 1):
+            L.append("   " + errors.fill(errors.t(errors.UI, "rule_line"),
+                                         {"n": i, "line": w.node.line, "cond": w.node.cond_text, "fired": w.fired}))
 
     elif isinstance(v, Builtin):
         L.append("   " + ("встроенная функция из Weathergirl" if ru else "built-in function from Weathergirl"))

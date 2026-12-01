@@ -91,6 +91,18 @@ MSG = {
     "resign_outside": ("«{kw}» можно сказать только внутри хода плана.", "'{kw}' only works inside a plan's move."),
     "plan_lost": ("Все ходы плана «{name}» провалились, а запасного выхода («{FAIL}:») нет. Разбор партии:",
                   "Every move of plan '{name}' failed, and there's no way out ('{FAIL}:'). Game review:"),
+    "tactic_needs_name": ("После «{kw}» нужно имя тактики — по нему её включают и выключают.",
+                          "After '{kw}' there must be a tactic name — it's used to switch it on and off."),
+    "tactic_needs_block": ("У тактики должен быть блок с правилами «{WHEN}» на следующих строках, с отступом.",
+                           "A tactic needs a block of '{WHEN}' rules on the following lines, indented."),
+    "tactic_bad_line": ("Внутри тактики могут быть только правила «{WHEN}», а тут «{got}».",
+                        "Inside a tactic there can only be '{WHEN}' rules, got '{got}'."),
+    "tactic_needs_rule": ("В тактике «{name}» нет ни одного правила.", "Tactic '{name}' has no rules."),
+    "switch_needs_name": ("После «{kw}» нужно имя тактики.", "After '{kw}' there must be a tactic name."),
+    "not_a_tactic": ("«{name}» — это {type}, а включать и выключать можно только тактику.",
+                     "'{name}' is a {type}; only a tactic can be enabled or disabled."),
+    "rule_storm": ("Правила «{WHEN}» срабатывают друг от друга по кругу — после {n} кругов я остановилась.",
+                   "'{WHEN}' rules keep triggering each other — I stopped after {n} rounds."),
     "use_needs_name": ("После «{kw}» нужно имя модуля.", "After '{kw}' there must be a module name."),
 
     # --- runtime ---
@@ -191,6 +203,8 @@ HINT = {
                          "Like this:\n       {PLAN} name:\n           {MOVE}: ...\n           {FAIL}: ..."),
     "plan_lost": ("Добавь ещё ход или «{FAIL}:» в конце плана — что делать, если ничего не вышло.",
                   "Add another move, or '{FAIL}:' at the end — what to do if nothing worked."),
+    "rule_storm": ("Проверь, что правило не меняет то, от чего зависит другое правило, и наоборот.",
+                   "Make sure rules don't change what other rules depend on, back and forth."),
     "resign_outside": ("Чтобы просто остановить цикл — {BREAK}; чтобы сообщить об ошибке — верни значение.",
                        "To stop a loop use {BREAK}; to report a problem, return a value."),
     "internal": ("Запусти с QUEEN_DEBUG=1, чтобы увидеть подробности.",
@@ -228,6 +242,11 @@ UI = {
     "fallback_played": ("→ сыгран запасной выход «{FAIL}:»", "→ the way out '{FAIL}:' was played"),
     "returned_false": ("вернул {F}", "returned {F}"),
     "resigned": ("сдался", "resigned"),
+    "tactic_title": ("тактика «{name}»: {state}", "tactic '{name}': {state}"),
+    "on": ("включена", "on"),
+    "off": ("выключена", "off"),
+    "rule_line": ("правило {n} (строка {line}): {WHEN} {cond} — сработало раз: {fired}",
+                  "rule {n} (line {line}): {WHEN} {cond} — fired {fired} time(s)"),
     "more_vars": ("... и ещё {n}", "... and {n} more"),
 }
 
@@ -252,7 +271,7 @@ def keyword_params():
         "RANGE": word_for("range", code), "NUM": word_for("number", code),
         "TXT": word_for("text", code), "LEN": word_for("length", code),
         "PLAN": word_for("plan", code), "MOVE": word_for("move", code), "FAIL": word_for("fail", code),
-        "BREAK": word_for("break", code),
+        "BREAK": word_for("break", code), "WHEN": word_for("when", code),
     }
 
 
