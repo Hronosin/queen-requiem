@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Queen Requiem</title>
+  <g fill="#000000">
+    <rect x="111.7" y="52" width="22" height="52" rx="5"/>
+    <rect x="111.7" y="408" width="22" height="52" rx="5"/>
+    <rect x="52" y="111.7" width="52" height="22" rx="5"/>
+    <rect x="408" y="111.7" width="52" height="22" rx="5"/>
+    <rect x="165.0" y="52" width="22" height="52" rx="5"/>
+    <rect x="165.0" y="408" width="22" height="52" rx="5"/>
+    <rect x="52" y="165.0" width="52" height="22" rx="5"/>
+    <rect x="408" y="165.0" width="52" height="22" rx="5"/>
+    <rect x="218.3" y="52" width="22" height="52" rx="5"/>
+    <rect x="218.3" y="408" width="22" height="52" rx="5"/>
+    <rect x="52" y="218.3" width="52" height="22" rx="5"/>
+    <rect x="408" y="218.3" width="52" height="22" rx="5"/>
+    <rect x="271.7" y="52" width="22" height="52" rx="5"/>
+    <rect x="271.7" y="408" width="22" height="52" rx="5"/>
+    <rect x="52" y="271.7" width="52" height="22" rx="5"/>
+    <rect x="408" y="271.7" width="52" height="22" rx="5"/>
+    <rect x="325.0" y="52" width="22" height="52" rx="5"/>
+    <rect x="325.0" y="408" width="22" height="52" rx="5"/>
+    <rect x="52" y="325.0" width="52" height="22" rx="5"/>
+    <rect x="408" y="325.0" width="52" height="22" rx="5"/>
+    <rect x="378.3" y="52" width="22" height="52" rx="5"/>
+    <rect x="378.3" y="408" width="22" height="52" rx="5"/>
+    <rect x="52" y="378.3" width="52" height="22" rx="5"/>
+    <rect x="408" y="378.3" width="52" height="22" rx="5"/>
+  </g>
+  <rect x="88" y="88" width="336" height="336" rx="40" fill="#000000"/>
+  <rect x="104" y="104" width="304" height="304" rx="28" fill="#ffffff"/>
+  <!-- front end: reads your code -->
+  <rect x="136" y="132" width="240" height="40" rx="8" fill="#ffffff"/>
+  <rect x="148" y="142" width="64" height="20" rx="4" fill="#000000"/>
+  <rect x="224" y="142" width="64" height="20" rx="4" fill="#000000"/>
+  <rect x="300" y="142" width="64" height="20" rx="4" fill="#ffffff" stroke="#000000" stroke-width="3"/>
+  <!-- traces down to the core -->
+  <g stroke="#000000" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M180 172 V200"/><path d="M256 172 V184"/><path d="M332 172 V200"/>
+  </g>
+  <!-- KING / VMOON: the crown-shaped core -->
+  <polygon points="150,322 150,214 203,262 256,190 309,262 362,214 362,322" fill="#ffffff" stroke-linejoin="round"/>
+  <polygon points="160,312 160,236 203,274 256,214 309,274 352,236 352,312" fill="#000000"/>
+  <rect x="196" y="262" width="120" height="34" rx="6" fill="#000000"/>
+  <circle cx="150" cy="214" r="11" fill="#000000"/>
+  <circle cx="256" cy="190" r="13" fill="#000000"/>
+  <circle cx="362" cy="214" r="11" fill="#000000"/>
+  <!-- Weathergirl: the library -->
+  <rect x="136" y="338" width="240" height="40" rx="8" fill="#ffffff"/>
+  <rect x="148" y="348" width="44" height="20" rx="4" fill="#000000"/>
+  <rect x="202" y="348" width="44" height="20" rx="4" fill="#000000"/>
+  <rect x="256" y="348" width="44" height="20" rx="4" fill="#ffffff" stroke="#000000" stroke-width="3"/>
+  <rect x="310" y="348" width="54" height="20" rx="4" fill="#000000"/>
+  <g stroke="#000000" stroke-width="5" stroke-linecap="round"><path d="M206 322 V338"/><path d="M306 322 V338"/></g>
+</svg>

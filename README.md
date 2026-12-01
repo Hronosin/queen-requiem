@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo/logo.svg" width="160" alt="Queen Requiem logo"></p>
+
 # 👑 Queen Requiem
 
 **Languages:** [English](README.md) · [Русский](README.ru.md) · 📜 Specification: [EN](docs/spec.en.md) · [RU](docs/spec.ru.md)
