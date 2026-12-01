@@ -47,6 +47,46 @@ class Tactic:
         self.active = False
 
 
+class ClassV:
+    """A class: an ordered list of fields with default expressions, and methods."""
+    def __init__(self, name, parent, line, scope):
+        self.name = name
+        self.parent = parent
+        self.line = line
+        self.scope = scope
+        self.fields = []        # (name, default expression node, scope to evaluate it in), parent's first
+        self.methods = {}       # own methods: name -> Func
+
+    def chain(self):
+        c = self
+        while c is not None:
+            yield c
+            c = c.parent
+
+    def find_method(self, name):
+        for c in self.chain():
+            if name in c.methods:
+                return c.methods[name], c
+        return None, None
+
+    def field_names(self):
+        return [f[0] for f in self.fields]
+
+
+class Instance:
+    """An object: a fixed set of fields (declared by its class) plus the class's methods."""
+    def __init__(self, cls):
+        self.cls = cls
+        self.fields = {}
+
+
+class BoundMethod:
+    def __init__(self, func, obj, owner):
+        self.func = func
+        self.obj = obj
+        self.owner = owner      # the class where the method was found (for `super`)
+
+
 class Builtin:
     def __init__(self, name, fn, min_args, max_args):
         self.name = name
@@ -73,6 +113,8 @@ TYPE_NAMES = {
     "func": ("функция", "function"),
     "game": ("партия", "game"),
     "tactic": ("тактика", "tactic"),
+    "class": ("класс", "class"),
+    "object": ("объект", "object"),
 }
 
 
@@ -93,6 +135,10 @@ def type_key(v):
         return "game"
     if isinstance(v, Tactic):
         return "tactic"
+    if isinstance(v, ClassV):
+        return "class"
+    if isinstance(v, Instance):
+        return "object"
     return "func"
 
 
@@ -103,6 +149,8 @@ def tn(key, lang=None):
 
 
 def type_name(v, lang=None):
+    if isinstance(v, Instance):
+        return v.cls.name          # an object's type is its class
     return tn(type_key(v), lang)
 
 
@@ -148,6 +196,13 @@ def fmt(v, nested=False, _depth=0):
         else:
             state = "✗ " + word_for("fail", lang)
         return f"<{tn('game', lang)} {v.name}: {state}>"
+    if isinstance(v, Instance):
+        inner = ", ".join(f"{k}: {fmt(x, True, _depth + 1)}" for k, x in v.fields.items())
+        return f"{v.cls.name}{{{inner}}}"
+    if isinstance(v, ClassV):
+        return f"<{tn('class', lang)} {v.name}>"
+    if isinstance(v, BoundMethod):
+        return f"<{tn('func', lang)} {v.owner.name}.{v.func.name}({', '.join(v.func.params)})>"
     if isinstance(v, Tactic):
         state = ("вкл" if v.active else "выкл") if lang == "ru" else ("on" if v.active else "off")
         return f"<{tn('tactic', lang)} {v.name}: {state}, {len(v.rules)} × {word_for('when', lang)}>"

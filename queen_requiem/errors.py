@@ -5,6 +5,7 @@ import os
 import sys
 
 LANG = "ru"      # language of messages for the human (errors, inspect); set by the runner
+QUIET = False    # silence the Queen's advice notes (--quiet / QUEEN_QUIET=1)
 DISPLAY = "en"   # language the program itself speaks (true/false/nothing, type names); set by the runner
 
 
@@ -108,6 +109,19 @@ MSG = {
     "dot_needs_name": ("После точки нужно имя поля.", "A field name is needed after the dot."),
     "dot_keyword": ("«{word}» — служебное слово, через точку его не достать. Пиши через скобки: x[\"{word}\"]",
                     "'{word}' is a keyword and can't follow a dot. Use brackets: x[\"{word}\"]"),
+    "class_needs_name": ("После «{kw}» нужно имя класса.", "After '{kw}' there must be a class name."),
+    "class_parent_needs_name": ("В скобках после имени класса нужно имя класса-родителя.",
+                                "The brackets after a class name must contain the parent class name."),
+    "class_needs_block": ("У класса должен быть блок с полями и методами на следующих строках, с отступом.",
+                          "A class needs a block of fields and methods on the following lines, indented."),
+    "class_bad_line": ("Внутри класса могут быть только поля (имя = значение) и методы ({FUNC}), а тут «{got}».",
+                       "Inside a class there can only be fields (name = value) and methods ({FUNC}), got '{got}'."),
+    "field_needs_name": ("Тут нужно имя поля.", "A field name is needed here."),
+    "class_clash": ("«{name}» в классе {cls} объявлено дважды (или и как поле, и как метод).",
+                    "'{name}' is declared twice in class {cls} (or both as a field and a method)."),
+    "self_outside": ("«{kw}» имеет смысл только внутри метода класса.", "'{kw}' only makes sense inside a class method."),
+    "super_needs_dot": ("После «{kw}» нужна точка и имя метода родителя: {kw}.метод(...)",
+                        "'{kw}' must be followed by a dot and a parent method name: {kw}.method(...)"),
     "use_needs_name": ("После «{kw}» нужно имя модуля.", "After '{kw}' there must be a module name."),
 
     # --- runtime ---
@@ -154,6 +168,18 @@ MSG = {
     "bad_key": ("Ключом словаря может быть только текст или число, а тут {type}.",
                 "A dictionary key can only be text or a number, got {type}."),
     "dup_key": ("Ключ {k} встречается в словаре дважды.", "The key {k} appears twice in the dictionary."),
+    "not_a_class": ("Родителем может быть только класс, а «{name}» — это {type}.",
+                    "Only a class can be a parent, but '{name}' is a {type}."),
+    "no_member": ("У объекта {cls} нет поля или метода «{name}».", "An object of {cls} has no field or method '{name}'."),
+    "obj_new_field": ("У {cls} нет поля «{name}». Поля объекта объявляются в классе — на лету их не добавить.",
+                      "{cls} has no field '{name}'. An object's fields are declared in its class and can't be added on the fly."),
+    "assign_method": ("«{name}» — метод класса {cls}, его нельзя перезаписать значением.",
+                      "'{name}' is a method of class {cls}; it can't be overwritten with a value."),
+    "ctor_too_many": ("У {cls} нет метода init, поэтому значения раскладываются по полям по порядку, а полей всего {want} ({fields}), значений же {got}.",
+                      "{cls} has no init method, so values fill its fields in order — but it has {want} field(s) ({fields}) and you gave {got}."),
+    "no_parent": ("У класса {cls} нет родителя, поэтому «родитель» тут не к кому обратить.",
+                  "Class {cls} has no parent, so 'super' has nowhere to go."),
+    "no_method": ("У родительского класса {cls} нет метода «{name}».", "Parent class {cls} has no method '{name}'."),
     "not_a_number": ("Текст «{text}» не похож на число.", "The text '{text}' doesn't look like a number."),
     "remove_missing": ("В списке нет значения {val} — убирать нечего.",
                        "The list has no {val} — nothing to remove."),
@@ -213,6 +239,8 @@ HINT = {
                     "Check first: {k} {IN} dict — or {GET}(dict, {k}, fallback)"),
     "dot_new_key": ("Новое поле добавляется через скобки: {obj}[\"{name}\"] = ...",
                     "Add a new field with brackets: {obj}[\"{name}\"] = ..."),
+    "obj_new_field": ("Нужно новое поле — допиши его в класс: {name} = начальное_значение. Нужен мешок с любыми ключами — возьми словарь.",
+                      "Need a new field? Add it to the class: {name} = initial_value. Need a bag of any keys? Use a dictionary."),
     "not_a_number": ("Число выглядит так: 42, -7, 3.14 или 3,14", "A number looks like: 42, -7, 3.14"),
     "too_deep": ("Проверь, что у рекурсии есть условие остановки ({RETURN} раньше нового вызова).",
                  "Make sure the recursion has a stop condition ({RETURN} before calling again)."),
@@ -238,6 +266,13 @@ HINT = {
     "list_bool": ("Для списка обычно проверяют длину: {LEN}(x) > 0", "For a list, usually check: {LEN}(x) > 0"),
     "index_empty": ("Он вообще пустой.", "It's completely empty."),
     "range_hint": ("Для чисел подряд есть {RANGE}(от, до).", "For numbers in a row use {RANGE}(from, to)."),
+}
+
+NOTES = {
+    "deep_inheritance": ("Класс {cls} наследуется на {depth} уровня в глубину ({chain}). Так можно, но читать это будет больно. "
+                         "Подумай, не проще ли положить нужное в поле (композиция) вместо ещё одного родителя.",
+                         "Class {cls} inherits {depth} levels deep ({chain}). Allowed, but painful to read. "
+                         "Consider putting what you need into a field (composition) instead of another parent."),
 }
 
 UI = {
@@ -289,6 +324,7 @@ def keyword_params():
         "TXT": word_for("text", code), "LEN": word_for("length", code),
         "PLAN": word_for("plan", code), "MOVE": word_for("move", code), "FAIL": word_for("fail", code),
         "BREAK": word_for("break", code), "WHEN": word_for("when", code), "GET": word_for("get", code),
+        "FUNC": word_for("func", code),
     }
 
 
@@ -296,6 +332,20 @@ def fill(template, params):
     p = _Safe(keyword_params())
     p.update(params)
     return template.format_map(p)
+
+
+_noted = set()
+
+
+def note(key, line, **params):
+    """Advice, not an error: the Queen grumbles once and lets you carry on."""
+    if QUIET or (key, line) in _noted:
+        return
+    _noted.add((key, line))
+    head = "🤔 Совет королевы" if LANG == "ru" else "🤔 The Queen's advice"
+    where = f" ({t(UI, 'line')} {line})" if line else ""
+    color = sys.stderr.isatty() and not os.environ.get("NO_COLOR")
+    print(_color("35", f"{head}{where}: " + fill(t(NOTES, key), params), color), file=sys.stderr, flush=True)
 
 
 def short_message(err, same_line=None):

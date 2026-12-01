@@ -27,6 +27,7 @@ class Parser:
         self.func_depth = 0
         self.loop_depth = 0
         self.move_depth = 0
+        self.in_method = False
 
     # --- helpers ---
     def peek(self, k=0):
@@ -147,6 +148,8 @@ class Parser:
                 return self.plan_statement()
             if v == "when":
                 return self.when_statement()
+            if v == "class":
+                return self.class_statement()
             if v == "tactic":
                 return self.tactic_statement()
             if v == "else":
@@ -237,6 +240,59 @@ class Parser:
             self.move_depth = saved_move
         return Node("Func", tok, name=name.value, params=params, body=body)
 
+    def class_statement(self):
+        """class Name [(Parent)]:  fields (name = default) and methods (func ...)."""
+        tok = self.next()
+        name = self.expect_name("class_needs_name", kw=tok.raw)
+        parent = parent_tok = None
+        if self.is_op("("):
+            self.next()
+            parent_tok = self.expect_name("class_parent_needs_name")
+            parent = parent_tok.value
+            self.expect_close(")")
+        if not self.is_op(":"):
+            self.fail("missing_colon", self.peek())
+        self.next()
+        if self.peek().kind != "NEWLINE" or self.peek(1).kind != "INDENT":
+            self.fail("class_needs_block", self.peek())
+        self.next()
+        self.next()
+        fields, methods, seen = [], [], {}
+        while self.peek().kind not in ("DEDENT", "EOF"):
+            t = self.peek()
+            if t.kind == "NEWLINE":
+                self.next()
+                continue
+            if self.is_kw("func"):
+                saved, self.in_method = self.in_method, True
+                try:
+                    m = self.func_statement()
+                finally:
+                    self.in_method = saved
+                member, mtok = m.name, t
+                methods.append(m)
+            elif self.is_kw("let") or (t.kind == "NAME" and self.is_op("=", 1)):
+                if self.is_kw("let"):
+                    self.next()
+                mtok = self.expect_name("field_needs_name")
+                if not self.is_op("="):
+                    self.fail("let_needs_eq", self.peek(), name=mtok.value)
+                self.next()
+                value = self.expression()
+                self.end_statement()
+                member = mtok.value
+                fields.append(Node("Field", mtok, name=member, value=value))
+            else:
+                self.fail("class_bad_line", t, got=t.raw or "?")
+            if member in seen:
+                self.fail("class_clash", mtok, name=member, cls=name.value)
+            seen[member] = True
+        if self.peek().kind == "DEDENT":
+            self.next()
+        return Node("Class", tok, name=name.value, parent=parent,
+                    parent_node=Node("Name", parent_tok, name=parent) if parent_tok else None,
+                    fields=fields, methods=methods)
+
     def when_statement(self):
         """when condition: block — a rule that fires each time the condition BECOMES true."""
         tok = self.next()
@@ -326,7 +382,7 @@ class Parser:
     def simple_statement(self):
         start = self.pos
         tok = self.peek()
-        if tok.kind == "NAME":
+        if tok.kind == "NAME" or self.is_kw("self"):       # possible assignment target
             target = self.postfix()
             op = self.peek()
             if op.kind == "OP" and op.value in ASSIGN_OPS:
@@ -453,6 +509,20 @@ class Parser:
             if tok.value in ("true", "false", "nothing"):
                 self.next()
                 return Node("Const", tok, value={"true": True, "false": False, "nothing": None}[tok.value])
+            if tok.value == "self":
+                if not self.in_method:
+                    self.fail("self_outside", tok, kw=tok.raw)
+                self.next()
+                return Node("Self", tok)
+            if tok.value == "super":
+                if not self.in_method:
+                    self.fail("self_outside", tok, kw=tok.raw)
+                self.next()
+                if not self.is_op("."):
+                    self.fail("super_needs_dot", self.peek(), kw=tok.raw)
+                self.next()
+                name = self.expect_name("dot_needs_name")
+                return Node("Super", name, name=name.value)
             if tok.value == "ask":
                 self.next()
                 prompt = None
@@ -544,6 +614,7 @@ class Parser:
             for t in sub:
                 t.line, t.col, t.raw = tok.line, tok.col, tok.raw
             p = Parser(sub)
+            p.in_method = self.in_method       # {self.name} inside a method's text
             node = p.expression()
             if p.peek().kind not in ("NEWLINE", "EOF"):
                 raise QueenError("interp_bad")

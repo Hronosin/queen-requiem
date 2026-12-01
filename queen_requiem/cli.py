@@ -8,7 +8,7 @@ from .errors import QueenError
 from .king import Ctx, make_global_scope, run_source
 from .translate import translate
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 USAGE_RU = """👑 Queen Requiem v{v} — движок KING, библиотека Weathergirl
 
@@ -18,7 +18,8 @@ USAGE_RU = """👑 Queen Requiem v{v} — движок KING, библиотек�
   queen show файл.qn --to en  показать программу на другом языке (en / ru)
   queen version               версия
 
-  --lang en|ru                язык сообщений об ошибках (по умолчанию — как в коде)
+  --lang en|ru                язык сообщений об ошибках (по умолчанию — язык системы)
+  --quiet                     не показывать советы королевы
 """
 
 USAGE_EN = """👑 Queen Requiem v{v} — KING engine, Weathergirl stdlib
@@ -29,7 +30,8 @@ USAGE_EN = """👑 Queen Requiem v{v} — KING engine, Weathergirl stdlib
   queen show file.qn --to ru  show a program in another language (en / ru)
   queen version               version
 
-  --lang en|ru                language of error messages (default: same as the code)
+  --lang en|ru                language of error messages (default: the system language)
+  --quiet                     hide the Queen's advice notes
 """
 
 
@@ -96,6 +98,11 @@ def repl(lang):
 def main(argv):
     args = list(argv)
     lang = _take_flag(args, "--lang")
+    if "--quiet" in args:
+        args.remove("--quiet")
+        errors.QUIET = True
+    if os.environ.get("QUEEN_QUIET"):
+        errors.QUIET = True
     to = _take_flag(args, "--to")
     if lang:
         errors.LANG = lang

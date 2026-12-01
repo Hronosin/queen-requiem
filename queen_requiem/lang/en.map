@@ -39,6 +39,11 @@ tactic = tactic
 enable = enable
 disable = disable
 
+# --- classes ---
+class = class
+self = self
+super = super
+
 # --- Weathergirl (built-in functions) ---
 length = length | len
 split = split
@@ -58,3 +63,6 @@ sum = sum
 keys = keys
 values = values
 get = get
+
+# --- special method names (not keywords) ---
+init = init

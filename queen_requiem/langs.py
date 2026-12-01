@@ -10,6 +10,7 @@ KEYWORDS = {
     "say", "ask", "repeat", "times", "inspect", "use",
     "plan", "move", "fail", "resign",
     "when", "tactic", "enable", "disable",
+    "class", "self", "super",
 }
 
 LANG_DIR = os.path.join(os.path.dirname(__file__), "lang")
@@ -64,3 +65,8 @@ def word_for(canon, code):
     if len(canon) > 1:
         return " ".join(word_for(c, code) for c in canon)
     return canon[0]
+
+
+def is_constructor(name):
+    """`init` in any language (e.g. `создать`) is the constructor method of a class."""
+    return name == "init" or BUILTIN_ALIASES.get(name) == "init"

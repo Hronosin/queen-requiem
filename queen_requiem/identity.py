@@ -4,7 +4,18 @@ import struct
 from decimal import Decimal
 
 from . import errors
-from .values import Builtin, Func, Game, Tactic, fmt, is_num, type_name
+from .values import BoundMethod, Builtin, ClassV, Func, Game, Instance, Tactic, fmt, is_num, type_name
+
+def _methods(cls):
+    """Methods visible on a class, most derived first; overridden parent methods are hidden."""
+    seen, out = set(), []
+    for c in cls.chain():
+        for m, f in c.methods.items():
+            if m not in seen:
+                seen.add(m)
+                out.append(f"{m}({', '.join(f.params)})" + (f" ← {c.name}" if c is not cls else ""))
+    return out
+
 
 def review_lines(game):
     """The game review of a plan: one line per move, plus the way out if it was played."""
@@ -101,6 +112,26 @@ def inspect(v):
                 L.append("   " + (f"... и ещё {len(v) - 20}" if ru else f"... and {len(v) - 20} more"))
                 break
             L.append(f"   {fmt(k, nested=True)} → {fmt(x, nested=True)}  ({type_name(x)})")
+
+    elif isinstance(v, Instance):
+        chain = " ← ".join(c.name for c in v.cls.chain())
+        L.append("   " + (f"объект класса {chain}" if ru else f"object of class {chain}"))
+        for k, x in v.fields.items():
+            L.append(f"   .{k} = {fmt(x, nested=True)}  ({type_name(x)})")
+        methods = _methods(v.cls)
+        if methods:
+            L.append("   " + ("методы: " if ru else "methods: ") + ", ".join(methods))
+
+    elif isinstance(v, ClassV):
+        chain = " ← ".join(c.name for c in v.chain())
+        L.append("   " + (f"класс {chain}" if ru else f"class {chain}"))
+        L.append("   " + ("поля: " if ru else "fields: ") + (", ".join(v.field_names()) or "—"))
+        methods = _methods(v)
+        L.append("   " + ("методы: " if ru else "methods: ") + (", ".join(methods) or "—"))
+
+    elif isinstance(v, BoundMethod):
+        L.append("   " + (f"метод {v.owner.name}.{v.func.name}, привязан к объекту {fmt(v.obj, nested=True)}" if ru
+                          else f"method {v.owner.name}.{v.func.name}, bound to {fmt(v.obj, nested=True)}"))
 
     elif isinstance(v, Func):
         L.append("   " + (f"твоя функция «{v.name}», параметры: {', '.join(v.params) or 'нет'}, команд внутри: {len(v.body)}"

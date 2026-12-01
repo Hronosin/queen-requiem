@@ -1,0 +1,43 @@
+# Classes: allowed, because freedom. Encouraged to stay simple, because sanity.
+# - fields are declared in the class (name = default); an object can't grow new fields by typo
+# - defaults are evaluated for EVERY new object (no shared-list surprises)
+# - no init? then values fill the fields in order: Unit("goblin", 30)
+# - one parent at most; `super.method()` calls the parent's version
+# - inherit too deep and the Queen will grumble (advice, not an error)
+
+class Unit:
+    name = "nobody"
+    hp = 100
+    loot = []
+
+    func hit(damage):
+        self.hp -= damage
+        say "  {self.name} takes {damage} → hp {self.hp}"
+
+    func alive():
+        return self.hp > 0
+
+class Mage(Unit):
+    mana = 30
+
+    func init(name):
+        self.name = name
+
+    func hit(damage):
+        if self.mana >= 10:
+            self.mana -= 10
+            say "  🛡 {self.name} spends 10 mana on a shield"
+            damage -= 15
+        super.hit(max(damage, 0))
+
+let goblin = Unit("goblin", 40)
+let hero = Mage("Hronos")
+push(goblin.loot, "rusty key")
+
+for each round in range(1, 4):
+    say "Round {round}:"
+    hero.hit(20)
+    goblin.hit(15)
+
+say "goblin alive? {goblin.alive()}, hero alive? {hero.alive()}"
+inspect hero

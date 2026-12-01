@@ -213,3 +213,29 @@ fallback)` is the polite way. Duplicate keys in a literal are an error. Lists an
 without a function). One name over a dictionary gives keys.
 **RU.** `для каждого k, v в словарь` даёт ключ и значение; `для каждого i, x в список` — номер и элемент
 (enumerate без функции). Одно имя по словарю даёт ключи.
+
+### D-022 — Classes exist, simplicity is encouraged · Классы есть, простота поощряется (2026-12-01)
+
+**EN.** Supersedes the "no classes" part of D-019 (procedural stays the default style). Freedom means classes
+are allowed; the language nudges towards readable code instead of forbidding: objects have a **fixed shape**
+(fields declared in the class; `obj.typo = 1` is an error, like D-020's dot rule), defaults are evaluated anew
+for every object (no Python shared-list trap), **single** inheritance only, `super.method()` for the parent's
+version, no `init` → arguments fill fields in order (records in one line: `Point(1, 2)`). Dictionaries remain
+the tool for bags of arbitrary keys. Keywords: `class`/`класс`, `self`/`сам`, `super`/`родитель`; the
+constructor is `init`/`создать` (mapped, not a keyword).
+**RU.** Заменяет часть D-019 про «никаких классов» (процедурный стиль остаётся стилем по умолчанию). Свобода
+значит, что классы разрешены; язык не запрещает, а подталкивает к читаемому коду: у объектов **фиксированная
+форма** (поля объявляются в классе; `obj.опечатка = 1` — ошибка, как правило точки из D-020), значения по
+умолчанию вычисляются заново для каждого объекта (без ловушки Python с общим списком), наследование только
+**одиночное**, `родитель.метод()` для версии родителя, нет `init` → аргументы раскладываются по полям по порядку
+(запись в одну строку: `Point(1, 2)`). Словари остаются инструментом для мешка произвольных ключей. Ключевые
+слова: `class`/`класс`, `self`/`сам`, `super`/`родитель`; конструктор — `init`/`создать` (в карте, не ключевое слово).
+
+### D-023 — Advice, not prohibition · Советы, а не запреты (2026-12-01)
+
+**EN.** "The language encourages" is implemented as **advice**: a 🤔 note printed once per place to stderr,
+never an error, never changing behaviour, silenced by `--quiet` / `QUEEN_QUIET=1`. First advice: inheritance
+deeper than 3 classes → consider composition. Future discouraged-but-allowed things get advice the same way.
+**RU.** «Язык поощряет» реализовано как **советы**: заметка с 🤔, печатается один раз на место в stderr, никогда
+не ошибка и никогда не меняет поведение, выключается `--quiet` / `QUEEN_QUIET=1`. Первый совет: наследование
+глубже 3 классов → подумай о композиции. Будущие «можно, но не стоит» получают советы так же.

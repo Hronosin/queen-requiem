@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 0.4 (matches implementation `queen` 0.4.0) · Decisions log: [decisions.md](decisions.md)
+**Version:** 0.5 (matches implementation `queen` 0.5.0) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -218,7 +218,11 @@ can't be used as names even in an English program).
 | `tactic` | `tactic` | `тактика` |
 | `enable` | `enable` | `включи` |
 | `disable` | `disable` | `выключи` |
+| `class` | `class` | `класс` |
+| `self` | `self` | `сам` |
+| `super` | `super` | `родитель` |
 
+The constructor name `init` (§8.17) is also mapped (`создать` in Russian) but is not a keyword.
 Weathergirl function names are listed in §12. Unlike keywords, they are **not** reserved:
 they are ordinary names that may be shadowed with `let` (§9.2).
 
@@ -262,6 +266,8 @@ Every value has exactly one of these types:
 | **function** | user functions and Weathergirl functions | |
 | **game** | the record of a played plan (§8.13) | created only by `plan` |
 | **tactic** | a switchable group of `when` rules (§8.16) | created only by `tactic` |
+| **class** | a class (§8.17) | created only by `class` |
+| **object** | an object of a class (§8.17) | its type name is the class name |
 
 There is no implicit conversion between types. Conversions are explicit: `number(x)`, `text(x)`.
 
@@ -283,7 +289,7 @@ From lowest to highest:
 | 6 | `*` `/` `%` | left |
 | 7 | `-` (prefix) | — |
 | 8 | `**` | right |
-| 9 | call `f(...)`, index `x[...]`, field `x.name` | left |
+| 9 | call `f(...)`, index `x[...]`, field/method `x.name` | left |
 
 Parentheses `( )` group.
 
@@ -381,6 +387,7 @@ let d = {(k): 1}                            # parentheses: use the VALUE of a va
 - A key appearing twice in one literal is a runtime error.
 - `d[key]` reads a value; a missing key is a runtime error (with did-you-mean hints).
   `get(d, key, fallback)` (§12) reads without an error.
+- (For objects, `.name` reads fields and methods instead, §8.17.)
 - `d.name` is the same as `d["name"]` for keys that are valid names and not keywords; on a value that
   is not a dictionary it is a runtime error.
 - Writing: see §8.2. `d[key] = v` creates or changes a key; `d.name = v` only changes an **existing**
@@ -441,6 +448,7 @@ target += expression      # also -=  *=  /=
 - For `x[i]` where `x` is a list: `i` must be a valid index (§6.8). Texts are immutable.
 - For `d[key]` where `d` is a dictionary: the key is created if missing (but `d[key] += 1` on a
   missing key is an error, because there is nothing to add to).
+- For `obj.field` on an object: see §8.17 (only existing fields).
 - For `d.name`: the field MUST already exist; otherwise it is a runtime error that suggests
   `d["name"] = ...` for adding a new one.
 - `a op= b` means `a = a op b`, with `a` evaluated once.
@@ -645,6 +653,46 @@ the next check); `disable name` disarms them. Enabling an enabled tactic re-arms
 rule with its condition and how many times it fired. A tactic created inside a function call is
 disabled when that call ends.
 
+### §8.17 `class`
+
+```
+class Name:                    # or: class Name(Parent):
+    field = default            # `let field = default` also works
+    func method(params):
+        ... self.field ...
+```
+
+A class body MUST contain only field declarations and `func` methods; a name MUST NOT be declared
+twice (as two fields, two methods, or a field and a method). Executing the `class` statement binds
+`Name`, as by `let`, to a **class** value.
+
+**Inheritance.** At most one parent, which MUST be a class. The child gets the parent's fields
+(first, in the parent's order) and methods; a child field with the same name changes the parent's
+default; a child method with the same name overrides the parent's one. A child field MUST NOT reuse a
+parent method's name and vice versa. A chain deeper than 3 classes is allowed but produces advice
+(§11.5).
+
+**Creating objects.** Calling a class, `Name(...)`, creates an **object**:
+
+1. every field gets its default, evaluated **anew for each object** in the scope where the class
+   was defined (so two objects never share a default list or dictionary);
+2. if the class or a parent has a method named `init` (or its spelling in a language map, e.g.
+   `создать`), it is called with the arguments; otherwise the arguments fill the fields in order of
+   declaration, and more arguments than fields is a runtime error.
+
+**Using objects.**
+
+- `obj.field` reads a field; `obj.method` gives the method bound to `obj` (it can be stored and
+  called later); `obj.method(args)` calls it. A missing name is a runtime error with did-you-mean.
+- `obj.field = v` (and `+=` etc.) only changes an **existing** field: objects have a fixed shape
+  declared by their class (compare dictionaries, §6.12). Assigning to a method name is an error.
+- Inside a method, `self` is the object the method was called on, and `super.method(args)` calls
+  the version of `method` from the parent of the class where the current method was defined.
+  `self` and `super` outside a method are compile-time errors; `super` in a class without a parent
+  is a runtime error.
+- Objects are shared by reference; `==` is true only for the same object. `type(obj)` gives the
+  class name.
+
 ---
 
 ## §9 Names and scopes
@@ -692,6 +740,8 @@ assignment) change variables of that scope, even after the defining call has fin
 | function | `<function name(params)>` |
 | game | `<game name: ✓ move N>` or `<game name: ✗ fail>` |
 | tactic | `<tactic name: on, N × when>` (`off` when disabled) |
+| object | `ClassName{field: value, ...}` |
+| class | `<class Name>` |
 
 ### §10.2 Where these rules apply
 
@@ -732,6 +782,13 @@ and every runtime error report additionally contains an **autopsy** (when non-em
 
 `0` — the program finished; `1` — an error (compile-time, runtime, or file not found);
 `2` — wrong command-line usage. Interrupting with Ctrl+C prints a short notice and exits with `1`.
+
+### §11.5 Advice
+
+Some things are allowed but discouraged. For those the language prints **advice** (once per place,
+to the error stream, prefixed with 🤔) and keeps running. Advice is never an error and never changes
+what a program does. It can be silenced with `--quiet` or `QUEEN_QUIET=1`. v0.5 gives advice for
+class inheritance chains deeper than 3 classes.
 
 ---
 
@@ -787,6 +844,7 @@ queen file.qn                 run a program (also: queen run file.qn)
 queen show file.qn --to en    show the program in another language
 queen version | help
 --lang en|ru                  set the message language (QUEEN_LANG works too)
+--quiet                       hide advice (§11.5; QUEEN_QUIET=1 works too)
 ```
 
 In interactive mode each line is run immediately in one persistent main scope; a line ending
@@ -815,7 +873,7 @@ program     = { NEWLINE | statement } ;
 
 statement   = compound | simple NEWLINE ;
 compound    = if_stmt | while_stmt | for_stmt | repeat_stmt | func_stmt | plan_stmt
-            | when_stmt | tactic_stmt ;
+            | when_stmt | tactic_stmt | class_stmt ;
 simple      = let_stmt | assign | return_stmt | "break" | "continue" | resign_stmt
             | switch_stmt
             | say_stmt | inspect_stmt | use_stmt | expression ;
@@ -834,10 +892,12 @@ resign_stmt = "resign" [ expression ] ;              (* only inside a move *)
 when_stmt   = "when" expression block ;
 tactic_stmt = "tactic" NAME ":" NEWLINE INDENT when_stmt { when_stmt } DEDENT ;
 switch_stmt = ( "enable" | "disable" ) NAME ;
+class_stmt  = "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT member { member } DEDENT ;
+member      = [ "let" ] NAME "=" expression NEWLINE | func_stmt ;
 
 let_stmt    = "let" NAME "=" expression ;
 assign      = target ( "=" | "+=" | "-=" | "*=" | "/=" ) expression ;
-target      = NAME { call_suffix | index_suffix | attr_suffix } ;        (* must end as a name or an index *)
+target      = ( NAME | "self" ) { call_suffix | index_suffix | attr_suffix } ;        (* must end as a name or an index *)
 return_stmt = "return" [ expression ] ;
 say_stmt    = "say" [ expression { "," expression } ] ;
 inspect_stmt= "inspect" expression ;
@@ -857,6 +917,7 @@ call_suffix = "(" [ expression { "," expression } ] ")" ;
 index_suffix= "[" expression "]" ;
 attr_suffix = "." NAME ;
 primary     = NUMBER | TEXT | "true" | "false" | "nothing" | NAME
+            | "self" | "super" "." NAME                   (* only inside a method *)
             | "(" expression ")"
             | "[" [ expression { "," expression } [ "," ] ] "]"
             | "{" [ pair { "," pair } [ "," ] ] "}"

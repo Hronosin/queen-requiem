@@ -8,10 +8,10 @@ import traceback
 
 from . import errors, identity, weathergirl
 from .errors import QueenError
-from .langs import LANG_CODES, word_for
+from .langs import LANG_CODES, is_constructor, word_for
 from .lexer import lex
 from .parser import parse_tokens
-from .values import Builtin, Func, Game, Tactic, Watcher, deep_eq, fmt, is_int, is_key, is_num, type_key, type_name
+from .values import Builtin, BoundMethod, ClassV, Func, Game, Instance, Tactic, Watcher, deep_eq, fmt, is_int, is_key, is_num, type_key, type_name
 
 MAX_DEPTH = 400
 MAX_CASCADE = 100     # rules that keep triggering each other
@@ -41,6 +41,8 @@ class Scope:
         self.vars = {}
         self.parent = parent
         self.name = name
+        self.self_obj = None    # set in a method call: the object `self` refers to
+        self.owner = None       # ...and the class the method belongs to (for `super`)
 
     def find(self, name):
         s = self
@@ -116,6 +118,17 @@ def s_assign(node, scope, ctx):
         owner.vars[tgt.name] = val
         return
     obj = ev(tgt.obj, scope, ctx)
+    if tgt.kind == "Attr" and isinstance(obj, Instance):   # object.field = ...  (fixed shape)
+        if tgt.name not in obj.fields:
+            if obj.cls.find_method(tgt.name)[0] is not None:
+                raise err("assign_method", tgt, name=tgt.name, cls=obj.cls.name)
+            raise err("obj_new_field", tgt, hints=member_hints(tgt.name, obj) + [("obj_new_field", {})],
+                      name=tgt.name, cls=obj.cls.name)
+        if node.op == "=":
+            obj.fields[tgt.name] = ev(node.value, scope, ctx)
+        else:
+            obj.fields[tgt.name] = binop(node.op[0], obj.fields[tgt.name], ev(node.value, scope, ctx), node)
+        return
     if tgt.kind == "Attr":                       # record.field = ...  (only existing fields)
         d = need_dict(obj, tgt)
         key = tgt.name
@@ -197,6 +210,88 @@ def s_repeat(node, scope, ctx):
 
 def s_func(node, scope, ctx):
     scope.vars[node.name] = Func(node.name, node.params, node.body, scope)
+
+
+# --- classes ----------------------------------------------------------------------
+
+def s_class(node, scope, ctx):
+    parent = None
+    if node.parent:
+        parent = e_name(node.parent_node, scope, ctx)
+        if not isinstance(parent, ClassV):
+            raise err("not_a_class", node.parent_node, name=node.parent, type=type_name(parent))
+    cls = ClassV(node.name, parent, node.line, scope)
+    cls.fields = list(parent.fields) if parent else []
+    for f in node.fields:
+        if parent and parent.find_method(f.name)[0] is not None:
+            raise err("class_clash", f, name=f.name, cls=node.name)
+        entry = (f.name, f.value, scope)
+        names = cls.field_names()
+        if f.name in names:
+            cls.fields[names.index(f.name)] = entry     # a child may change a parent's default
+        else:
+            cls.fields.append(entry)
+    for m in node.methods:
+        if m.name in cls.field_names():
+            raise err("class_clash", m, name=m.name, cls=node.name)
+        cls.methods[m.name] = Func(m.name, m.params, m.body, scope)
+    depth = sum(1 for _ in cls.chain())
+    if depth > 3:
+        errors.note("deep_inheritance", node.line, cls=node.name, depth=depth,
+                    chain=" ← ".join(c.name for c in cls.chain()))
+    scope.vars[node.name] = cls
+
+
+def instantiate(cls, args, node, ctx):
+    obj = Instance(cls)
+    for fname, expr, fscope in cls.fields:           # defaults are evaluated for EVERY new object
+        obj.fields[fname] = ev(expr, fscope, ctx)
+    ctor = None
+    for c in cls.chain():
+        for mname, f in c.methods.items():
+            if is_constructor(mname):
+                ctor = BoundMethod(f, obj, c)
+                break
+        if ctor:
+            break
+    if ctor:
+        call_value(ctor, args, node, f"{cls.name}.{ctor.func.name}", ctx)
+    else:                                             # no init: values fill the fields in order
+        names = cls.field_names()
+        if len(args) > len(names):
+            raise err("ctor_too_many", node, cls=cls.name, want=len(names),
+                      fields=", ".join(names) or "—", got=len(args))
+        for fname, value in zip(names, args):
+            obj.fields[fname] = value
+    return obj
+
+
+def method_scope(scope):
+    s = scope
+    while s is not None and s.self_obj is None:
+        s = s.parent
+    return s
+
+
+def e_self(node, scope, ctx):
+    return method_scope(scope).self_obj
+
+
+def e_super(node, scope, ctx):
+    ms = method_scope(scope)
+    parent = ms.owner.parent
+    if parent is None:
+        raise err("no_parent", node, cls=ms.owner.name)
+    f, owner = parent.find_method(node.name)
+    if f is None:
+        raise err("no_method", node, name=node.name, cls=parent.name)
+    return BoundMethod(f, ms.self_obj, owner)
+
+
+def member_hints(name, obj):
+    names = list(obj.fields) + [m for c in obj.cls.chain() for m in c.methods]
+    close = difflib.get_close_matches(name, names, n=1, cutoff=0.6)
+    return [("did_you_mean", {"s": close[0]})] if close else []
 
 
 def play_move(move, scope, ctx):
@@ -384,7 +479,7 @@ STATEMENTS = {
     "Repeat": s_repeat, "Func": s_func, "Return": s_return, "Break": s_break,
     "Continue": s_continue, "Say": s_say, "Inspect": s_inspect, "Use": s_use,
     "ExprStmt": s_expr, "Plan": s_plan, "Resign": s_resign,
-    "When": s_when, "Tactic": s_tactic, "Switch": s_switch,
+    "When": s_when, "Tactic": s_tactic, "Switch": s_switch, "Class": s_class,
 }
 
 
@@ -576,7 +671,15 @@ def e_index(node, scope, ctx):
 
 
 def e_attr(node, scope, ctx):
-    d = need_dict(ev(node.obj, scope, ctx), node)
+    obj = ev(node.obj, scope, ctx)
+    if isinstance(obj, Instance):
+        if node.name in obj.fields:
+            return obj.fields[node.name]
+        f, owner = obj.cls.find_method(node.name)
+        if f is not None:
+            return BoundMethod(f, obj, owner)
+        raise err("no_member", node, hints=member_hints(node.name, obj), name=node.name, cls=obj.cls.name)
+    d = need_dict(obj, node)
     if node.name not in d:
         raise err("key_missing", node, hints=key_hints(node.name, d) + [("key_missing", {})],
                   k=fmt(node.name, nested=True))
@@ -598,7 +701,7 @@ def e_dict(node, scope, ctx):
 def e_call(node, scope, ctx):
     f = ev(node.callee, scope, ctx)
     args = [ev(a, scope, ctx) for a in node.args]
-    fname = node.callee.name if node.callee.kind == "Name" else "?"
+    fname = node.callee.name if node.callee.kind in ("Name", "Attr", "Super") else "?"
     return call_value(f, args, node, fname, ctx)
 
 
@@ -608,16 +711,24 @@ def call_value(f, args, node, fname, ctx):
             want = str(f.min_args) if f.min_args == f.max_args else f"{f.min_args}–{f.max_args}"
             raise err("builtin_arity", node, name=fname, want=want, got=len(args))
         return f.fn(args, node, fname)
+    if isinstance(f, ClassV):
+        return instantiate(f, args, node, ctx)
+    bound = None
+    if isinstance(f, BoundMethod):
+        bound, f = f, f.func
     if isinstance(f, Func):
+        label = f"{bound.owner.name}.{f.name}" if bound else f.name
         if len(args) != len(f.params):
-            raise err("func_arity", node, name=f.name, want=len(f.params),
+            raise err("func_arity", node, name=label, want=len(f.params),
                       params=", ".join(f.params) or "—", got=len(args))
         if len(ctx.stack) >= MAX_DEPTH:
             raise err("too_deep", node)
         local = Scope(parent=f.closure, name=f.name)
+        if bound:
+            local.self_obj, local.owner = bound.obj, bound.owner
         for p, a in zip(f.params, args):
             local.vars[p] = a
-        ctx.stack.append((f.name, node.line))
+        ctx.stack.append((label, node.line))
         try:
             exec_block(f.body, local, ctx)
         except ReturnSignal as r:
@@ -646,7 +757,7 @@ EXPRESSIONS = {
     "List": lambda n, s, c: [ev(x, s, c) for x in n.items],
     "Name": e_name, "Interp": e_interp, "Bin": e_bin, "Logic": e_logic, "Not": e_not,
     "Neg": e_neg, "In": e_in, "Index": e_index, "Call": e_call, "Ask": e_ask,
-    "Attr": e_attr, "Dict": e_dict,
+    "Attr": e_attr, "Dict": e_dict, "Self": e_self, "Super": e_super,
 }
 
 
