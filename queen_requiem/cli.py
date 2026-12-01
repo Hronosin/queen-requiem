@@ -8,7 +8,7 @@ from .errors import QueenError
 from .king import Ctx, make_global_scope, run_source, system_lang
 from .translate import translate
 
-VERSION = "0.5.1"
+VERSION = "0.6.0"
 
 USAGE_RU = """👑 Queen Requiem v{v} — движок KING, библиотека Weathergirl
 
@@ -145,4 +145,5 @@ def main(argv):
     source = _read(path)
     if source is None:
         return 1
-    return 0 if run_source(source, os.path.basename(path), lang=lang) else 1
+    return 0 if run_source(source, os.path.basename(path), lang=lang,
+                           base_dir=os.path.dirname(os.path.abspath(path))) else 1

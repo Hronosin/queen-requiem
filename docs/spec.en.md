@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 0.5.1 (matches implementation `queen` 0.5.1) · Decisions log: [decisions.md](decisions.md)
+**Version:** 0.6 (matches implementation `queen` 0.6.0) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -550,8 +550,10 @@ Nested calls deeper than 400 are a runtime error (runaway recursion).
 use module
 ```
 
-Declares that the program uses a Weathergirl module (§12.2). Modules already in the core are a
-no-op. An unknown or not-yet-implemented module is a runtime error.
+Switches on a Weathergirl module (§12.2): its functions become available from this point on (in the
+Weathergirl scope, so everywhere). Modules already in the core are a no-op. An unknown or
+not-yet-implemented module is a runtime error. Using a module's function before `use` is an
+unknown-name error whose hint names the module to switch on.
 
 ### §8.12 `inspect`
 
@@ -832,9 +834,34 @@ number of arguments or an argument of a wrong type is a runtime error.
 | `text` | `текст` | in the core (no-op `use`) |
 | `math` | `математика` | in the core (no-op `use`) |
 | `random` | `случайное` | in the core (no-op `use`) |
-| `files` | `файлы` | reserved, not implemented |
+| `files` | `файлы` | ✅ needs `use files`, §12.3 |
 | `window` | `окно` | reserved, not implemented |
 | `sound` | `звук` | reserved, not implemented |
+
+### §12.3 Module `files`
+
+Available after `use files` (`используй файлы`). Paths are texts. A **relative path starts at the folder
+of the running program** (not the folder it was launched from); in interactive mode, at the current
+folder. All files are read and written as UTF-8 text.
+
+| English | Русский | arguments | result |
+|---|---|---|---|
+| `read(path)` | `прочитай` | text | the whole file as text |
+| `lines(path)` | `строки` | text | list of lines, without line endings |
+| `write(path, t)` | `запиши` | text, text | creates or **overwrites** the file with `t` |
+| `append(path, t)` | `допиши` | text, text | adds `t` to the end (creates the file if needed) |
+| `exists(path)` | `существует` | text | true if a file or folder exists there |
+| `delete(path)` | `удали` | text | deletes a file (not a folder) |
+| `save(path, value)` | `сохрани` | text, data | writes the value as human-readable JSON |
+| `load(path)` / `load(path, fallback)` | `загрузи` | text[, any] | reads a value saved by `save`; with `fallback`, returns it **only if the file doesn't exist** |
+
+- `write`/`append` accept only text (convert with `text(x)`, or use `save` for lists and dictionaries).
+- `save` accepts only data: numbers, texts, true/false, nothing, lists and dictionaries **with text keys**
+  (number keys would silently turn into text after `load`, so they are an error). Functions, classes,
+  objects and other values are errors that name the exact place, e.g. `hero["skill"]`.
+- A missing file, a missing folder, a folder instead of a file, no permission, a non-UTF-8 file, and a
+  file that `load` can't understand are runtime errors (so inside a plan's move they just fail the move).
+  `load(path, fallback)` does **not** hide a broken file: only a missing one.
 
 ---
 
@@ -868,7 +895,7 @@ new output is correct.
 
 ## §14 Not yet (reserved for the future)
 
-Files; goals (`find … where …`); **manual memory** — a block where you allocate, read,
+Goals (`find … where …`); **manual memory** — a block where you allocate, read,
 write and free bytes yourself, with the language tracking every block (who allocated, who freed,
 who touched it after) so out-of-bounds, use-after-free and double free are explained errors and
 leaks are reported when the program ends (see decisions log D-017); files, graphics and sound modules; a bridge to C

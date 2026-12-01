@@ -1,0 +1,8 @@
+# a classic: load saved progress, or start fresh
+use files
+let state = load("save.json", {"level": 1, "gold": 0})     # no file -> the fallback
+say state
+state.gold += 10
+save("save.json", state)
+say load("save.json", {"level": 1, "gold": 0})            # now the file exists
+say load("fixture_broken.json", {})                        # exists but broken -> still an error

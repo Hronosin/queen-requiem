@@ -1,0 +1,21 @@
+{"potion": 2, "notes": ["x", true, nothing, 1.5, -3], "hero": {"name": "Hronos", "tags": []}}
+true
+Hronos
+{
+  "potion": 2,
+  "notes": [
+    "x",
+    true,
+    null,
+    1.5,
+    -3
+  ],
+  "hero": {
+    "name": "Hronos",
+    "tags": []
+  }
+}
+
+{"gold": 7, "items": ["key"], "alive": true, "pet": nothing}
+43
+[exit 0]

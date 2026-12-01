@@ -1,0 +1,19 @@
+# Saving progress between runs. Run this file several times and watch the gold grow.
+use files
+
+let save_file = "save_game.json"                  # appears next to this .qn file
+let game = load(save_file, {"runs": 0, "gold": 0, "log": []})
+
+game.runs += 1
+game.gold += random(5, 15)
+push(game.log, "run {game.runs}: gold is now {game.gold}")
+
+say "👑 Welcome back! This is run #{game.runs}."
+for each line in game.log:
+    say "  " + line
+
+if game.runs >= 3:
+    say "Third time's the charm — resetting the save."
+    delete(save_file)
+else:
+    save(save_file, game)

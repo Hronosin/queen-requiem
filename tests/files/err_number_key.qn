@@ -1,0 +1,3 @@
+use files
+let inv = {"sword": 1, 7: "lucky"}
+save("s.json", inv)

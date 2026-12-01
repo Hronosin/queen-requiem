@@ -1,0 +1,10 @@
+{"level": 1, "gold": 0}
+{"level": 1, "gold": 10}
+💀 Error — load_fallback.qn, line 8
+  8 │ say load("fixture_broken.json", {})                        # exists but broken -> still an error
+              ^
+  File 'fixture_broken.json' doesn't look like saved data (broken around line 1).
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     state = {"level": 1, "gold": 10}
+[exit 1]

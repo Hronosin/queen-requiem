@@ -254,3 +254,43 @@ Python 3.8–3.13 on every push. Rule for the future: every new feature or bug f
 внутри `{…}`, сбивающие сообщения про `return` в правиле, разбор вложенного плана, подсказки с кодом не на том
 языке). `--update` — только после чтения diff. CI гоняет тесты на Python 3.8–3.13 на каждый пуш. Правило на будущее:
 каждая новая фича или исправление бага приходит вместе с тестами.
+
+### D-025 — Freeze, then port KING to C (C11) · Заморозка, потом перенос KING на C (C11) (2026-12-01)
+
+**EN.** After files, the v0.x feature set is frozen: spec + golden tests become the contract. Then KING is rewritten
+in **C (C11)**, directly as a bytecode VM (this *is* roadmap item "KING v1"). It is done when it passes every test
+byte for byte, including error texts and autopsies; the Python implementation stays as the **reference** to compare
+against. Why C over C++: "runs anywhere" (from microcontrollers to WebAssembly), the simplest ABI for the future C
+bridge and manual memory (D-017), and an interpreter's hot loop is no faster in C++. The price is routine (hash
+maps, dynamic arrays, UTF-8 strings, big integers) written once in a small base layer. `use window` comes after
+the port, on the new engine, because raylib is a C library (no need to build the window twice). Open questions for
+the port, to be decided then: memory reclamation (reference counting vs a GC) and the big-integer implementation.
+**RU.** После файлов набор возможностей v0.x замораживается: спека + эталонные тесты становятся контрактом. Затем
+KING переписывается на **C (C11)** сразу как байткод-VM (это и есть пункт roadmap «KING v1»). Готов, когда проходит
+все тесты байт в байт, включая тексты ошибок и вскрытия; реализация на Python остаётся **эталонной** для сверки.
+Почему C, а не C++: «запускается где угодно» (от микроконтроллеров до WebAssembly), самый простой ABI для будущего
+моста к C и ручной памяти (D-017), а горячий цикл интерпретатора на C++ не быстрее. Цена — рутина (хэш-таблицы,
+динамические массивы, строки UTF-8, большие целые), написанная один раз в маленьком базовом слое. `используй окно`
+— после переноса, уже на новом движке, потому что raylib — библиотека на C (окно не придётся делать дважды).
+Открытые вопросы переноса, решаются тогда: освобождение памяти (подсчёт ссылок или сборщик мусора) и реализация
+больших целых.
+
+### D-026 — Files: modules switch on, paths start at the program, saves are honest · Файлы: модули включаются, пути от программы, сохранения честные (2026-12-01)
+
+**EN.** `use files` is the first module that really adds names (the mechanism `window` will reuse): before it,
+`read` is an unknown name with a hint "use files". Relative paths start at the **program's folder**, not the launch
+folder — the classic beginner trap ("it works only when I run it from here") is gone. `write`/`append` take only text
+(D-003: no implicit conversion). `save`/`load` store plain data as readable JSON; number dictionary keys are refused
+because JSON would silently turn them into text; objects and functions are refused with the exact place named.
+`load(path, fallback)` covers "load or start fresh", but only for a **missing** file — a broken save is still an
+error, never silently replaced. `delete` exists (freedom), folders can't be deleted. Tests now run in a temporary
+copy of their folder, so file tests can't leave junk behind.
+**RU.** `используй файлы` — первый модуль, который реально добавляет имена (этот же механизм потом возьмёт `окно`):
+до него `прочитай` — неизвестное имя с подсказкой «используй файлы». Относительные пути считаются от **папки
+программы**, а не от папки запуска, — классическая ловушка новичка («работает, только если запускать отсюда»)
+исчезла. `запиши`/`допиши` принимают только текст (D-003: никаких неявных преобразований). `сохрани`/`загрузи`
+хранят простые данные как читаемый JSON; числовые ключи словаря отклоняются, потому что JSON молча превратил бы их
+в текст; объекты и функции отклоняются с указанием точного места. `загрузи(путь, запасное)` закрывает сценарий
+«загрузи или начни заново», но только для **отсутствующего** файла — сломанное сохранение остаётся ошибкой и
+никогда не заменяется молча. `удали` есть (свобода), папки удалить нельзя. Тесты теперь запускаются во временной
+копии своей папки, так что файловые тесты не оставляют мусор.

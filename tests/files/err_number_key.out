@@ -1,0 +1,9 @@
+💀 Error — err_number_key.qn, line 3
+  3 │ save("s.json", inv)
+          ^
+  In a file dictionary keys become text, but inv has a number key 7 — after loading it would silently become text.
+  💡 Use text keys: text(key).
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     inv = {"sword": 1, 7: "lucky"}
+[exit 1]

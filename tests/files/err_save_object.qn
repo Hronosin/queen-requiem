@@ -1,0 +1,4 @@
+use files
+class A:
+    x = 1
+save("s.json", [1, A()])

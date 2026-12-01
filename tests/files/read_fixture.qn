@@ -1,0 +1,5 @@
+use files
+say lines("fixture.txt")
+say length(read("fixture.txt"))
+for each i, line in lines("fixture.txt"):
+    if line != "": say i, line

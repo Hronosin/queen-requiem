@@ -64,5 +64,15 @@ keys = keys
 values = values
 get = get
 
+# --- module files (use files) ---
+read = read
+lines = lines
+write = write
+append = append
+exists = exists
+delete = delete
+save = save
+load = load
+
 # --- special method names (not keywords) ---
 init = init

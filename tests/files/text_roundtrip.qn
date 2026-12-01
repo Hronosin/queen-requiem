@@ -1,0 +1,11 @@
+use files
+write("log.txt", "first\n")
+append("log.txt", "second\n")
+append("log.txt", "третья")
+say read("log.txt")
+say lines("log.txt"), length(lines("log.txt"))
+write("log.txt", "overwritten")
+say read("log.txt")
+say exists("log.txt"), exists("nope.txt")
+delete("log.txt")
+say exists("log.txt")

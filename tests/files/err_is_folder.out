@@ -1,0 +1,5 @@
+💀 Error — err_is_folder.qn, line 2
+  2 │ say read(".")
+              ^
+  '.' is a folder, not a file.
+[exit 1]

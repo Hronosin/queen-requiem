@@ -10,7 +10,12 @@ DISPLAY = "en"   # language the program itself speaks (true/false/nothing, type 
 
 
 class QueenError(Exception):
-    def __init__(self, key, line=None, col=None, length=1, hints=None, **params):
+    def __init__(self, *where, **params):
+        # QueenError(key, line, col, length=..., hints=..., **message_params).
+        # Positional-only by hand, so ANY name (even `key` or `line`) can be a message parameter.
+        key, line, col = (tuple(where) + (None, None, None))[:3]
+        length = params.pop("length", 1)
+        hints = params.pop("hints", None)
         super().__init__(key)
         self.key = key
         self.line = line
@@ -175,6 +180,18 @@ MSG = {
     "dup_key": ("Ключ {k} встречается в словаре дважды.", "The key {k} appears twice in the dictionary."),
     "class_clash_parent": ("«{name}» в классе {cls} совпадает с именем из родителя {parent}: поле не может заменить метод, а метод — поле.",
                            "'{name}' in class {cls} clashes with a name from parent {parent}: a field can't replace a method, nor a method a field."),
+    "file_not_found": ("Файла «{path}» нет.", "There's no file '{path}'."),
+    "folder_not_found": ("Не могу создать «{path}»: такой папки нет.", "Can't create '{path}': that folder doesn't exist."),
+    "file_is_folder": ("«{path}» — это папка, а не файл.", "'{path}' is a folder, not a file."),
+    "file_no_permission": ("Система не разрешает трогать «{path}».", "The system doesn't allow touching '{path}'."),
+    "file_not_text": ("«{path}» — не текстовый файл (или не в кодировке UTF-8).", "'{path}' is not a text file (or not UTF-8)."),
+    "write_needs_text": ("«{fn}» записывает только текст, а пришло {type}: {val}.", "'{fn}' writes only text, got {type}: {val}."),
+    "save_bad": ("Сохранить можно только данные (числа, текст, правда/ложь, ничего, списки, словари), а в {where} лежит {type}.",
+                 "Only data can be saved (numbers, text, true/false, nothing, lists, dictionaries), but {where} is {type}."),
+    "save_number_key": ("В файле ключи словаря становятся текстом, а в {where} есть числовой ключ {key} — после загрузки он бы молча стал текстом.",
+                        "In a file dictionary keys become text, but {where} has a number key {key} — after loading it would silently become text."),
+    "load_bad": ("Файл «{path}» не похож на сохранённые данные (сломано около строки {at}).",
+                 "File '{path}' doesn't look like saved data (broken around line {at})."),
     "not_a_class": ("Родителем может быть только класс, а «{name}» — это {type}.",
                     "Only a class can be a parent, but '{name}' is a {type}."),
     "no_member": ("У объекта {cls} нет поля или метода «{name}».", "An object of {cls} has no field or method '{name}'."),
@@ -267,6 +284,14 @@ HINT = {
     "internal": ("Запусти с QUEEN_DEBUG=1, чтобы увидеть подробности.",
                  "Run with QUEEN_DEBUG=1 to see details."),
     # extra hints used dynamically
+    "needs_use": ("«{name}» живёт в модуле Weathergirl. Подключи его в начале программы: {use} {mod}",
+                  "'{name}' lives in a Weathergirl module. Switch it on at the top of the program: {use} {mod}"),
+    "file_not_found": ("Относительные пути считаются от папки, где лежит твоя программа. Проверить заранее: {EXISTS}(путь)",
+                       "Relative paths start at the folder your program is in. Check first: {EXISTS}(path)"),
+    "write_needs_text": ("Число превращается в текст через {TXT}(x); списки и словари сохраняются через {SAVE}(путь, значение).",
+                         "Turn a number into text with {TXT}(x); save lists and dictionaries with {SAVE}(path, value)."),
+    "save_bad": ("Объект класса можно сохранить, сложив его поля в словарь.", "To save an object, put its fields into a dictionary."),
+    "save_number_key": ("Используй текстовые ключи: {TXT}(ключ).", "Use text keys: {TXT}(key)."),
     "did_you_mean": ("Может, ты имел в виду «{s}»?", "Did you mean '{s}'?"),
     "yo_hint": ("Похоже на «{s}» — проверь букву ё/е.", "Looks like '{s}' — check ё/е."),
     "maybe_new": ("Если это новая переменная, создай её: {LET} {name} = ...",
@@ -339,6 +364,7 @@ def keyword_params():
         "PLAN": word_for("plan", code), "MOVE": word_for("move", code), "FAIL": word_for("fail", code),
         "BREAK": word_for("break", code), "WHEN": word_for("when", code), "GET": word_for("get", code),
         "FUNC": word_for("func", code), "AND": word_for("and", code),
+        "EXISTS": word_for("exists", code), "SAVE": word_for("save", code),
     }
 
 

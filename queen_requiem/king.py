@@ -75,8 +75,10 @@ def make_global_scope():
     return Scope(parent=builtins, name="main")
 
 
-def err(key, node, hints=None, **params):
-    return QueenError(key, node.line, node.col, length=node.length, hints=hints, **params)
+def err(*key_node, **params):
+    """err(key, node, hints=..., **message_params)"""
+    key, node = key_node
+    return QueenError(key, node.line, node.col, length=node.length, **params)
 
 
 # --- statements ----------------------------------------------------------------
@@ -466,6 +468,10 @@ def s_use(node, scope, ctx):
         raise err("module_unknown", node, name=node.name, list=", ".join(names))
     if mod not in weathergirl.READY_MODULES:
         raise err("module_not_ready", node, name=node.name)
+    root = scope
+    while root.parent is not None:
+        root = root.parent
+    weathergirl.install(root, mod)          # e.g. `use files` brings read/write/save/... into scope
 
 
 def s_expr(node, scope, ctx):
@@ -497,6 +503,11 @@ def e_name(node, scope, ctx):
 
 
 def name_hints(name, scope):
+    mod = weathergirl.module_of_name(name)
+    if mod:                                  # a real function, just not switched on yet
+        words = weathergirl.MODULE_WORDS.get(mod, {})
+        return [("needs_use", {"use": word_for("use", errors.DISPLAY),
+                               "mod": words.get(errors.DISPLAY, mod), "name": name})]
     names = scope.all_names()
     hints = []
     flat = name.replace("ё", "е").replace("Ё", "Е")
@@ -801,8 +812,9 @@ def report(e, source, filename):
     print(errors.render(e, source, filename), file=sys.stderr, flush=True)
 
 
-def run_source(source, filename="<code>", lang=None, scope=None, ctx=None):
+def run_source(source, filename="<code>", lang=None, scope=None, ctx=None, base_dir=None):
     """Runs QUEEN code. Returns True if everything went fine."""
+    weathergirl.BASE_DIR = base_dir or os.getcwd()
     source = source.lstrip("\ufeff")
     scope = scope or make_global_scope()
     ctx = ctx or Ctx()

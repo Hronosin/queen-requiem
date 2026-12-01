@@ -1,0 +1,5 @@
+💀 Error — err_broken_json.qn, line 2
+  2 │ say load("fixture_broken.json")
+              ^
+  File 'fixture_broken.json' doesn't look like saved data (broken around line 1).
+[exit 1]

@@ -6,10 +6,13 @@ everything it prints (output and errors, in order) plus its exit code is compare
 
     name.in     fed to the program as keyboard input (for `ask`)
     name.args   command-line arguments instead of the default `{file}`
-                (e.g. `show {file} --to en`, or `--lang ru {file}`)
+                (e.g. `show {file} --to en`, or `--lang ru {file}`); `{abspath}` gives the
+                full path and runs the test from ANOTHER folder (to test relative paths)
 
 The environment is pinned so results never depend on the machine: no colours, `C` locale (so the
 message language follows the program, §4.5), no QUEEN_LANG, and a fixed random seed (QUEEN_SEED).
+Each test runs in a fresh temporary copy of its folder, so files a test creates (or leaves behind
+after failing) never affect another test or the repository.
 
 `queen test --update` rewrites the .out files from the current behaviour. Only do that after
 reading the diff and agreeing that the NEW output is the correct one.
@@ -17,8 +20,10 @@ reading the diff and agreeing that the NEW output is the correct one.
 
 import difflib
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 LAUNCHER = os.path.join(ROOT, "queen")
@@ -43,11 +48,20 @@ def run_one(qn):
     args = [name]
     if os.path.exists(base + ".args"):
         args = _read(base + ".args").split()
-        args = [name if a == "{file}" else a for a in args]
     stdin = _read(base + ".in") if os.path.exists(base + ".in") else ""
-    proc = subprocess.run([sys.executable, LAUNCHER] + args, cwd=folder, input=stdin,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          env=_env(), encoding="utf-8", timeout=60)
+    with tempfile.TemporaryDirectory(prefix="queen-test-") as sandbox:
+        for f in os.listdir(folder):                    # fixtures live next to the test
+            src = os.path.join(folder, f)
+            if os.path.isfile(src):
+                shutil.copy(src, sandbox)
+        cwd = sandbox
+        if "{abspath}" in args:
+            cwd = os.path.dirname(sandbox)          # launched from elsewhere on purpose
+        args = [name if a == "{file}" else os.path.join(sandbox, name) if a == "{abspath}" else a
+                for a in args]
+        proc = subprocess.run([sys.executable, LAUNCHER] + args, cwd=cwd, input=stdin,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              env=_env(), encoding="utf-8", timeout=60)
     out = proc.stdout
     if out and not out.endswith("\n"):
         out += "\n"

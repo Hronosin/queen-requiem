@@ -1,0 +1,12 @@
+use files
+let bag = {"potion": 2, "notes": ["x", true, nothing, 1.5, -3], "hero": {"name": "Hronos", "tags": []}}
+save("inv.json", bag)
+let back = load("inv.json")
+say back
+say back == bag
+back.hero.name = "changed"
+say bag.hero.name                 # loading gives a fresh copy
+say read("inv.json")
+say load("fixture_save.json")
+save("number.json", 42)
+say load("number.json") + 1

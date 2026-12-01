@@ -1,0 +1,8 @@
+first
+second
+третья
+["first", "second", "третья"] 3
+overwritten
+true false
+false
+[exit 0]

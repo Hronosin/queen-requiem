@@ -14,9 +14,9 @@ The anti–Gold Experience Requiem: you **always** reach the truth of why you di
 
 | Name | What it is | Status |
 |---|---|---|
-| **Queen Requiem** | the language | v0.5 ✅ |
-| **KING** | the engine that runs your code | v0: tree-walker ✅ → later a bytecode VM |
-| **Weathergirl** | the standard library | core ✅, `window`/`sound`/`files` later |
+| **Queen Requiem** | the language | v0.6 ✅ |
+| **KING** | the engine that runs your code | v0: Python tree-walker ✅ (reference) → v1: bytecode VM in C |
+| **Weathergirl** | the standard library | core ✅, `files` ✅, `window`/`sound` later |
 | **identity** | the magnifying glass: shows what any value is made of | ✅ |
 | **BRAIN** | JIT compiler | 🌙 someday |
 
@@ -136,6 +136,18 @@ Inherit more than 3 levels deep and the Queen gives advice (🤔, never an error
 Built-in functions (Weathergirl): `length`, `split`, `join`, `number`, `text`, `random`, `push`,
 `remove`, `range`, `round`, `min`, `max`, `sum`, `type`, `wait`, `keys`, `values`, `get` — see [§12 of the spec](docs/spec.en.md#12-weathergirl-standard-library).
 
+## Files
+
+```
+use files
+let game = load("save.json", {"gold": 0})   # no file yet? start fresh
+game.gold += 10
+save("save.json", game)                      # readable JSON, next to your .qn file
+```
+
+Also `read`, `lines`, `write`, `append`, `exists`, `delete`. Relative paths start at the folder of your
+program, wherever you launch it from. See `examples/12_save_game.qn` (run it a few times).
+
 ## Tests
 
 ```bash
@@ -183,8 +195,10 @@ Show the same program in another language:
 2. ~~Plans: moves, fail, resign, game review~~ ✅ v0.2
 3. ~~Watchers and tactics: `when`, `tactic`, `enable`/`disable`~~ ✅ v0.3
 4. ~~Dictionaries~~ ✅ v0.4 · ~~Classes (simple on purpose)~~ ✅ v0.5
-5. Goals (`find … where …`), files
-6. `use window` — graphics via raylib, mini-games
-7. KING v1: bytecode and a virtual machine
-8. Manual memory with a watching allocator (decisions D-017), a bridge to C libraries
-9. BRAIN — JIT. Someday. The Queen is patient.
+5. ~~Tests (golden files, CI)~~ ✅ v0.5.1 · ~~Files~~ ✅ v0.6
+6. **Freeze v0.x** — spec + tests become the contract (D-025)
+7. KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test
+8. `use window` — graphics via raylib, mini-games (on the C engine)
+9. Goals (`find … where …`)
+10. Manual memory with a watching allocator (D-017), a bridge to C libraries
+11. BRAIN — JIT. Someday. The Queen is patient.

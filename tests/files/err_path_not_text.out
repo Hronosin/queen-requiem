@@ -1,0 +1,5 @@
+💀 Error — err_path_not_text.qn, line 2
+  2 │ say read(5)
+              ^
+  'read': value #1 must be text, got number: 5.
+[exit 1]

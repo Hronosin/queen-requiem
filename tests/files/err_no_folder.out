@@ -1,0 +1,5 @@
+💀 Error — err_no_folder.qn, line 2
+  2 │ write("no/such/dir/x.txt", "hi")
+           ^
+  Can't create 'no/such/dir/x.txt': that folder doesn't exist.
+[exit 1]

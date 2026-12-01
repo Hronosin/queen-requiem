@@ -24,23 +24,37 @@ MODULES = {
     "window": "window", "окно": "window",
     "sound": "sound", "звук": "sound",
 }
-READY_MODULES = {"text", "math", "random"}   # already built into the core
+READY_MODULES = {"text", "math", "random", "files"}
+MODULE_WORDS = {"files": {"en": "files", "ru": "файлы"}, "window": {"en": "window", "ru": "окно"},
+                "sound": {"en": "sound", "ru": "звук"}}
+
+MODULE_OF = {}          # canonical function name -> module it lives in (None = core, always available)
+BASE_DIR = "."          # folder of the running program: relative file paths start here
 
 
-def builtin(name, min_args, max_args=None):
+def builtin(name, min_args, max_args=None, module=None):
     def wrap(fn):
         BUILTINS[name] = (fn, min_args, min_args if max_args is None else max_args)
+        MODULE_OF[name] = module
         return fn
     return wrap
 
 
-def install(scope):
+def install(scope, module=None):
+    """Puts functions into the Weathergirl scope: the core at start, a module on `use`."""
     for canon, (fn, mn, mx) in BUILTINS.items():
+        if MODULE_OF[canon] != module:
+            continue
         b = Builtin(canon, fn, mn, mx)
         scope.vars[canon] = b
         for alias, c in BUILTIN_ALIASES.items():
             if c == canon:
                 scope.vars[alias] = b
+
+
+def module_of_name(name):
+    """For hints: which not-yet-used module would give this name?"""
+    return MODULE_OF.get(BUILTIN_ALIASES.get(name, name))
 
 
 def want(node, fname, n, value, ok, *kinds):
@@ -218,3 +232,152 @@ def _get(a, node, fname):
     want(node, fname, 1, a[0], isinstance(a[0], dict), "dict")
     fallback = a[2] if len(a) == 3 else None
     return a[0].get(a[1], fallback) if is_key(a[1]) else fallback
+
+
+# --- module `files` (use files) -------------------------------------------------------
+# Relative paths start at the folder of the running program, not wherever you happened to
+# launch it from: `save("inventory.json", bag)` lands next to your .qn file.
+
+import json as _json
+import difflib as _difflib
+
+
+def _path(a, node, fname, n=1):
+    want(node, fname, n, a[n - 1], isinstance(a[n - 1], str), "text")
+    p = os.path.expanduser(a[n - 1])
+    return p if os.path.isabs(p) else os.path.join(BASE_DIR, p)
+
+
+def _file_error(key, node, shown, full, **extra):
+    hints = []
+    if key == "file_not_found":
+        folder = os.path.dirname(full) or "."
+        try:
+            near = _difflib.get_close_matches(os.path.basename(full), os.listdir(folder), n=1, cutoff=0.6)
+        except OSError:
+            near = []
+        if near:
+            hints.append(("did_you_mean", {"s": os.path.join(os.path.dirname(shown), near[0])}))
+        hints.append(("file_not_found", {}))
+    return QueenError(key, node.line, node.col, length=node.length, hints=hints or None,
+                      path=shown, **extra)
+
+
+def _open(path, mode, node, shown):
+    try:
+        if os.path.isdir(path):
+            raise _file_error("file_is_folder", node, shown, path)
+        return open(path, mode, encoding="utf-8")
+    except FileNotFoundError:
+        if "r" in mode:
+            raise _file_error("file_not_found", node, shown, path)
+        raise _file_error("folder_not_found", node, shown, path)
+    except PermissionError:
+        raise _file_error("file_no_permission", node, shown, path)
+
+
+def _read_text(a, node, fname):
+    full = _path(a, node, fname)
+    with _open(full, "r", node, a[0]) as f:
+        try:
+            return f.read()
+        except UnicodeDecodeError:
+            raise _file_error("file_not_text", node, a[0], full)
+
+
+def _write_text(a, node, fname, mode):
+    full = _path(a, node, fname)
+    if not isinstance(a[1], str):
+        raise QueenError("write_needs_text", node.line, node.col, length=node.length,
+                         fn=fname, type=type_name(a[1]), val=fmt(a[1], nested=True))
+    with _open(full, mode, node, a[0]) as f:
+        f.write(a[1])
+    return None
+
+
+@builtin("read", 1, module="files")
+def _read(a, node, fname):
+    return _read_text(a, node, fname)
+
+
+@builtin("lines", 1, module="files")
+def _lines(a, node, fname):
+    return _read_text(a, node, fname).splitlines()
+
+
+@builtin("write", 2, module="files")
+def _write(a, node, fname):
+    return _write_text(a, node, fname, "w")
+
+
+@builtin("append", 2, module="files")
+def _append(a, node, fname):
+    return _write_text(a, node, fname, "a")
+
+
+@builtin("exists", 1, module="files")
+def _exists(a, node, fname):
+    return os.path.exists(_path(a, node, fname))
+
+
+@builtin("delete", 1, module="files")
+def _delete(a, node, fname):
+    full = _path(a, node, fname)
+    if os.path.isdir(full):
+        raise _file_error("file_is_folder", node, a[0], full)
+    try:
+        os.remove(full)
+    except FileNotFoundError:
+        raise _file_error("file_not_found", node, a[0], full)
+    except PermissionError:
+        raise _file_error("file_no_permission", node, a[0], full)
+    return None
+
+
+def _to_json(v, where, node):
+    """QUEEN value -> JSON-able. Only plain data can be saved; `where` says which part failed."""
+    from .values import is_num as _isnum
+    if v is None or isinstance(v, (bool, str)) or _isnum(v):
+        if isinstance(v, float) and (v != v or v in (float("inf"), float("-inf"))):
+            raise QueenError("save_bad", node.line, node.col, length=node.length, where=where, type=fmt(v))
+        return v
+    if isinstance(v, list):
+        return [_to_json(x, f"{where}[{i}]", node) for i, x in enumerate(v)]
+    if isinstance(v, dict):
+        out = {}
+        for k, x in v.items():
+            if not isinstance(k, str):
+                raise QueenError("save_number_key", node.line, node.col, length=node.length,
+                                 where=where, key=fmt(k))
+            out[k] = _to_json(x, f'{where}["{k}"]', node)
+        return out
+    from .values import Instance as _Instance
+    raise QueenError("save_bad", node.line, node.col, length=node.length, where=where, type=type_name(v),
+                     hints=[("save_bad", {})] if isinstance(v, _Instance) else [])
+
+
+@builtin("save", 2, module="files")
+def _save(a, node, fname):
+    full = _path(a, node, fname)
+    from . import errors as _errors
+    arg = node.args[1] if len(node.args) > 1 else None
+    root = arg.name if arg is not None and arg.kind == "Name" else ("значение" if _errors.LANG == "ru" else "value")
+    data = _to_json(a[1], root, node)
+    text = _json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    with _open(full, "w", node, a[0]) as f:
+        f.write(text)
+    return None
+
+
+@builtin("load", 1, 2, module="files")
+def _load(a, node, fname):
+    """load(path) or load(path, fallback): the fallback is used ONLY when the file doesn't exist.
+    A file that exists but is broken is still an error — a damaged save must not vanish silently."""
+    if len(a) == 2 and not os.path.exists(_path(a, node, fname)):
+        return a[1]
+    text = _read_text(a, node, fname)
+    try:
+        return _json.loads(text)
+    except ValueError as e:
+        line = getattr(e, "lineno", "?")
+        raise QueenError("load_bad", node.line, node.col, length=node.length, path=a[0], at=line)

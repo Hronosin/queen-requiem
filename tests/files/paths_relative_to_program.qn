@@ -1,0 +1,3 @@
+# relative paths start at the program's folder, even when launched from elsewhere
+use files
+say exists("fixture.txt")

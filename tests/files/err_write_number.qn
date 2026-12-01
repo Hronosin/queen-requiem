@@ -1,0 +1,2 @@
+use files
+write("x.txt", 5)

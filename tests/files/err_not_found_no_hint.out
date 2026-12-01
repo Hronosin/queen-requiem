@@ -1,0 +1,6 @@
+💀 Error — err_not_found_no_hint.qn, line 2
+  2 │ say read("zzz.txt")
+              ^
+  There's no file 'zzz.txt'.
+  💡 Relative paths start at the folder your program is in. Check first: exists(path)
+[exit 1]
