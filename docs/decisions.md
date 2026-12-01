@@ -317,3 +317,12 @@ precise hint). Spec 0.7 is the frozen reference for KING v1 (tag `v0.7.0`).
 `тип(правда)` был `"true/false"` → `"boolean"` / `"логическое"`. Уточнено в спеке: слова многословных ключевых
 слов по отдельности не зарезервированы, `1` и `1.0` — один ключ, значение из `init` игнорируется, значения полей
 по умолчанию не видят другие поля (с точной подсказкой). Спека 0.7 — замороженный эталон для KING v1 (тег `v0.7.0`).
+
+### D-028 — The VM is VMOON · Виртуальная машина — VMOON (2026-12-01)
+
+**EN.** The virtual machine inside KING v1 is **VMOON — Virtual Machine Of Ordered Nodes**: bytecode is exactly an
+ordered chain of instruction nodes that the VM walks. The moon circles the king. Easter-egg expansion for the README
+only: *Very Much Overengineered, Obviously Not*.
+**RU.** Виртуальная машина внутри KING v1 — **VMOON, Virtual Machine Of Ordered Nodes**: байткод — это и есть
+упорядоченная цепочка узлов-инструкций, по которой идёт VM. Луна вращается вокруг короля. Пасхальная расшифровка —
+только для README: *Very Much Overengineered, Obviously Not*.

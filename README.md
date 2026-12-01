@@ -18,6 +18,7 @@ The anti–Gold Experience Requiem: you **always** reach the truth of why you di
 | **KING** | the engine that runs your code | v0: Python tree-walker ✅ (reference) → v1: bytecode VM in C |
 | **Weathergirl** | the standard library | core ✅, `files` ✅, `window`/`sound` later |
 | **identity** | the magnifying glass: shows what any value is made of | ✅ |
+| **VMOON** | Virtual Machine Of Ordered Nodes — the bytecode VM inside KING v1 (*Very Much Overengineered, Obviously Not*) | 🌙 next |
 | **BRAIN** | JIT compiler | 🌙 someday |
 
 ## Running

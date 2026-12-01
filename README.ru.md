@@ -18,6 +18,7 @@ Queen Requiem (коротко QUEEN) — язык программировани
 | **KING** | движок, который выполняет код | v0: обход дерева на Python ✅ (эталон) → v1: байткод-VM на C |
 | **Weathergirl** | стандартная библиотека | ядро ✅, `файлы` ✅, `окно`/`звук` — позже |
 | **identity** | лупа: показывает, из чего сделано любое значение | ✅ |
+| **VMOON** | Virtual Machine Of Ordered Nodes — байткод-VM внутри KING v1 (*Very Much Overengineered, Obviously Not*) | 🌙 следующая |
 | **BRAIN** | JIT-компилятор | 🌙 в мечтах |
 
 ## Запуск (Fedora)

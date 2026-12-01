@@ -35,6 +35,7 @@ keeps a game review of what happened. The vocabulary comes from chess, after the
 | **KING** | the execution engine (v0.x: tree-walking interpreter in Python, the reference; v1: bytecode VM in C, D-025) |
 | **Weathergirl** | the standard library (§12) |
 | **identity** | the inspection facility (`inspect`, §8.12) |
+| **VMOON** | Virtual Machine Of Ordered Nodes — the bytecode VM inside KING v1 (D-028) |
 | **BRAIN** | a future JIT compiler (not part of v0.x) |
 
 ### §1.3 Notation
