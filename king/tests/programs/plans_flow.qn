@@ -1,0 +1,47 @@
+# plans: leaving moves with break / continue / return, through nested plans, in loops and functions
+func find(xs, want):
+    for each i, x in xs:
+        plan look:
+            move:
+                need x == want
+                plan inner:
+                    move:
+                        need i > 0
+                        return "found at {i}"
+                    move: return "found first"
+            move:
+                if x > 100: break
+                continue
+    return "not found"
+say find([1, 2, 3], 2), find([5, 6], 5), find([1, 200, 3], 3), find([], 1)
+let total = 0
+for each n in range(6):
+    plan step:
+        move:
+            need n % 2 == 0
+            total += n
+        move:
+            if n == 5: break
+            resign "odd {n}"
+        else: say "odd, the way out"
+    say n, step
+say total
+func outer(k):
+    plan a:
+        move:
+            plan b:
+                move: need k > 1
+                move:
+                    need k > 0
+                    return "b2"
+            return "a1"
+        move: return "a2"
+    return "end"
+say outer(2), outer(1), outer(0)
+repeat 3 times:
+    plan once:
+        move:
+            plan twice:
+                move: break
+    say "unreachable"
+say "after repeat", once

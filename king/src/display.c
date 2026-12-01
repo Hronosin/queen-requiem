@@ -23,6 +23,8 @@ const char *type_key(Value v)
     case O_TEXT: return "text";
     case O_LIST: return "list";
     case O_DICT: return "dict";
+    case O_GAME: return "game";
+    case O_TACTIC: return "tactic";
     default: return "func";
     }
 }
@@ -133,9 +135,75 @@ static void fmt_rec(VM *vm, StrBuf *out, Value v, bool nested, int depth, const 
         sb_append_cstr(out, " — Weathergirl>");
         return;
     }
+    case O_GAME: {
+        Game *g = (Game *)v.as.o;
+        sb_append_char(out, '<');
+        sb_append_cstr(out, catalog_get("type", "game", g_display));
+        sb_append_char(out, ' ');
+        sb_append(out, g->name.s, g->name.n);
+        sb_append_cstr(out, ": ");
+        int win = 0;
+        for (int i = 0; i < g->nmoves && !win; i++) if (g->moves[i].status == MOVE_OK) win = g->moves[i].n;
+        if (g->won) {
+            sb_append_cstr(out, "✓ ");
+            sb_append_cstr(out, maps_word_for("move", g_display));
+            char num[16];
+            snprintf(num, sizeof num, " %d", win);
+            sb_append_cstr(out, num);
+        } else {
+            sb_append_cstr(out, "✗ ");
+            sb_append_cstr(out, catalog_get("ui", "game_lost", g_display));
+        }
+        sb_append_char(out, '>');
+        return;
+    }
+    case O_TACTIC: {
+        Tactic *t = (Tactic *)v.as.o;
+        sb_append_char(out, '<');
+        sb_append_cstr(out, catalog_get("type", "tactic", g_display));
+        sb_append_char(out, ' ');
+        sb_append(out, t->name.s, t->name.n);
+        sb_append_cstr(out, ": ");
+        sb_append_cstr(out, catalog_get("ui", t->active ? "on_short" : "off_short", g_display));
+        char num[32];
+        snprintf(num, sizeof num, ", %d × ", t->nrules);
+        sb_append_cstr(out, num);
+        sb_append_cstr(out, maps_word_for("when", g_display));
+        sb_append_char(out, '>');
+        return;
+    }
     default:
         sb_append_cstr(out, "<?>");
         return;
+    }
+}
+
+/* identity.review_lines: one line per move (+ the way out), each starting with "\n" + indent */
+void review_lines(VM *vm, Game *g, StrBuf *out, const char *indent)
+{
+    (void)vm;
+    for (int i = 0; i < g->nmoves; i++) {
+        MoveRec *m = &g->moves[i];
+        sb_append_char(out, '\n');
+        sb_append_cstr(out, indent);
+        fill(out, catalog_get("ui", "move_word", g_lang), NULL, 0);
+        char buf[64];
+        snprintf(buf, sizeof buf, " %d (", m->n);
+        sb_append_cstr(out, buf);
+        fill(out, catalog_get("ui", "line_word", g_lang), NULL, 0);
+        snprintf(buf, sizeof buf, " %d): ", m->line);
+        sb_append_cstr(out, buf);
+        const char *st = m->status == MOVE_OK ? "move_ok" : m->status == MOVE_LOST ? "move_lost" : "move_unplayed";
+        fill(out, catalog_get("ui", st, g_lang), NULL, 0);
+        if (is_text(m->reason) && AS_TEXT(m->reason)->len) {
+            sb_append_cstr(out, " — ");
+            sb_append(out, AS_TEXT(m->reason)->s, AS_TEXT(m->reason)->len);
+        }
+    }
+    if (g->fallback) {
+        sb_append_char(out, '\n');
+        sb_append_cstr(out, indent);
+        fill(out, catalog_get("ui", "fallback_played", g_lang), NULL, 0);
     }
 }
 
@@ -407,6 +475,29 @@ void inspect_value(VM *vm, StrBuf *out, Value v)
         LINE("func", "name", "params", "n");
     } else if (is_obj(v, O_BUILTIN)) {
         LINE0("builtin");
+    } else if (is_obj(v, O_GAME)) {
+        Game *g = (Game *)v.as.o;
+        Param p = {"name", g->name.s, g->name.n};
+        sb_append_cstr(out, "\n   ");
+        fill(out, catalog_get("ui", "game_title", g_lang), &p, 1);
+        review_lines(vm, g, out, "   ");
+    } else if (is_obj(v, O_TACTIC)) {
+        Tactic *t = (Tactic *)v.as.o;
+        const char *state = catalog_get("ui", t->active ? "on" : "off", g_lang);
+        Param p[2] = {{"name", t->name.s, t->name.n}, {"state", state, strlen(state)}};
+        sb_append_cstr(out, "\n   ");
+        fill(out, catalog_get("ui", "tactic_title", g_lang), p, 2);
+        for (int i = 0; i < t->nrules; i++) {
+            const Node *w = t->rules[i]->rule->node;
+            char n[24], line[24], fired[32];
+            snprintf(n, sizeof n, "%d", i + 1);
+            snprintf(line, sizeof line, "%d", w->line);
+            snprintf(fired, sizeof fired, "%ld", t->rules[i]->fired);
+            Param q[4] = {{"n", n, strlen(n)}, {"line", line, strlen(line)}, {"cond", w->s2.s, w->s2.n},
+                          {"fired", fired, strlen(fired)}};
+            sb_append_cstr(out, "\n   ");
+            fill(out, catalog_get("ui", "rule_line", g_lang), q, 4);
+        }
     }
 #undef LINE0
 #undef LINE

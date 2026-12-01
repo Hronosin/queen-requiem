@@ -29,9 +29,15 @@ It is "done" when it passes every golden test in `../tests` byte for byte. Until
    `--no-mentor` (D-036) in both engines; the magnifying glass, the REPL greeting, the CLI help and the advice
    heading moved from code to `../lang/messages.*` (section `[inspect]`), and `king` reads them from there too.
 5. Plans, rules, classes, files → every golden test passes, then KING v1 becomes the default.
+   - ✅ **Part 1: plans and rules** (spec 0.8: `need`, `else:`). A plan plays each move in a nested run of the
+     VM with its own error handler, so a failed move costs nothing but a `longjmp`; leaving a move with
+     `break`/`continue`/`return` is compiled into an exit that passes through every plan on the way, marking
+     each move as worked. `when` rules are checked after every command, exactly where the reference checks
+     them (a condition with side effects runs the same number of times); a function's local rules are dropped
+     when it returns — or when a plan unwinds it after an error.
+   - Part 2: classes. Part 3: files and the interactive mode.
 
-Until milestone 5, `king` refuses programs with plans, rules, classes or `use files` (exit code 2) instead of
-running them half-way. The interactive mode (REPL) also arrives in milestone 5.
+Until then `king` refuses programs with classes or `use files` (exit code 2) instead of running them half-way.
 
 ## Testing
 

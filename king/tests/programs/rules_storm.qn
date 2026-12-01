@@ -1,0 +1,11 @@
+let ping = false
+let pong = false
+when ping:
+    ping = false
+    pong = true
+when pong:
+    pong = false
+    ping = true
+say "start"
+ping = true
+say "never"

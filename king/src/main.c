@@ -177,7 +177,7 @@ static int check(const char *path, bool ast, int flag_lang)
     return status;
 }
 
-/* plans, rules and classes come in milestone 5: find the first one, if any */
+/* classes and files come later in milestone 5: find the first one, if any */
 static const Node *unsupported(const Node *n);
 
 static const Node *unsupported_list(const NodeList *l)
@@ -213,8 +213,7 @@ static const Node *unsupported(const Node *n)
 {
     if (n->kind == N_USE && is_files_module(n->s1)) return n;
     switch (n->kind) {
-    case N_PLAN: case N_MOVE: case N_RESIGN: case N_NEED: case N_WHEN: case N_TACTIC: case N_SWITCH: case N_CLASS:
-    case N_FIELD: case N_SELF: case N_SUPER:
+    case N_CLASS: case N_FIELD: case N_SELF: case N_SUPER:
         return n;
     default: break;
     }
@@ -246,7 +245,7 @@ static int run(const char *path, int flag_lang)
         NodeList body = parse_program(&ctx, &toks);
         const Node *u = unsupported_list(&body);
         if (u) {
-            fprintf(stderr, "💀 KING v1 can't run this program yet: plans, rules, classes and files arrive in "
+            fprintf(stderr, "💀 KING v1 can't run this program yet: classes and files arrive in "
                             "milestone 5 (line %d). Use `queen` for now.\n", u->line);
             status = 2;
         } else {
@@ -283,12 +282,13 @@ int main(int argc, char **argv)
     const char *lang = NULL;
     for (int i = 1; i < argc && na < 255; i++) {
         if (strcmp(argv[i], "--lang") == 0) { if (i + 1 < argc) lang = argv[++i]; continue; }
-        if (strcmp(argv[i], "--quiet") == 0) continue;
+        if (strcmp(argv[i], "--quiet") == 0) { g_quiet = true; continue; }
         if (!strcmp(argv[i], "--no-mentor") || !strcmp(argv[i], "--i-dont-need-a-mentor")
             || !strcmp(argv[i], "--без-наставника")) { g_no_mentor = true; continue; }
         args[na++] = argv[i];
     }
     if (getenv("QUEEN_NO_MENTOR") && *getenv("QUEEN_NO_MENTOR")) g_no_mentor = true;
+    if (getenv("QUEEN_QUIET") && *getenv("QUEEN_QUIET")) g_quiet = true;
     int flag_lang = lang ? lang_from_flag(lang) : -1;
     int sys = system_lang();
     g_lang = flag_lang >= 0 ? flag_lang : sys >= 0 ? sys : LANG_EN;

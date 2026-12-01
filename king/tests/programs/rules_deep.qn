@@ -1,0 +1,15 @@
+let n = 0
+when n > 0:
+    plan inner:
+        move:
+            func dive(k):
+                if k == 0: return [][1]
+                return dive(k - 1)
+            dive(3)
+        move: say "rule plan recovered, n =", n
+n = 1
+func rec(k):
+    if k == 0: return 0
+    n += 1
+    return rec(k - 1) + 1
+say rec(5), n

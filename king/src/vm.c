@@ -63,6 +63,7 @@ void rt_begin_at(VM *vm, const char *key, int line, int col, int length)
     vm->err.col = col;
     vm->err.length = length < 1 ? 1 : length;
     vm->err_has_scope = false;
+    vm->err_fatal = true;       /* not raised by a statement: not a QUEEN error a plan could catch */
 }
 
 void rt_begin(VM *vm, const char *key, const Node *where)
@@ -70,6 +71,7 @@ void rt_begin(VM *vm, const char *key, const Node *where)
     if (where) rt_begin_at(vm, key, where->line, where->col, where->length);
     else rt_begin_at(vm, key, 0, 0, 1);
     vm->err_has_scope = true;   /* raised while a statement runs: the autopsy shows its scope */
+    vm->err_fatal = false;
 }
 
 void rt_param(VM *vm, const char *name, const char *s, size_t n)
@@ -172,7 +174,7 @@ static void render_autopsy(VM *vm, StrBuf *out, bool color)
             nshown++;
         }
     }
-    size_t depth = vm->nframes - 1;      /* ctx.stack: the calls, not the main program */
+    size_t depth = (size_t)vm->depth;    /* ctx.stack: calls and rules, not the main program */
     if (nshown || depth) {
         sb_append_char(out, '\n');
         sb_append_cstr(out, "\n");
@@ -214,6 +216,7 @@ static void render_autopsy(VM *vm, StrBuf *out, bool color)
         size_t nsteps = 0;
         if (!steps) { sb_free(&v); return; }
         for (size_t i = 1; i < vm->nframes; i++) {
+            if (vm->frames[i].hidden) continue;
             sb_clear(&v);
             sb_append_cstr(&v, sym_name(vm, vm->frames[i].label_sym));
             if (vm->frames[i].call_line) {
@@ -738,7 +741,335 @@ static const Node *NODE(const Proto *p, int32_t i) { return p->nodes.data[i]; }
 
 static void call_value(VM *vm, int argc, const Node *at);
 
-static void run(VM *vm)
+static void push_frame(VM *vm, Frame fr)
+{
+    if (vm->nframes == vm->fcap) {
+        size_t nc = vm->fcap * 2;
+        Frame *nf = realloc(vm->frames, nc * sizeof(Frame));
+        if (!nf) vm_oom(vm);
+        vm->frames = nf;
+        vm->fcap = nc;
+    }
+    vm->frames[vm->nframes++] = fr;
+    if (!fr.hidden) vm->depth++;
+}
+
+static void pop_frame(VM *vm)
+{
+    if (!vm->frames[vm->nframes - 1].hidden) vm->depth--;
+    vm->nframes--;
+}
+
+/* ====================================================================== advice (errors.note) */
+
+bool g_quiet;
+
+void vm_note(VM *vm, const char *key, int line, const Param *params, int nparams)
+{
+    if (g_quiet || g_no_mentor) return;
+    char id[128];
+    snprintf(id, sizeof id, "%s\x1f%d", key, line);
+    for (size_t i = 0; i < vm->noted.len; i++) if (!strcmp(vm->noted.data[i], id)) return;
+    char *copy = malloc(strlen(id) + 1);
+    if (!copy) return;
+    strcpy(copy, id);
+    if (!VEC_PUSH(vm->noted, copy)) { free(copy); return; }
+    out_flush(vm);
+    StrBuf b;
+    sb_init(&b);
+    sb_append_cstr(&b, ui("advice"));
+    if (line) {
+        char where[64];
+        snprintf(where, sizeof where, " (%s %d)", ui("line"), line);
+        sb_append_cstr(&b, where);
+    }
+    sb_append_cstr(&b, ": ");
+    const char *t = catalog_get("note", key, g_lang);
+    fill(&b, t ? t : key, params, nparams);
+    bool color = isatty(2) && !(getenv("NO_COLOR") && *getenv("NO_COLOR"));
+    StrBuf out;
+    sb_init(&out);
+    colored(&out, "35", b.data ? b.data : "", b.len, color);
+    sb_append_char(&out, '\n');
+    fwrite(out.data, 1, out.len, stderr);
+    fflush(stderr);
+    sb_free(&out);
+    sb_free(&b);
+}
+
+/* ====================================================================== rules (king.check_rules & co.) */
+
+#define MAX_CASCADE 100
+enum { R_HALT, R_MOVE_END, R_COND_END, R_RULE_END, R_EXIT };
+enum { EXIT_JUMP, EXIT_RETURN };
+static int run(VM *vm);
+
+static struct { int kind, levels; size_t target; Value value; } g_exit;
+
+static Known *known_find(VM *vm, const Node *node, Scope *scope)
+{
+    for (size_t i = 0; i < vm->known.len; i++)
+        if (vm->known.data[i].node == node && vm->known.data[i].scope == scope) return &vm->known.data[i];
+    return NULL;
+}
+
+static void known_add(VM *vm, const Node *node, Scope *scope, Obj *obj)
+{
+    if (!VEC_PUSH(vm->known, ((Known){node, scope, obj}))) vm_oom(vm);
+}
+
+static bool watching(VM *vm, Watcher *w)
+{
+    for (size_t i = 0; i < vm->watchers.len; i++) if (vm->watchers.data[i] == w) return true;
+    return false;
+}
+
+static void arm(VM *vm, Watcher *w)
+{
+    w->last = false;                     /* already true right now? then it fires on the next check */
+    if (!watching(vm, w) && !VEC_PUSH(vm->watchers, w)) vm_oom(vm);
+}
+
+/* a function call ended: its local rules and tactics die with it */
+static void forget_rules(VM *vm, Scope *scope)
+{
+    size_t w = 0;
+    bool any = false;
+    for (size_t i = 0; i < vm->watchers.len; i++) any = any || vm->watchers.data[i]->scope == scope;
+    if (any) {
+        for (size_t i = 0; i < vm->watchers.len; i++)
+            if (vm->watchers.data[i]->scope == scope && vm->watchers.data[i]->tactic) vm->watchers.data[i]->tactic->active = false;
+        for (size_t i = 0; i < vm->watchers.len; i++)
+            if (vm->watchers.data[i]->scope != scope) vm->watchers.data[w++] = vm->watchers.data[i];
+        vm->watchers.len = w;
+    }
+    w = 0;
+    for (size_t i = 0; i < vm->known.len; i++)
+        if (vm->known.data[i].scope != scope) vm->known.data[w++] = vm->known.data[i];
+    vm->known.len = w;
+}
+
+static int rule_label(VM *vm, Watcher *w)
+{
+    StrBuf b;
+    sb_init(&b);
+    if (w->tactic) { sb_append(&b, w->tactic->name.s, w->tactic->name.n); sb_append_cstr(&b, ": "); }
+    sb_append_cstr(&b, maps_word_for("when", g_lang));
+    char tail[64];
+    snprintf(tail, sizeof tail, " (%s %d)", ui("line"), w->rule->node->line);
+    sb_append_cstr(&b, tail);
+    int s = sym_intern(vm, b.data, b.len);
+    sb_free(&b);
+    return s;
+}
+
+static void check_rules(VM *vm)
+{
+    vm->in_rule = true;
+    for (int round = 0; round < MAX_CASCADE; round++) {
+        bool fired = false;
+        size_t n = vm->watchers.len;
+        Value snap = list_new(vm, n);             /* list(ctx.watchers): kept on the stack, so it stays alive */
+        for (size_t i = 0; i < n; i++) AS_LIST(snap)->items[i] = v_obj(vm->watchers.data[i]);
+        AS_LIST(snap)->len = n;
+        push(vm, snap);
+        for (size_t i = 0; i < n; i++) {
+            Watcher *w = (Watcher *)AS_LIST(vm->stack[vm->sp - 1])->items[i].as.o;
+            if (!watching(vm, w)) continue;       /* switched off by another rule meanwhile */
+            const RuleInfo *r = w->rule;
+            push_frame(vm, (Frame){r->p, r->p->code.data + r->cond, w->scope, NULL, vm->sp, -1, 0, true});
+            run(vm);                              /* -> R_COND_END */
+            Value v = POP();
+            bool now = need_bool(vm, v, r->node->n1);
+            pop_frame(vm);
+            if (now && !w->last) {
+                w->last = true;
+                w->fired++;
+                fired = true;
+                push_frame(vm, (Frame){r->p, r->p->code.data + r->body, w->scope, NULL, vm->sp, rule_label(vm, w), 0, false});
+                run(vm);                          /* -> R_RULE_END */
+                pop_frame(vm);
+            } else {
+                w->last = now;
+            }
+        }
+        vm->sp--;
+        if (!fired) { vm->in_rule = false; return; }
+    }
+    vm->in_rule = false;
+    const Node *first = vm->watchers.len ? vm->watchers.data[0]->rule->node : NULL;
+    rt_begin_at(vm, "rule_storm", first ? first->line : 0, first ? first->col : 0, 1);
+    vm->err_has_scope = true;
+    vm->err_fatal = false;
+    rt_param_long(vm, "n", MAX_CASCADE);
+    rt_throw(vm);
+}
+
+static void s_switch(VM *vm, const Node *at)
+{
+    int sym = sym_intern(vm, at->s1.s, at->s1.n);
+    Scope *owner = scope_find(frame_scope(vm), sym);
+    if (!owner) {
+        rt_begin(vm, "not_found", at->n1);
+        rt_param(vm, "name", at->s1.s, at->s1.n);
+        name_hints(vm, at->s1, false);
+        rt_throw(vm);
+    }
+    Value v = scope_get_local(owner, sym)->val;
+    if (!is_obj(v, O_TACTIC)) {
+        rt_begin(vm, "not_a_tactic", at);
+        rt_param(vm, "name", at->s1.s, at->s1.n);
+        rt_param_cstr(vm, "type", type_name(v));
+        rt_throw(vm);
+    }
+    Tactic *t = (Tactic *)v.as.o;
+    if (at->flag) {
+        t->active = true;
+        for (int i = 0; i < t->nrules; i++) arm(vm, t->rules[i]);
+    } else {
+        t->active = false;
+        size_t w = 0;
+        for (size_t i = 0; i < vm->watchers.len; i++)
+            if (vm->watchers.data[i]->tactic != t) vm->watchers.data[w++] = vm->watchers.data[i];
+        vm->watchers.len = w;
+    }
+}
+
+/* ====================================================================== plans (king.s_plan) */
+
+#define SIGNAL_NEED "\x01need"
+#define SIGNAL_RESIGN "\x01resign"
+
+static _Noreturn void signal_throw(VM *vm, const char *key, Value v)
+{
+    vm->signal = v;
+    rt_begin_at(vm, key, 0, 0, 1);
+    vm->err_fatal = false;
+    rt_throw(vm);
+}
+
+/* errors.short_message: one line for the game review */
+static Value short_message(VM *vm, int same_line)
+{
+    const char *key = strcmp(vm->err.key, "plan_lost") == 0 ? "plan_lost_short" : vm->err.key;
+    StrBuf b;
+    sb_init(&b);
+    const char *t = catalog_get("msg", key, g_lang);
+    if (t) fill(&b, t, vm->err.params, vm->err.nparams);
+    else sb_append_cstr(&b, key);
+    if (vm->err.line && vm->err.line != same_line) {
+        char tail[64];
+        snprintf(tail, sizeof tail, " (%s %d)", ui("line"), vm->err.line);
+        sb_append_cstr(&b, tail);
+    }
+    Value r = text_new(vm, b.data ? b.data : "", b.len);
+    sb_free(&b);
+    return r;
+}
+
+enum { PLAN_DONE, PLAN_EXIT };
+
+static int s_plan(VM *vm, const PlanInfo *info, size_t *next)
+{
+    size_t fi = vm->nframes - 1;
+    Proto *p = vm->frames[fi].p;
+    const Node *node = info->node;
+    Game *g = game_new(vm, node);
+    size_t base_sp = vm->sp;
+    push(vm, v_obj(g));                           /* keeps the game alive while moves run */
+    size_t move_sp = vm->sp, saved_frames = vm->nframes;
+    int saved_depth = vm->depth;
+    bool saved_in_rule = vm->in_rule;
+    jmp_buf jb, *outer = vm->jmp;
+    volatile int i;
+    volatile int result = PLAN_DONE;
+    for (i = 0; i < info->nmoves; i++) {
+        vm->jmp = &jb;
+        if (setjmp(jb) == 0) {
+            vm->frames[fi].ip = p->code.data + info->moves[i];
+            int r = run(vm);
+            vm->jmp = outer;
+            g->moves[i].status = MOVE_OK;
+            g->won = true;
+            if (r == R_EXIT) result = PLAN_EXIT; /* return / break / continue out of the move: it worked */
+            break;
+        }
+        vm->jmp = outer;
+        if (vm->err_fatal) rt_throw(vm);           /* not a QUEEN error: plans don't catch it */
+        while (vm->nframes > saved_frames) {       /* unwind: the functions' rules die with them */
+            Frame *top = &vm->frames[vm->nframes - 1];
+            if (top->fn) forget_rules(vm, top->scope);
+            pop_frame(vm);
+        }
+        vm->depth = saved_depth;
+        vm->sp = move_sp;
+        vm->in_rule = saved_in_rule;
+        vm->oom_node = NULL;
+        Value reason;
+        if (!strcmp(vm->err.key, SIGNAL_NEED)) {
+            Param pr = {"cond", AS_TEXT(vm->signal)->s, AS_TEXT(vm->signal)->len};
+            StrBuf b;
+            sb_init(&b);
+            fill(&b, ui("need_failed"), &pr, 1);
+            reason = text_new(vm, b.data ? b.data : "", b.len);
+            sb_free(&b);
+        } else if (!strcmp(vm->err.key, SIGNAL_RESIGN)) {
+            StrBuf b;
+            sb_init(&b);
+            sb_append_cstr(&b, ui("resigned"));
+            if (vm->signal.tag != V_NOTHING) { sb_append_cstr(&b, ": "); fmt_value(vm, &b, vm->signal, false); }
+            reason = text_new(vm, b.data ? b.data : "", b.len);
+            sb_free(&b);
+        } else {
+            reason = short_message(vm, g->moves[i].line);
+            if (!strcmp(vm->err.key, "not_found")) {  /* most likely a typo, not a lost move (D-039) */
+                const char *nm = "";
+                size_t nl = 0;
+                for (int k = 0; k < vm->err.nparams; k++)
+                    if (!strcmp(vm->err.params[k].name, "name")) { nm = vm->err.params[k].value; nl = vm->err.params[k].len; }
+                char num[16];
+                snprintf(num, sizeof num, "%d", g->moves[i].n);
+                Param np[3] = {{"n", num, strlen(num)}, {"plan", node->s1.s, node->s1.n}, {"name", nm, nl}};
+                vm_note(vm, "move_unknown_name", vm->err.line, np, 3);
+            }
+        }
+        vm->signal = v_nothing();
+        g->moves[i].status = MOVE_LOST;
+        g->moves[i].reason = reason;
+    }
+    vm->sp = base_sp;
+    scope_set(vm, vm->frames[fi].scope, sym_intern(vm, node->s1.s, node->s1.n), v_obj(g));
+    if (result == PLAN_EXIT) { g_exit.levels--; return PLAN_EXIT; }
+    if (!g->won) {
+        if (info->fallback < 0) {
+            rt_begin(vm, "plan_lost", node);
+            rt_param(vm, "name", node->s1.s, node->s1.n);
+            StrBuf d;
+            sb_init(&d);
+            review_lines(vm, g, &d, "     ");
+            vm->err.details = arena_copy(vm, d.data ? d.data : "", d.len);
+            sb_free(&d);
+            rt_throw(vm);
+        }
+        g->fallback = true;
+        *next = (size_t)info->fallback;
+    } else {
+        *next = info->end;
+    }
+    return PLAN_DONE;
+}
+
+/* return from the function in the top frame (OP_RETURN, or a return that left plans) */
+static void do_return(VM *vm, Value v)
+{
+    Frame *f = &vm->frames[vm->nframes - 1];
+    vm->sp = f->base;
+    if (vm->watchers.len || vm->known.len) forget_rules(vm, f->scope);
+    pop_frame(vm);
+    push(vm, v);
+}
+
+static int run(VM *vm)
 {
     Frame *f = &vm->frames[vm->nframes - 1];
     Proto *p = f->p;
@@ -1021,9 +1352,7 @@ static void run(VM *vm)
         }
         case OP_RETURN: case OP_RETURN_NOTHING: {
             Value v = op == OP_RETURN ? POP() : v_nothing();
-            vm->sp = f->base;
-            vm->nframes--;
-            push(vm, v);
+            do_return(vm, v);
             RELOAD();
             break;
         }
@@ -1152,7 +1481,85 @@ static void run(VM *vm)
             break;
         }
         case OP_HALT:
-            return;
+            return R_HALT;
+        case OP_EXPR_POP: vm->last_value = POP(); break;
+        case OP_LAST_RESET: vm->last_value = v_nothing(); break;
+        case OP_MOVE_NOTE: {
+            const Node *at = NODE(p, *ip++);
+            if (vm->last_value.tag == V_BOOL && !vm->last_value.as.b) vm_note(vm, "move_false_ignored", at->line, NULL, 0);
+            break;
+        }
+        case OP_RULES:
+            if (vm->watchers.len && !vm->in_rule) {
+                f->ip = ip;
+                check_rules(vm);
+                RELOAD();
+            }
+            break;
+        case OP_PLAN: {
+            const PlanInfo *info = &p->plans.data[*ip++];
+            f->ip = ip;
+            size_t next = 0;
+            int r = s_plan(vm, info, &next);
+            RELOAD();
+            if (r == PLAN_DONE) { ip = p->code.data + next; break; }
+            if (g_exit.levels > 0) { f->ip = ip; return R_EXIT; }   /* more plans to leave: this run plays a move */
+            if (g_exit.kind == EXIT_JUMP) { ip = p->code.data + g_exit.target; break; }
+            do_return(vm, g_exit.value);
+            g_exit.value = v_nothing();
+            RELOAD();
+            break;
+        }
+        case OP_MOVE_END: f->ip = ip; return R_MOVE_END;
+        case OP_MOVE_EXIT:
+            g_exit.kind = EXIT_JUMP;
+            g_exit.levels = ip[0];
+            g_exit.target = (size_t)ip[1];
+            f->ip = ip + 2;
+            return R_EXIT;
+        case OP_MOVE_RETURN:
+            g_exit.kind = EXIT_RETURN;
+            g_exit.levels = *ip++;
+            g_exit.value = POP();
+            f->ip = ip;
+            return R_EXIT;
+        case OP_NEED: {
+            const Node *at = NODE(p, *ip++);
+            Value v = POP();
+            if (!need_bool(vm, v, at->n1)) signal_throw(vm, SIGNAL_NEED, text_new(vm, at->s2.s, at->s2.n));
+            break;
+        }
+        case OP_RESIGN: {
+            Value reason = *ip++ ? POP() : v_nothing();
+            signal_throw(vm, SIGNAL_RESIGN, reason);
+        }
+        case OP_WHEN: {
+            const RuleInfo *r = p->rules.data[*ip++];
+            if (!known_find(vm, r->node, f->scope)) {
+                Watcher *w = watcher_new(vm, r, f->scope, NULL);
+                known_add(vm, r->node, f->scope, &w->h);
+                arm(vm, w);                  /* running the same `when` again (in a loop) keeps the rule as is */
+            }
+            break;
+        }
+        case OP_TACTIC: {
+            const TacticInfo *ti = &p->tactics.data[*ip++];
+            Known *k = known_find(vm, ti->node, f->scope);
+            Tactic *t;
+            if (k) t = (Tactic *)k->obj;
+            else {
+                t = tactic_new(vm, ti->node, f->scope);
+                push(vm, v_obj(t));
+                for (int i = 0; i < ti->nrules; i++) t->rules[i] = watcher_new(vm, ti->rules[i], f->scope, t);
+                vm->sp--;
+                known_add(vm, ti->node, f->scope, &t->h);
+            }
+            scope_set(vm, f->scope, sym_intern(vm, ti->node->s1.s, ti->node->s1.n), v_obj(t));   /* starts disabled */
+            break;
+        }
+        case OP_SWITCH: f->ip = ip + 1; s_switch(vm, NODE(p, *ip++)); break;
+        case OP_COND_END: f->ip = ip; return R_COND_END;
+        case OP_RULE_END: f->ip = ip; return R_RULE_END;
         default:
             rt_begin_at(vm, "internal", 0, 0, 1);
             rt_param_cstr(vm, "msg", "VMOON: unknown instruction");
@@ -1208,24 +1615,10 @@ static void call_value(VM *vm, int argc, const Node *at)
             sb_free(&ps);
             rt_throw(vm);
         }
-        if (vm->nframes - 1 >= MAX_DEPTH) { rt_begin(vm, "too_deep", at); rt_throw(vm); }
+        if (vm->depth >= MAX_DEPTH) { rt_begin(vm, "too_deep", at); rt_throw(vm); }
         Scope *local = scope_new(vm, fn->closure, p->name_sym);
         for (int i = 0; i < argc; i++) scope_set(vm, local, p->params[i], vm->stack[base + 1 + (size_t)i]);
-        if (vm->nframes == vm->fcap) {
-            size_t nc = vm->fcap * 2;
-            Frame *fr = realloc(vm->frames, nc * sizeof(Frame));
-            if (!fr) vm_oom(vm);
-            vm->frames = fr;
-            vm->fcap = nc;
-        }
-        Frame *nf = &vm->frames[vm->nframes++];
-        nf->p = p;
-        nf->ip = p->code.data;
-        nf->scope = local;
-        nf->fn = fn;
-        nf->base = base;
-        nf->label_sym = p->name_sym;
-        nf->call_line = at->line;
+        push_frame(vm, (Frame){p, p->code.data, local, fn, base, p->name_sym, at->line, false});
         vm->sp = base + 1;                           /* keep the function itself on the stack while it runs */
         return;
     }
@@ -1259,7 +1652,8 @@ int vm_run(VM *vm, const NodeList *body)
         vm->frames = malloc(vm->fcap * sizeof(Frame));
         if (!vm->frames) vm_oom(vm);
         vm->nframes = 1;
-        vm->frames[0] = (Frame){main_p, main_p->code.data, vm->main, NULL, 0, vm->sym_main, 0};
+        vm->frames[0] = (Frame){main_p, main_p->code.data, vm->main, NULL, 0, vm->sym_main, 0, false};
+        vm->depth = 0;
         run(vm);
         out_flush(vm);
     } else {

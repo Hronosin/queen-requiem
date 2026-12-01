@@ -268,6 +268,39 @@ Value iter_new(VM *vm, Value src, IterMode mode)
     return v_obj(it);
 }
 
+Game *game_new(VM *vm, const Node *plan)
+{
+    Game *g = (Game *)vm_new_obj(vm, O_GAME, sizeof(Game));
+    g->name = plan->s1;
+    g->line = plan->line;
+    g->nmoves = (int)plan->l1.len;
+    g->moves = vm_alloc_raw(vm, (plan->l1.len ? plan->l1.len : 1) * sizeof(MoveRec));
+    for (int i = 0; i < g->nmoves; i++)
+        g->moves[i] = (MoveRec){i + 1, plan->l1.data[i]->line, MOVE_UNPLAYED, v_nothing()};
+    return g;
+}
+
+Watcher *watcher_new(VM *vm, const RuleInfo *rule, Scope *scope, Tactic *tactic)
+{
+    Watcher *w = (Watcher *)vm_new_obj(vm, O_WATCHER, sizeof(Watcher));
+    w->rule = rule;
+    w->scope = scope;
+    w->tactic = tactic;
+    return w;
+}
+
+Tactic *tactic_new(VM *vm, const Node *node, Scope *scope)
+{
+    Tactic *t = (Tactic *)vm_new_obj(vm, O_TACTIC, sizeof(Tactic));
+    t->name = node->s1;
+    t->line = node->line;
+    t->scope = scope;
+    t->nrules = (int)node->l1.len;
+    t->rules = vm_alloc_raw(vm, (node->l1.len ? node->l1.len : 1) * sizeof(Watcher *));
+    for (int i = 0; i < t->nrules; i++) t->rules[i] = NULL;
+    return t;
+}
+
 /* ====================================================================== scopes */
 
 Scope *scope_new(VM *vm, Scope *parent, int name_sym)
@@ -375,6 +408,23 @@ static void blacken(VM *vm, Obj *o)
     }
     case O_FUNC: gray(vm, &((Func *)o)->closure->h); break;
     case O_ITER: gc_mark_value(vm, ((Iter *)o)->src); break;
+    case O_GAME: {
+        Game *g = (Game *)o;
+        for (int i = 0; i < g->nmoves; i++) gc_mark_value(vm, g->moves[i].reason);
+        break;
+    }
+    case O_WATCHER: {
+        Watcher *w = (Watcher *)o;
+        gray(vm, &w->scope->h);
+        if (w->tactic) gray(vm, &w->tactic->h);
+        break;
+    }
+    case O_TACTIC: {
+        Tactic *t = (Tactic *)o;
+        gray(vm, &t->scope->h);
+        for (int i = 0; i < t->nrules; i++) if (t->rules[i]) gray(vm, &t->rules[i]->h);
+        break;
+    }
     }
 }
 
@@ -389,6 +439,9 @@ static size_t obj_size(Obj *o)
     case O_FUNC: return sizeof(Func);
     case O_BUILTIN: return sizeof(Builtin);
     case O_ITER: return sizeof(Iter);
+    case O_GAME: return sizeof(Game) + (size_t)((Game *)o)->nmoves * sizeof(MoveRec);
+    case O_WATCHER: return sizeof(Watcher);
+    case O_TACTIC: return sizeof(Tactic) + (size_t)((Tactic *)o)->nrules * sizeof(Watcher *);
     }
     return 0;
 }
@@ -401,6 +454,8 @@ static void free_obj(VM *vm, Obj *o)
     case O_LIST: free(((List *)o)->items); break;
     case O_DICT: free(((Dict *)o)->e); free(((Dict *)o)->index); break;
     case O_SCOPE: free(((Scope *)o)->vars); free(((Scope *)o)->index); break;
+    case O_GAME: free(((Game *)o)->moves); break;
+    case O_TACTIC: free(((Tactic *)o)->rules); break;
     default: break;
     }
     free(o);
@@ -420,6 +475,10 @@ void gc_collect(VM *vm)
     for (size_t p = 0; p < vm->protos.len; p++)
         for (size_t k = 0; k < vm->protos.data[p]->consts.len; k++)
             gc_mark_value(vm, vm->protos.data[p]->consts.data[k]);
+    for (size_t i = 0; i < vm->watchers.len; i++) gray(vm, &vm->watchers.data[i]->h);
+    for (size_t i = 0; i < vm->known.len; i++) { gray(vm, vm->known.data[i].obj); gray(vm, &vm->known.data[i].scope->h); }
+    gc_mark_value(vm, vm->last_value);
+    gc_mark_value(vm, vm->signal);
     while (vm->gray.len) blacken(vm, vm->gray.data[--vm->gray.len]);
 
     size_t live = 0;
@@ -463,6 +522,12 @@ void vm_free(VM *vm)
     for (size_t p = 0; p < vm->protos.len; p++) {
         Proto *pr = vm->protos.data[p];
         free(pr->params);
+        for (size_t k = 0; k < pr->plans.len; k++) free(pr->plans.data[k].moves);
+        VEC_FREE(pr->plans);
+        for (size_t k = 0; k < pr->rules.len; k++) free(pr->rules.data[k]);
+        VEC_FREE(pr->rules);
+        for (size_t k = 0; k < pr->tactics.len; k++) free(pr->tactics.data[k].rules);
+        VEC_FREE(pr->tactics);
         VEC_FREE(pr->code);
         VEC_FREE(pr->consts);
         VEC_FREE(pr->nodes);
@@ -473,6 +538,10 @@ void vm_free(VM *vm)
     VEC_FREE(vm->names);
     strmap_free(&vm->symtab);
     VEC_FREE(vm->gray);
+    VEC_FREE(vm->watchers);
+    VEC_FREE(vm->known);
+    for (size_t i = 0; i < vm->noted.len; i++) free(vm->noted.data[i]);
+    VEC_FREE(vm->noted);
     free(vm->stack);
     free(vm->frames);
     arena_free(&vm->err_arena);

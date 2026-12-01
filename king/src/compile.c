@@ -13,12 +13,14 @@
 typedef struct {
     size_t cont;                                   /* where `continue` jumps */
     struct { size_t *data; size_t len, cap; } breaks;   /* jumps to patch to the loop's exit */
+    int moves;                                     /* how many moves were open when the loop started */
 } Loop;
 
 typedef struct {
     VM *vm;
     Proto *p;
     struct { Loop *data; size_t len, cap; } loops;
+    int moves;                                     /* plan moves we are inside of, in this function */
 } Comp;
 
 static void stmt(Comp *c, const Node *n);
@@ -95,6 +97,7 @@ static void loop_begin(Comp *c, size_t cont)
     Loop l;
     memset(&l, 0, sizeof l);
     l.cont = cont;
+    l.moves = c->moves;
     if (!VEC_PUSH(c->loops, l)) vm_oom(c->vm);
 }
 
@@ -151,6 +154,56 @@ static void assign(Comp *c, const Node *n)
 }
 
 static Proto *function(Comp *c, const Node *n);
+static void rule_code(Comp *c, RuleInfo *r);
+static void rule(Comp *c, const Node *n);
+static void tactic(Comp *c, const Node *n);
+
+/* a plan: OP_PLAN plays the moves (each ends with OP_MOVE_END), then continues at the way out or the end */
+static void plan(Comp *c, const Node *n)
+{
+    PlanInfo info;
+    memset(&info, 0, sizeof info);
+    info.node = n;
+    info.nmoves = (int)n->l1.len;
+    info.moves = calloc(n->l1.len ? n->l1.len : 1, sizeof(size_t));
+    if (!info.moves) vm_oom(c->vm);
+    if (!VEC_PUSH(c->p->plans, info)) vm_oom(c->vm);
+    size_t idx = c->p->plans.len - 1;
+    emit(c, OP_PLAN); emit(c, (int32_t)idx);
+    c->moves++;
+    for (size_t i = 0; i < n->l1.len; i++) {
+        c->p->plans.data[idx].moves[i] = here(c);
+        const NodeList *body = &n->l1.data[i]->l1;
+        for (size_t k = 0; k < body->len; k++) {      /* king.play_move */
+            emit(c, OP_LAST_RESET);
+            stmt(c, body->data[k]);
+            if (body->data[k]->kind == N_EXPRSTMT) { emit(c, OP_MOVE_NOTE); emit(c, node_ref(c, body->data[k])); }
+        }
+        emit(c, OP_MOVE_END);
+    }
+    c->moves--;
+    c->p->plans.data[idx].fallback = -1;
+    if (n->l2.present) {
+        c->p->plans.data[idx].fallback = (long)here(c);
+        block(c, &n->l2);
+    }
+    c->p->plans.data[idx].end = here(c);
+}
+
+/* a `when`: OP_WHEN arms it; its condition and body are compiled right after, jumped over */
+static void rule(Comp *c, const Node *n)
+{
+    RuleInfo *r = calloc(1, sizeof *r);
+    if (!r) vm_oom(c->vm);
+    r->node = n;
+    r->p = c->p;
+    if (!VEC_PUSH(c->p->rules, r)) { free(r); vm_oom(c->vm); }
+    size_t idx = c->p->rules.len - 1;
+    emit(c, OP_WHEN); emit(c, (int32_t)idx);
+    size_t over = emit_jump(c, OP_JUMP);
+    rule_code(c, r);
+    patch(c, over, here(c));
+}
 
 static void stmt(Comp *c, const Node *n)
 {
@@ -165,7 +218,7 @@ static void stmt(Comp *c, const Node *n)
         break;
     case N_EXPRSTMT:
         expr(c, n->n1);
-        emit(c, OP_POP);
+        emit(c, OP_EXPR_POP);
         break;
     case N_IF: {
         expr(c, n->n1);
@@ -231,17 +284,40 @@ static void stmt(Comp *c, const Node *n)
         break;
     }
     case N_RETURN:
-        if (n->n1) { expr(c, n->n1); emit(c, OP_RETURN); }
+        if (c->moves) {                                /* leaves every plan around it in this function */
+            if (n->n1) expr(c, n->n1);
+            else emit(c, OP_NOTHING);
+            emit(c, OP_MOVE_RETURN); emit(c, c->moves);
+        } else if (n->n1) { expr(c, n->n1); emit(c, OP_RETURN); }
         else emit(c, OP_RETURN_NOTHING);
         break;
-    case N_BREAK: {
-        size_t at = emit_jump(c, OP_JUMP);
+    case N_BREAK: case N_CONTINUE: {
         Loop *l = &c->loops.data[c->loops.len - 1];
-        if (!VEC_PUSH(l->breaks, at)) vm_oom(c->vm);
+        int crossing = c->moves - l->moves;            /* plans between us and the loop */
+        if (crossing) { emit(c, OP_MOVE_EXIT); emit(c, crossing); }
+        else emit(c, OP_JUMP);
+        if (n->kind == N_BREAK) {
+            emit(c, -1);
+            l = &c->loops.data[c->loops.len - 1];
+            if (!VEC_PUSH(l->breaks, here(c) - 1)) vm_oom(c->vm);
+        } else {
+            emit(c, (int32_t)l->cont);
+        }
         break;
     }
-    case N_CONTINUE:
-        emit(c, OP_JUMP); emit(c, (int32_t)c->loops.data[c->loops.len - 1].cont);
+    case N_PLAN: plan(c, n); break;
+    case N_NEED:
+        expr(c, n->n1);
+        emit(c, OP_NEED); emit(c, node_ref(c, n));
+        break;
+    case N_RESIGN:
+        if (n->n1) expr(c, n->n1);
+        emit(c, OP_RESIGN); emit(c, n->n1 != NULL);
+        break;
+    case N_WHEN: rule(c, n); break;
+    case N_TACTIC: tactic(c, n); break;
+    case N_SWITCH:
+        emit(c, OP_SWITCH); emit(c, node_ref(c, n));
         break;
     case N_SAY:
         for (size_t i = 0; i < n->l1.len; i++) { expr(c, n->l1.data[i]); emit(c, OP_SHOW); }
@@ -255,9 +331,50 @@ static void stmt(Comp *c, const Node *n)
         emit(c, OP_USE); emit(c, node_ref(c, n));
         break;
     default:
-        /* plans, rules and classes arrive in milestone 5; vm_run refuses such programs before compiling */
+        /* classes arrive in milestone 5; vm_run refuses such programs before compiling */
         break;
     }
+    emit(c, OP_RULES);                                 /* king.exec_stmt: rules are checked after every command */
+}
+
+/* the condition (ends with OP_COND_END) and the body (OP_RULE_END) of a rule; a rule body is outside the
+ * program's flow: no loops or moves of the code around it count */
+static void rule_code(Comp *c, RuleInfo *r)
+{
+    r->cond = here(c);
+    expr(c, r->node->n1);
+    emit(c, OP_COND_END);
+    r->body = here(c);
+    Comp inner = *c;
+    memset(&inner.loops, 0, sizeof inner.loops);
+    inner.moves = 0;
+    block(&inner, &r->node->l1);
+    VEC_FREE(inner.loops);
+    emit(c, OP_RULE_END);
+}
+
+static void tactic(Comp *c, const Node *n)
+{
+    TacticInfo info;
+    memset(&info, 0, sizeof info);
+    info.node = n;
+    info.nrules = (int)n->l1.len;
+    info.rules = calloc(n->l1.len ? n->l1.len : 1, sizeof(RuleInfo *));
+    if (!info.rules) vm_oom(c->vm);
+    if (!VEC_PUSH(c->p->tactics, info)) { free(info.rules); vm_oom(c->vm); }
+    size_t idx = c->p->tactics.len - 1;
+    emit(c, OP_TACTIC); emit(c, (int32_t)idx);
+    size_t over = emit_jump(c, OP_JUMP);
+    for (size_t i = 0; i < n->l1.len; i++) {
+        RuleInfo *r = calloc(1, sizeof *r);
+        if (!r) vm_oom(c->vm);
+        r->node = n->l1.data[i];
+        r->p = c->p;
+        if (!VEC_PUSH(c->p->rules, r)) { free(r); vm_oom(c->vm); }
+        c->p->tactics.data[idx].rules[i] = r;
+        rule_code(c, r);
+    }
+    patch(c, over, here(c));
 }
 
 static Proto *function(Comp *c, const Node *n)

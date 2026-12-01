@@ -1,0 +1,5 @@
+func check(v):
+    return v[3]
+let items = [1]
+when check(items) > 0: say "never"
+push(items, 2)

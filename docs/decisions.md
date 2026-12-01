@@ -596,3 +596,32 @@ rules) now keep the spaces as written: `length(xs) > 0`, not `length ( xs ) > 0`
 сработает, — в этом и смысл планов. Тексты условий (в `нужно` и в правилах `когда`) теперь сохраняют пробелы как в
 коде: `длина(xs) > 0`, а не `длина ( xs ) > 0`. Оба парсера изменены вместе (проверено на 6 000 сломанных программ:
 совпадают); `queen` — версия 0.8.0.
+
+### D-040 — KING v1, milestone 5, part 1: plans and rules in C · KING v1, веха 5, часть 1: планы и правила на C (2026-12-02)
+
+**EN.** Ported spec 0.8 (D-039), not 0.7. A plan plays each move in a nested run of VMOON under its own error
+handler: an error, an unmet `need` or `resign` jumps back to the plan, which unwinds the functions the move had
+called (dropping their local rules, as the reference's `finally` does) and writes the game review. `break`,
+`continue` and `return` that leave a move are compiled into an exit that knows how many plans it crosses; each
+plan on the way marks its move as worked and records its game, like the reference's signals do. Errors that
+aren't QUEEN errors in the reference (out of memory, Ctrl+C) pass through plans untouched. `when` rules are
+checked after every command — after an `if` and after each command inside it — because the reference checks them
+there, and a condition with side effects must run the same number of times. Conditions are evaluated in a hidden
+frame (not a step on the path to death), rule bodies in a visible one (`when (line 5)`). Proof: every plan, rule
+and core golden test passes with the C engine; `diff_run.py` now generates plans (moves with `need`, `resign`,
+lines that give false, `break`/`return` out of nested plans) and rules (cascades, tactics switched on and off,
+rules inside functions): ~8,000 more runs on gcc+ASan/UBSan, gcc -O2 and clang, with and without collecting at
+every statement — 0 differences. Hand-written edge programs are in `king/tests/programs/`.
+**RU.** Перенесена спека 0.8 (D-039), а не 0.7. План играет каждый ход во вложенном запуске VMOON со своим
+обработчиком ошибок: ошибка, невыполненное `нужно` или `сдаюсь` возвращают управление плану, а он сворачивает
+функции, которые ход успел вызвать (и убирает их локальные правила, как это делает `finally` у эталона), и пишет
+разбор партии. `хватит`, `дальше` и `верни`, выходящие из хода, компилируются в выход, который знает, сколько планов
+он пересекает; каждый план по пути отмечает свой ход сработавшим и записывает партию — как сигналы у эталона. Ошибки,
+которые у эталона не являются ошибками QUEEN (нехватка памяти, Ctrl+C), проходят сквозь планы. Правила `когда`
+проверяются после каждой команды — и после `если`, и после каждой команды внутри него, — потому что так их проверяет
+эталон, и условие с побочными эффектами должно выполниться столько же раз. Условия вычисляются в скрытом кадре (это
+не шаг на пути к смерти), тела правил — в видимом (`когда (строка 5)`). Доказательства: все эталонные тесты
+планов, правил и ядра проходят движком на C; `diff_run.py` теперь генерирует планы (ходы с `нужно`, `сдаюсь`,
+строками, дающими ложь, выходами `хватит`/`верни` из вложенных планов) и правила (каскады, тактики, которые
+включают и выключают, правила внутри функций): ещё ~8 000 запусков на gcc с ASan+UBSan, gcc -O2 и clang, со сборкой
+мусора на каждой команде и без — 0 различий. Ручные программы на краевые случаи — в `king/tests/programs/`.

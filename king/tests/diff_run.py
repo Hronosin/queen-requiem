@@ -95,11 +95,15 @@ KW = {
     "en": {"let": "let", "if": "if", "else": "else", "while": "while", "for": "for each", "in": "in", "not": "not",
            "and": "and", "or": "or", "true": "true", "false": "false", "nothing": "nothing", "func": "func",
            "return": "return", "break": "break", "continue": "continue", "say": "say", "ask": "ask",
-           "repeat": "repeat", "times": "times", "inspect": "inspect", "use": "use"},
+           "repeat": "repeat", "times": "times", "inspect": "inspect", "use": "use",
+           "plan": "plan", "move": "move", "need": "need", "resign": "resign", "when": "when", "tactic": "tactic",
+           "enable": "enable", "disable": "disable"},
     "ru": {"let": "запомни", "if": "если", "else": "иначе", "while": "пока", "for": "для каждого", "in": "в",
            "not": "не", "and": "и", "or": "или", "true": "правда", "false": "ложь", "nothing": "ничего",
            "func": "функция", "return": "верни", "break": "хватит", "continue": "дальше", "say": "скажи",
-           "ask": "спроси", "repeat": "повтори", "times": "раз", "inspect": "лупа", "use": "используй"},
+           "ask": "спроси", "repeat": "повтори", "times": "раз", "inspect": "лупа", "use": "используй",
+           "plan": "план", "move": "ход", "need": "нужно", "resign": "сдаюсь", "when": "когда", "tactic": "тактика",
+           "enable": "включи", "disable": "выключи"},
 }
 BUILTIN_RU = {"length": "длина", "split": "разрежь", "join": "склей", "number": "число", "text": "текст",
               "random": "случайное", "push": "добавь", "remove": "убери", "range": "диапазон", "round": "округли",
@@ -125,6 +129,11 @@ class Gen:
         self.guard = 0
         self.inputs = []
         self.names = 0
+        self.moves = 0            # moves we are inside of (need / resign allowed)
+        self.in_func = 0
+        self.in_rule = 0
+        self.rules = 0
+        self.plans, self.tactics = [], []
 
     def kw(self, k):
         return KW[self.lang][k]
@@ -293,7 +302,7 @@ class Gen:
 
     def stmt1(self):
         r = self.r
-        k = r.randrange(20)
+        k = r.randrange(24)
         if k < 4 or not self.vars:
             t = r.choice(TYPES)
             name = self.new_name()
@@ -422,10 +431,74 @@ class Gen:
                 self.emit(f"{dct}.{r.choice(['nmae', 'hp2', 'gold_', 'naem'])} = 1")
             else:
                 self.emit(f"{self.kw('say')} {r.choice(['lenght', 'lengt', 'длна', 'sum_', 'rnage', 'raed'])}(1)")
+        elif k == 19 and self.indent < 3:
+            self.plan()
+        elif k == 20 and self.indent < 3 and self.rules < 4:
+            self.when()
+        elif k == 21 and self.indent < 2 and self.rules < 4:
+            self.tactic()
+        elif k == 22 and self.tactics:
+            self.emit(f"{self.kw(r.choice(['enable', 'enable', 'disable']))} {r.choice(self.tactics)}")
+        elif k == 23 and self.plans:
+            self.emit(f"{self.kw(r.choice(['say', 'inspect']))} {r.choice(self.plans)}")
         elif k == 18 and r.random() < 0.2:
             self.emit(f"{self.kw('use')} {r.choice(['text', 'math', 'random', 'текст', 'window', 'нечто'])}")
         else:
             self.emit(f"{self.kw('say')} {self.expr(r.choice(TYPES))}")
+
+    def plan(self):
+        r = self.r
+        name = f"plan{len(self.plans) + 1}"
+        self.emit(f"{self.kw('plan')} {name}:")
+        self.indent += 1
+        for _ in range(r.randint(1, 3)):
+            self.emit(f"{self.kw('move')}:")
+            self.indent += 1
+            self.moves += 1
+            for _ in range(r.randint(1, 3)):
+                c = r.randrange(7)
+                if c == 0:
+                    self.emit(f"{self.kw('need')} {self.expr('bool', 2)}")
+                elif c == 1 and r.random() < 0.5:
+                    self.emit(f"{self.kw('resign')}" + (" " + self.expr(r.choice(TYPES), 3) if r.random() < 0.5 else ""))
+                elif c == 2:
+                    self.emit(f"{self.expr('bool', 2)}")                  # a line that may give false: advice
+                elif c == 3:
+                    self.emit(f"{self.kw('say')} {self.expr(r.choice(TYPES), 2)}")
+                elif c == 4 and self.loop and r.random() < 0.4:
+                    self.emit(f"{self.kw(r.choice(['break', 'continue']))}")
+                elif c == 5 and self.in_func and r.random() < 0.4:
+                    self.emit(f"{self.kw('return')} {self.expr(r.choice(TYPES), 3)}")
+                else:
+                    self.stmt()
+            self.moves -= 1
+            self.indent -= 1
+        if r.random() < 0.6:
+            self.emit(f"{self.kw('else')}:")
+            self.block(r.randint(1, 2))
+        self.indent -= 1
+        self.plans.append(name)
+
+    def when(self):
+        r = self.r
+        self.rules += 1
+        self.emit(f"{self.kw('when')} {self.expr('bool', 1)}:")
+        saved = (self.loop, self.moves, self.in_func)
+        self.loop = self.moves = self.in_func = 0
+        self.in_rule += 1
+        self.block(r.randint(1, 2))
+        self.in_rule -= 1
+        self.loop, self.moves, self.in_func = saved
+
+    def tactic(self):
+        r = self.r
+        name = f"tactic{len(self.tactics) + 1}"
+        self.emit(f"{self.kw('tactic')} {name}:")
+        self.indent += 1
+        for _ in range(r.randint(1, 2)):
+            self.when()
+        self.indent -= 1
+        self.tactics.append(name)
 
     def functions(self):
         r = self.r
@@ -435,6 +508,7 @@ class Gen:
             params = [f"p{i}" for i in range(n)]
             self.emit(f"{self.kw('func')} {name}({', '.join(params)}):")
             saved = dict(self.vars)
+            self.in_func = 1
             for p in params:
                 self.vars[p] = r.choice(TYPES)
             self.block(r.randint(1, 3))
@@ -442,6 +516,7 @@ class Gen:
             self.emit(f"{self.kw('return')} {self.expr(r.choice(TYPES), 1)}")
             self.indent -= 1
             self.vars = saved
+            self.in_func = 0
             self.funcs.append((name, n))
         if r.random() < 0.3:                      # recursion, sometimes too deep
             self.emit(f"{self.kw('func')} rec(n):")

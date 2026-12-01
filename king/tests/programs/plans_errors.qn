@@ -1,0 +1,33 @@
+# errors inside moves: functions unwound, their local rules forgotten, the game review
+let log = []
+func risky(n):
+    let local = n
+    when local > 100:
+        push(log, "local rule fired")
+    local = n * 50
+    return [1, 2][n]
+plan p:
+    move: risky(5)
+    move:
+        let r = risky(3)
+    move: risky(1)
+say p, log
+let local = 999
+say log
+inspect p
+plan q:
+    move: missing_function(1)
+    move: need "x" in "yes"
+    move:
+        plan deeper:
+            move: 1 / 0
+        say "never"
+    move:
+        need 1
+    else: say "q lost"
+inspect q
+say q
+plan r:
+    move: [1] == 1
+    move: say "two"
+inspect r

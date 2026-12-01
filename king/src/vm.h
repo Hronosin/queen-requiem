@@ -38,7 +38,7 @@ typedef struct {
     union { bool b; int64_t i; double f; Obj *o; } as;
 } Value;
 
-typedef enum { O_BIG, O_TEXT, O_LIST, O_DICT, O_SCOPE, O_FUNC, O_BUILTIN, O_ITER } ObjType;
+typedef enum { O_BIG, O_TEXT, O_LIST, O_DICT, O_SCOPE, O_FUNC, O_BUILTIN, O_ITER, O_GAME, O_TACTIC, O_WATCHER } ObjType;
 
 struct Obj {
     Obj *next;          /* every managed object is on one list (Episode X sweeps it) */
@@ -90,6 +90,39 @@ typedef struct {
     size_t i, byte;
     uint8_t mode;
 } Iter;
+
+/* ---- plans (§8.13) ---- */
+enum { MOVE_UNPLAYED, MOVE_OK, MOVE_LOST };
+typedef struct { int n, line, status; Value reason; } MoveRec;   /* reason: text, or nothing */
+typedef struct Game {
+    Obj h;
+    Str name;               /* points into the parse tree (alive for the whole run) */
+    int line;
+    MoveRec *moves;
+    int nmoves;
+    bool won, fallback;
+} Game;
+
+/* ---- rules (§8.15-8.16) ---- */
+typedef struct RuleInfo RuleInfo;
+typedef struct Tactic Tactic;
+typedef struct Watcher {
+    Obj h;
+    const RuleInfo *rule;   /* the `when`: its node and where its code is */
+    struct Scope *scope;
+    Tactic *tactic;         /* NULL: a lone `when` */
+    bool last;              /* was the condition true at the previous check? */
+    long fired;
+} Watcher;
+struct Tactic {
+    Obj h;
+    Str name;
+    int line;
+    struct Scope *scope;
+    Watcher **rules;
+    int nrules;
+    bool active;
+};
 
 static inline Value v_nothing(void) { Value v; v.tag = V_NOTHING; v.as.i = 0; return v; }
 static inline Value v_bool(bool b) { Value v; v.tag = V_BOOL; v.as.i = 0; v.as.b = b; return v; }
@@ -153,11 +186,48 @@ typedef enum {
     OP_REPEAT_PREP,     /* node            [count] -> [counter] */
     OP_REPEAT_NEXT,     /* target */
     OP_HALT,
+    /* plans and rules (milestone 5) */
+    OP_EXPR_POP,        /*                 [v] -> []           an expression statement: remembers v (move advice) */
+    OP_LAST_RESET,      /*                 before each command of a move */
+    OP_MOVE_NOTE,       /* node            after an expression command of a move: false -> advice */
+    OP_RULES,           /*                 after every command: check the `when` rules */
+    OP_PLAN,            /* plan index      plays the moves (nested), then jumps to the way out or the end */
+    OP_MOVE_END,        /*                 a move finished: it worked */
+    OP_MOVE_EXIT,       /* levels target   break / continue out of a move: leaves `levels` plans */
+    OP_MOVE_RETURN,     /* levels          [v] return from inside a move */
+    OP_NEED,            /* node            [v] need: false fails the move */
+    OP_RESIGN,          /* has_reason      [reason] */
+    OP_WHEN,            /* rule index */
+    OP_TACTIC,          /* tactic index */
+    OP_SWITCH,          /* node */
+    OP_COND_END,        /*                 [v] a rule condition was evaluated */
+    OP_RULE_END,        /*                 a rule body finished */
     OP_COUNT
 } OpCode;
 
 /* binary operators (OP_BIN operand) */
 typedef enum { B_ADD, B_SUB, B_MUL, B_DIV, B_MOD, B_POW, B_EQ, B_NE, B_LT, B_GT, B_LE, B_GE } BinOp;
+
+/* where a plan's code is: moves, the way out, the end (absolute positions in the proto's code) */
+typedef struct {
+    const Node *node;
+    size_t *moves;
+    int nmoves;
+    long fallback;          /* -1: no `else:` */
+    size_t end;
+} PlanInfo;
+
+struct RuleInfo {
+    const Node *node;       /* the When node */
+    Proto *p;
+    size_t cond, body;      /* code positions */
+};
+
+typedef struct {
+    const Node *node;       /* the Tactic node */
+    RuleInfo **rules;
+    int nrules;
+} TacticInfo;
 
 struct Proto {
     int name_sym;           /* -1 for the main program */
@@ -167,6 +237,9 @@ struct Proto {
     struct { int32_t *data; size_t len, cap; } code;
     struct { Value *data; size_t len, cap; } consts;
     struct { const Node **data; size_t len, cap; } nodes;
+    struct { PlanInfo *data; size_t len, cap; } plans;
+    struct { RuleInfo **data; size_t len, cap; } rules;
+    struct { TacticInfo *data; size_t len, cap; } tactics;
 };
 
 /* ====================================================================== the machine */
@@ -178,8 +251,11 @@ typedef struct {
     Func *fn;               /* NULL for the main program */
     size_t base;            /* stack index of the callee slot */
     int label_sym;          /* name shown in the path to death */
-    int call_line;
+    int call_line;          /* 0: no "called on line" (rules) */
+    bool hidden;            /* evaluating a rule's condition: not a step on the path to death */
 } Frame;
+
+typedef struct { const Node *node; Scope *scope; Obj *obj; } Known;   /* ctx.known: a `when`/`tactic` already run here */
 
 typedef struct VM {
     Value *stack;
@@ -220,6 +296,16 @@ typedef struct VM {
     /* output */
     bool out_tty;
 
+    /* rules and plans */
+    struct { Watcher **data; size_t len, cap; } watchers;   /* armed rules, in the order they were armed */
+    struct { Known *data; size_t len, cap; } known;
+    bool in_rule;
+    int depth;              /* visible frames above the main program (ctx.stack) */
+    Value last_value;       /* the value of the last expression command (for the move advice) */
+    Value signal;           /* resign's reason / need's text, while the signal flies to its plan */
+    bool err_fatal;         /* not a QUEEN error (out of memory, interrupted, ...): plans don't catch it */
+    struct { char **data; size_t len, cap; } noted;          /* advice already given: "key\x1fline" */
+
     /* random (MT19937, identical to CPython's random module) */
     uint32_t mt[624];
     int mti;
@@ -256,6 +342,9 @@ void scope_set(VM *vm, Scope *s, int sym, Value v);    /* like scope.vars[name] 
 Scope *scope_find(Scope *s, int sym);
 Value func_new(VM *vm, Proto *p, Scope *closure);
 Value iter_new(VM *vm, Value src, IterMode mode);
+Game *game_new(VM *vm, const Node *plan);
+Watcher *watcher_new(VM *vm, const RuleInfo *rule, Scope *scope, Tactic *tactic);
+Tactic *tactic_new(VM *vm, const Node *node, Scope *scope);
 
 /* ---- numbers (num.c) ---- */
 bool num_to_double(Value v, double *out);             /* false: too big for a fraction */
@@ -285,6 +374,7 @@ bool is_key(Value v);
 uint32_t key_hash(Value k);
 bool key_eq(Value a, Value b);
 void inspect_value(VM *vm, StrBuf *out, Value v);
+void review_lines(VM *vm, Game *g, StrBuf *out, const char *indent);
 
 /* ---- errors (vm.c) ---- */
 void rt_begin(VM *vm, const char *key, const Node *where);
@@ -330,6 +420,9 @@ const char *module_word(const char *canon, int lang);       /* how a module is c
 
 /* output helpers (vm.c); vm_check_interrupt stops the run if Ctrl+C was pressed */
 void vm_check_interrupt(VM *vm);
+/* advice (errors.note): once per place, not with --quiet / --no-mentor */
+void vm_note(VM *vm, const char *key, int line, const Param *params, int nparams);
+extern bool g_quiet;
 void out_write(VM *vm, const char *s, size_t n);
 void out_flush(VM *vm);
 
