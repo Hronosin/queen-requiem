@@ -44,6 +44,7 @@ disable = выключи
 class = класс
 self = сам
 super = родитель
+is = это
 
 # --- Weathergirl (встроенные функции) ---
 length = длина

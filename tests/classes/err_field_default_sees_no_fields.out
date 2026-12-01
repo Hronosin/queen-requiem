@@ -1,9 +1,0 @@
-💀 Error — err_field_default_sees_no_fields.qn, line 4
-  4 │     y = x + 1
-              ^
-  I don't know what 'x' is. There's no such variable or function.
-  💡 Field defaults can't see each other. Compute it in init: self.y = self.x + 1
-
-  🔬 Autopsy — what was in memory at the moment of death:
-     A = <class A>
-[exit 1]

@@ -16,7 +16,7 @@ The anti–Gold Experience Requiem: you **always** reach the truth of why you di
 
 | Name | What it is | Status |
 |---|---|---|
-| **Queen Requiem** | the language | v0.8 🧊 frozen reference |
+| **Queen Requiem** | the language | v0.9 🧊 frozen reference |
 | **KING** | the engine that runs your code | v0: Python tree-walker ✅ (reference) → v1: bytecode VM in C |
 | **Weathergirl** | the standard library | core ✅, `files` ✅, `window`/`sound` later |
 | **identity** | the magnifying glass: shows what any value is made of | ✅ |
@@ -199,7 +199,7 @@ Show the same program in another language:
 1. ~~Core: variables, conditions, loops, functions, teacher-style errors, inspect~~ ✅ v0.1
 2. ~~Plans: moves, fail, resign, game review~~ ✅ v0.2 · ~~clearer: `need`, `else:`~~ ✅ v0.8
 3. ~~Watchers and tactics: `when`, `tactic`, `enable`/`disable`~~ ✅ v0.3
-4. ~~Dictionaries~~ ✅ v0.4 · ~~Classes (simple on purpose)~~ ✅ v0.5
+4. ~~Dictionaries~~ ✅ v0.4 · ~~Classes (simple on purpose)~~ ✅ v0.5 · ~~classic: `self.x = ...`, `is`~~ ✅ v0.9
 5. ~~Tests (golden files, CI)~~ ✅ v0.5.1 · ~~Files~~ ✅ v0.6
 6. ~~Freeze v0.x — spec + tests become the contract~~ 🧊 v0.7 (D-025, D-027)
 7. KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test — [progress](king/README.md): milestone 4/5 ✅

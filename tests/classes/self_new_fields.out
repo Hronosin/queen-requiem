@@ -1,0 +1,25 @@
+Unit{kind: "unit", name: "goblin", hp: 30}
+Unit{kind: "unit", name: "goblin", hp: 35, healed: true} true
+🔍 inspect: Unit{kind: "unit", name: "goblin", hp: 35, healed: true}
+   object of class Unit
+   .kind = "unit"  (text)
+   .name = "goblin"  (text)
+   .hp = 35  (number)
+   .healed = true  (boolean)
+   methods: init(name, hp), heal(n)
+🔍 inspect: <class Unit>
+   class Unit
+   fields: kind
+   methods: init(name, hp), heal(n)
+1
+💀 Error — self_new_fields.qn, line 18
+  18 │ g.hpp = 2
+         ^^^
+  Unit has no field 'hpp'. Outside its class, a dot only changes fields that exist — so a typo can't make a new one.
+  💡 Did you mean 'hp'?
+  💡 New fields are made inside the class: self.hpp = ... in a method (say, init), or hpp = initial_value in its body. A bag of any keys? Use a dictionary.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     Unit = <class Unit>
+     g = Unit{kind: "unit", name: "goblin", hp: 1, healed: true}
+[exit 1]

@@ -100,7 +100,8 @@ save_number_key = In a file dictionary keys become text, but {where} has a numbe
 load_bad = File '{path}' doesn't look like saved data (broken around line {at}).
 not_a_class = Only a class can be a parent, but '{name}' is a {type}.
 no_member = An object of {cls} has no field or method '{name}'.
-obj_new_field = {cls} has no field '{name}'. An object's fields are declared in its class and can't be added on the fly.
+obj_new_field = {cls} has no field '{name}'. Outside its class, a dot only changes fields that exist — so a typo can't make a new one.
+is_needs_class = '{IS}' checks whether a value is an object of a class, but on the right there's a {type}.
 assign_method = '{name}' is a method of class {cls}; it can't be overwritten with a value.
 ctor_too_many = {cls} has no init method, so values fill its fields in order — but it has {want} field(s) ({fields}) and you gave {got}.
 no_parent = Class {cls} has no parent, so 'super' has nowhere to go.
@@ -147,7 +148,8 @@ index_range = Numbering starts at 0: first is [0], last is [{last}].
 text_immutable = Build a new text instead, e.g. with +.
 key_missing = Check first: {k} {IN} dict — or {GET}(dict, {k}, fallback)
 dot_new_key = Add a new field with brackets: {obj}["{name}"] = ...
-obj_new_field = Need a new field? Add it to the class: {name} = initial_value. Need a bag of any keys? Use a dictionary.
+obj_new_field = New fields are made inside the class: {SELF}.{name} = ... in a method (say, {INIT}), or {name} = initial_value in its body. A bag of any keys? Use a dictionary.
+is_needs_class = Put a class on the right: hero {IS} Mage
 not_a_number = A number looks like: 42, -7, 3.14
 too_deep = Make sure the recursion has a stop condition ({RETURN} before calling again).
 plan_needs_block = Like this:\n       {PLAN} name:\n           {MOVE}: ...\n           {ELSE}: ...
@@ -164,7 +166,7 @@ file_not_found = Relative paths start at the folder your program is in. Check fi
 write_needs_text = Turn a number into text with {TXT}(x); save lists and dictionaries with {SAVE}(path, value).
 save_bad = To save an object, put its fields into a dictionary.
 save_number_key = Use text keys: {TXT}(key).
-field_sees_no_fields = Field defaults can't see each other. Compute it in {INIT}: {SELF}.y = {SELF}.x + 1
+field_sees_no_fields = A field default only sees the fields above it. Move '{name}' higher, or compute it in {INIT}: {SELF}.y = {SELF}.x + 1
 did_you_mean = Did you mean '{s}'?
 yo_hint = Looks like '{s}' — check ё/е.
 maybe_new = If it's a new variable, create it: {LET} {name} = ...

@@ -213,7 +213,7 @@ static const Node *unsupported(const Node *n)
 {
     if (n->kind == N_USE && is_files_module(n->s1)) return n;
     switch (n->kind) {
-    case N_CLASS: case N_FIELD: case N_SELF: case N_SUPER:
+    case N_CLASS: case N_FIELD: case N_SELF: case N_SUPER: case N_IS:
         return n;
     default: break;
     }

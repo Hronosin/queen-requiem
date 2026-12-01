@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 0.8 — 🧊 frozen reference (matches implementation `queen` 0.8.0) · Decisions log: [decisions.md](decisions.md)
+**Version:** 0.9 — 🧊 frozen reference (matches implementation `queen` 0.9.0) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -52,8 +52,9 @@ incompatible. An implementation states which specification version it follows.
 
 **Freeze.** Version 0.7 is the frozen reference that KING v1 (the C engine) must match, checked by the
 golden tests (§13.1). Until KING v1 passes them all, the spec changes only to fix bugs, each with a
-decisions-log entry. One deliberate exception: 0.8 made plans easier to read (`need`, `else:`, D-039),
-before plans were ported to C, so the port doesn't have to happen twice.
+decisions-log entry. Two deliberate exceptions, each made before that part was ported to C, so the port doesn't happen
+twice: 0.8 made plans easier to read (`need`, `else:`, D-039); 0.9 made classes classic (`self.new = ...`
+in methods, fields that see the fields above, `is`, D-041).
 
 ---
 
@@ -230,6 +231,7 @@ not reserved on their own: `each` and `каждого` are ordinary names.
 | `class` | `class` | `класс` |
 | `self` | `self` | `сам` |
 | `super` | `super` | `родитель` |
+| `is` | `is` | `это` |
 
 The constructor name `init` (§8.17) is also mapped (`создать` in Russian) but is not a keyword.
 Weathergirl function names are listed in §12. Unlike keywords, they are **not** reserved:
@@ -293,7 +295,7 @@ From lowest to highest:
 | 1 | `or` | left |
 | 2 | `and` | left |
 | 3 | `not` (prefix) | — |
-| 4 | `=` `==` `!=` `<` `>` `<=` `>=` `in` `not in` | left, see §6.6 |
+| 4 | `=` `==` `!=` `<` `>` `<=` `>=` `in` `not in` `is` | left, see §6.6 |
 | 5 | `+` `-` | left |
 | 6 | `*` `/` `%` | left |
 | 7 | `-` (prefix) | — |
@@ -698,21 +700,26 @@ parent method's name and vice versa. A chain deeper than 3 classes is allowed bu
 
 **Creating objects.** Calling a class, `Name(...)`, creates an **object**:
 
-1. every field gets its default, evaluated **anew for each object** in the scope where the class
-   was defined (so two objects never share a default list or dictionary);
+1. every field gets its default, evaluated **anew for each object** (so two objects never share a
+   default list or dictionary), in the scope where the class was defined plus the fields above it:
+   `h = w * 3` works when `w` is declared earlier;
 2. if the class or a parent has a method named `init` (or its spelling in a language map, e.g.
    `создать`), it is called with the arguments; otherwise the arguments fill the fields in order of
    declaration, and more arguments than fields is a runtime error. The value `init` returns is ignored.
 
-Field defaults are evaluated in the scope where the class is defined, so they don't see other fields
-(`y = x + 1` doesn't work; compute it in `init`).
+A field default sees only the fields **above** it (in the parent's order first); a later field is unknown
+there.
 
 **Using objects.**
 
 - `obj.field` reads a field; `obj.method` gives the method bound to `obj` (it can be stored and
   called later); `obj.method(args)` calls it. A missing name is a runtime error with did-you-mean.
-- `obj.field = v` (and `+=` etc.) only changes an **existing** field: objects have a fixed shape
-  declared by their class (compare dictionaries, §6.12). Assigning to a method name is an error.
+- `obj.field = v` (and `+=` etc.) changes an **existing** field. Inside the class's own methods,
+  `self.name = v` with a new name **creates** the field, as in Python (typically in `init`); anywhere
+  else a dot only changes fields that exist, so a typo can't create one (compare dictionaries, §6.12).
+  Assigning to a method name is an error.
+- `value is Class` is true when the value is an object of `Class` or of one of its children (`mage is
+  Unit`); for any other value it is false. The right side MUST be a class (a runtime error otherwise).
 - Inside a method, `self` is the object the method was called on, and `super.method(args)` calls
   the version of `method` from the parent of the class where the current method was defined.
   `self` and `super` outside a method are compile-time errors; `super` in a class without a parent

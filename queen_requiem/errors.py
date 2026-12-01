@@ -65,7 +65,7 @@ def keyword_params():
         "BREAK": word_for("break", code), "WHEN": word_for("when", code), "GET": word_for("get", code),
         "FUNC": word_for("func", code), "AND": word_for("and", code),
         "EXISTS": word_for("exists", code), "SAVE": word_for("save", code),
-        "INIT": word_for("init", code), "SELF": word_for("self", code),
+        "INIT": word_for("init", code), "SELF": word_for("self", code), "IS": word_for("is", code),
     }
 
 

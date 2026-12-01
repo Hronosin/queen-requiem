@@ -130,7 +130,7 @@ static const char *const KEYWORDS[] = {
     "say", "ask", "repeat", "times", "inspect", "use",
     "plan", "move", "resign", "need",
     "when", "tactic", "enable", "disable",
-    "class", "self", "super",
+    "class", "self", "super", "is",
 };
 
 typedef struct {
@@ -423,7 +423,7 @@ static const char *const KEYWORD_PARAMS[][2] = {
     {"T", "true"}, {"F", "false"}, {"RANGE", "range"}, {"NUM", "number"}, {"TXT", "text"},
     {"LEN", "length"}, {"PLAN", "plan"}, {"MOVE", "move"}, {"ELSE", "else"}, {"NEED", "need"}, {"BREAK", "break"},
     {"WHEN", "when"}, {"GET", "get"}, {"FUNC", "func"}, {"AND", "and"}, {"EXISTS", "exists"},
-    {"SAVE", "save"}, {"INIT", "init"}, {"SELF", "self"},
+    {"SAVE", "save"}, {"INIT", "init"}, {"SELF", "self"}, {"IS", "is"},
 };
 
 static const char *lookup_param(const char *name, size_t n, const Param *params, int nparams, size_t *len)

@@ -16,7 +16,7 @@ FIELDS = {
     "Class": ("name", "parent", "parent_node", "fields", "methods"), "Field": ("name", "value"),
     "Num": ("value",), "Str": ("value",), "Interp": ("parts",), "Name": ("name",), "Const": ("value",),
     "List": ("items",), "Dict": ("pairs",), "Bin": ("op", "left", "right"), "Logic": ("op", "left", "right"),
-    "Not": ("expr",), "Neg": ("expr",), "In": ("negate", "left", "right"), "Index": ("obj", "index"),
+    "Not": ("expr",), "Neg": ("expr",), "In": ("negate", "left", "right"), "Is": ("left", "right"), "Index": ("obj", "index"),
     "Attr": ("obj", "name"), "Call": ("callee", "args"), "Ask": ("prompt",), "Self": (), "Super": ("name",),
 }
 

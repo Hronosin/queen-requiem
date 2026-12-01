@@ -11,7 +11,7 @@
  *   Num: s1=digits is_float          Str: s1=value                        Interp: l1=parts (NULL = texts[i])
  *   Name: s1=name                    Const: cval                          List: l1=items
  *   Dict: l2=keys l1=values          Bin/Logic: s1=op n1=left n2=right    Not/Neg: n1=expr
- *   In: flag=negate n1=left n2=right Index: n1=obj n2=index               Attr: n1=obj s1=name
+ *   In: flag=negate n1=left n2=right  Is: n1=left n2=right Index: n1=obj n2=index               Attr: n1=obj s1=name
  *   Call: n1=callee l1=args          Ask: n1=prompt                       Super: s1=name
  */
 #include <stdio.h>
@@ -591,6 +591,10 @@ static Node *comparison(Parser *p)
             Node *n = bin(p, N_IN, t, (Str){0}, left, right);
             n->flag = false;
             left = n;
+        } else if (is_kw(p, "is", 0)) {
+            next(p);
+            Node *right = additive(p);
+            left = bin(p, N_IS, t, (Str){0}, left, right);
         } else if (is_kw(p, "not", 0) && is_kw(p, "in", 1)) {
             next(p);
             next(p);

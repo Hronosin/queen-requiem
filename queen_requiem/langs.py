@@ -10,7 +10,7 @@ KEYWORDS = {
     "say", "ask", "repeat", "times", "inspect", "use",
     "plan", "move", "resign", "need",
     "when", "tactic", "enable", "disable",
-    "class", "self", "super",
+    "class", "self", "super", "is",
 }
 
 LANG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lang")

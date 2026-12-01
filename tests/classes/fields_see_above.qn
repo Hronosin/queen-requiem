@@ -1,0 +1,10 @@
+# D-041: a field default sees the fields above it — and a fresh copy for every object
+class Box:
+    w = 2
+    h = w * 3
+    area = w * h
+    items = [w, h]
+let a = Box()
+let b = Box()
+push(a.items, 99)
+say a, b

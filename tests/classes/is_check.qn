@@ -1,0 +1,13 @@
+# D-041: `is` — an object of this class or of one of its children
+class Unit:
+    hp = 1
+class Mage(Unit):
+    mana = 5
+class Rock:
+    weight = 3
+let m = Mage()
+let u = Unit()
+say m is Mage, m is Unit, u is Mage, u is Unit, Rock() is Unit
+say 5 is Unit, "Mage" is Mage, nothing is Rock, not (m is Rock)
+if m is Unit and m.mana > 0: say "a mage is a unit too"
+say m is "Mage"

@@ -1,0 +1,5 @@
+# D-041: ...but not the fields below it
+class A:
+    y = x + 1
+    x = 1
+say A()

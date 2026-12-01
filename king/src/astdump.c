@@ -9,7 +9,7 @@
 static const char *const KIND_NAMES[N_KIND_COUNT] = {
     "Let", "Assign", "ExprStmt", "If", "While", "For", "Repeat", "Func", "Return", "Break", "Continue",
     "Say", "Inspect", "Use", "Plan", "Move", "Resign", "Need", "When", "Tactic", "Switch", "Class", "Field",
-    "Num", "Str", "Interp", "Name", "Const", "List", "Dict", "Bin", "Logic", "Not", "Neg", "In",
+    "Num", "Str", "Interp", "Name", "Const", "List", "Dict", "Bin", "Logic", "Not", "Neg", "In", "Is",
     "Index", "Attr", "Call", "Ask", "Self", "Super",
 };
 
@@ -129,6 +129,7 @@ static void dump_node(StrBuf *o, const Node *n)
     case N_NOT: case N_NEG: field(o, "expr"); dump_node(o, n->n1); break;
     case N_IN: field(o, "negate"); sb_append_cstr(o, n->flag ? "true" : "false"); field(o, "left");
         dump_node(o, n->n1); field(o, "right"); dump_node(o, n->n2); break;
+    case N_IS: field(o, "left"); dump_node(o, n->n1); field(o, "right"); dump_node(o, n->n2); break;
     case N_INDEX: field(o, "obj"); dump_node(o, n->n1); field(o, "index"); dump_node(o, n->n2); break;
     case N_ATTR: field(o, "obj"); dump_node(o, n->n1); field(o, "name"); text(o, n->s1); break;
     case N_CALL: field(o, "callee"); dump_node(o, n->n1); field(o, "args"); list(o, &n->l1); break;

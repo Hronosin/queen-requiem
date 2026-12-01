@@ -1,0 +1,18 @@
+# D-041: inside its class, `self.new = ...` makes a field (like Python); outside, a typo is still an error
+class Unit:
+    kind = "unit"
+    func init(name, hp):
+        self.name = name
+        self.hp = hp
+    func heal(n):
+        self.hp += n
+        self.healed = true
+let g = Unit("goblin", 30)
+say g
+g.heal(5)
+say g, g.healed
+inspect g
+inspect Unit
+g.hp = 1
+say g.hp
+g.hpp = 2

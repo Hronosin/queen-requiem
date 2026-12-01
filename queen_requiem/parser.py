@@ -462,6 +462,9 @@ class Parser:
             elif self.is_kw("in"):
                 self.next()
                 left = Node("In", tok, negate=False, left=left, right=self.additive())
+            elif self.is_kw("is"):
+                self.next()
+                left = Node("Is", tok, left=left, right=self.additive())
             elif self.is_kw("not") and self.is_kw("in", 1):
                 self.next()
                 self.next()

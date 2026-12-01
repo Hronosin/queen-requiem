@@ -1,8 +1,8 @@
 💀 Error — err_new_field.qn, line 4
   4 │ a.y = 2
         ^
-  A has no field 'y'. An object's fields are declared in its class and can't be added on the fly.
-  💡 Need a new field? Add it to the class: y = initial_value. Need a bag of any keys? Use a dictionary.
+  A has no field 'y'. Outside its class, a dot only changes fields that exist — so a typo can't make a new one.
+  💡 New fields are made inside the class: self.y = ... in a method (say, init), or y = initial_value in its body. A bag of any keys? Use a dictionary.
 
   🔬 Autopsy — what was in memory at the moment of death:
      A = <class A>

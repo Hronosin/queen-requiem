@@ -129,10 +129,13 @@ def s_assign(node, scope, ctx):
         owner.vars[tgt.name] = val
         return
     obj = ev(tgt.obj, scope, ctx)
-    if tgt.kind == "Attr" and isinstance(obj, Instance):   # object.field = ...  (fixed shape)
+    if tgt.kind == "Attr" and isinstance(obj, Instance):   # object.field = ...
         if tgt.name not in obj.fields:
             if obj.cls.find_method(tgt.name)[0] is not None:
                 raise err("assign_method", tgt, name=tgt.name, cls=obj.cls.name)
+            if tgt.obj.kind == "Self" and node.op == "=":   # inside its class, `self.new = ...` makes a field (D-041)
+                obj.fields[tgt.name] = ev(node.value, scope, ctx)
+                return
             raise err("obj_new_field", tgt, hints=member_hints(tgt.name, obj) + [("obj_new_field", {})],
                       name=tgt.name, cls=obj.cls.name)
         if node.op == "=":
@@ -255,9 +258,11 @@ def s_class(node, scope, ctx):
 
 def instantiate(cls, args, node, ctx):
     obj = Instance(cls)
-    for fname, expr, fscope in cls.fields:           # defaults are evaluated for EVERY new object
+    for fname, expr, fscope in cls.fields:           # defaults are evaluated for EVERY new object,
+        above = Scope(parent=fscope, name=cls.name)  # and see the fields above them (D-041)
+        above.vars.update(obj.fields)
         try:
-            obj.fields[fname] = ev(expr, fscope, ctx)
+            obj.fields[fname] = ev(expr, above, ctx)
         except QueenError as e:
             if e.key == "not_found" and e.params.get("name") in cls.field_names():
                 e.hints = [("field_sees_no_fields", {})]
@@ -664,6 +669,15 @@ def e_neg(node, scope, ctx):
     return -v
 
 
+def e_is(node, scope, ctx):
+    """value is Class: an object of that class or of one of its children (D-041)."""
+    v = ev(node.left, scope, ctx)
+    c = ev(node.right, scope, ctx)
+    if not isinstance(c, ClassV):
+        raise err("is_needs_class", node.right, type=type_name(c))
+    return isinstance(v, Instance) and any(k is c for k in v.cls.chain())
+
+
 def e_in(node, scope, ctx):
     item = ev(node.left, scope, ctx)
     box = ev(node.right, scope, ctx)
@@ -809,7 +823,7 @@ EXPRESSIONS = {
     "Const": lambda n, s, c: n.value,
     "List": lambda n, s, c: [ev(x, s, c) for x in n.items],
     "Name": e_name, "Interp": e_interp, "Bin": e_bin, "Logic": e_logic, "Not": e_not,
-    "Neg": e_neg, "In": e_in, "Index": e_index, "Call": e_call, "Ask": e_ask,
+    "Neg": e_neg, "In": e_in, "Is": e_is, "Index": e_index, "Call": e_call, "Ask": e_ask,
     "Attr": e_attr, "Dict": e_dict, "Self": e_self, "Super": e_super,
 }
 

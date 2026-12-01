@@ -625,3 +625,27 @@ every statement — 0 differences. Hand-written edge programs are in `king/tests
 строками, дающими ложь, выходами `хватит`/`верни` из вложенных планов) и правила (каскады, тактики, которые
 включают и выключают, правила внутри функций): ещё ~8 000 запусков на gcc с ASan+UBSan, gcc -O2 и clang, со сборкой
 мусора на каждой команде и без — 0 различий. Ручные программы на краевые случаи — в `king/tests/programs/`.
+
+### D-041 — Spec 0.9: classic classes · Спека 0.9: классические классы (2026-12-02)
+
+**EN.** The author's wish: classes should be the classic thing people know from Python or Java — an object full
+of values, with methods working on them — an advanced tool, never a required one. They mostly were already
+(D-022); three changes close the gap, made before classes were ported to C. (1) Inside the class's own methods,
+`self.name = value` with a new name **creates** the field, the way Python's `__init__` does; anywhere else a dot
+still only changes existing fields, so a typo outside the class can't silently make a new one (inside the class
+you are its author; outside you are a user of the object). (2) A field default sees the fields **above** it
+(`max_hp = hp`), which is how people read a class top to bottom; a later field is still unknown. (3) `value is
+Class` (`это`) is true for an object of the class or of one of its children — Python's `isinstance`, Java's
+`instanceof`; the right side must be a class. Rejected again: several parents (which of two same-named methods
+wins is a classic source of confusion; put the second thing in a field). `queen` is 0.9.0.
+**RU.** Пожелание автора: классы должны быть той классикой, которую знают по Python и Java, — объект со значениями
+и методами, которые с ними работают; продвинутый инструмент, а не обязательный. Во многом они такими уже были
+(D-022); три изменения закрывают разрыв, сделаны до переноса классов на C. (1) Внутри методов самого класса
+`сам.имя = значение` с новым именем **создаёт** поле, как в `__init__` у Python; в любом другом месте точка
+по-прежнему только меняет существующие поля, поэтому опечатка снаружи класса молча не создаст новое (внутри класса
+ты его автор, снаружи — пользователь объекта). (2) Значение поля по умолчанию видит поля **выше** него
+(`макс_хп = хп`) — так люди и читают класс, сверху вниз; поле ниже по-прежнему неизвестно. (3) `значение это Класс`
+(`is`) — истина для объекта класса или одного из его потомков, как `isinstance` в Python и `instanceof` в Java;
+справа должен быть класс. Снова отклонено: несколько родителей (какой из двух одноимённых методов победит —
+классический источник путаницы; второе лучше положить в поле). `queen` — версия 0.9.0.
+

@@ -1,4 +1,4 @@
 """Queen Requiem — a programming language that lets you shoot yourself in the foot,
 and then shows you exactly where the bullet went."""
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"

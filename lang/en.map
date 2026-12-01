@@ -43,6 +43,7 @@ disable = disable
 class = class
 self = self
 super = super
+is = is
 
 # --- Weathergirl (built-in functions) ---
 length = length | len
