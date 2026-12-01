@@ -1,0 +1,29 @@
+# Dictionaries: a bag of named values, and the way to make "records".
+#   bag["key"] = value    creates or changes a key
+#   record.field = value  only changes an EXISTING field (a typo can't create a new one)
+
+let hero = {name: "Hronos", gold: 12, hp: 100}
+let bag = {"potion": 2, "arrow": 30}
+
+func buy(item, price):
+    if hero.gold < price:
+        say "  can't afford {item} ({price} gold), have {hero.gold}"
+        return false
+    hero.gold -= price
+    bag[item] = get(bag, item, 0) + 1      # new key? start from 0
+    say "  bought {item}, gold left: {hero.gold}"
+    return true
+
+buy("bomb", 5)
+buy("potion", 3)
+buy("dragon", 999)
+
+say "Inventory of {hero.name}:"
+for each item, count in bag:
+    say "  {item} × {count}"
+
+if "bomb" in bag:
+    remove(bag, "bomb")
+    say "💥 used the bomb"
+
+inspect bag

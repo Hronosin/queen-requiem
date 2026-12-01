@@ -10,10 +10,10 @@ WORD_RE = re.compile(r"[^\W\d]\w*")
 NUM_RE = re.compile(r"\d[\d_]*(\.\d+)?")
 SPACE_RE = re.compile(r"[ \t]+")
 OPS = ["**", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=",
-       "+", "-", "*", "/", "%", "<", ">", "=", "(", ")", "[", "]", ",", ":"]
+       "+", "-", "*", "/", "%", "<", ">", "=", "(", ")", "[", "]", "{", "}", ",", ":", "."]
 QUOTES = {'"': '"', "'": "'", "«": "»", "“": "”", "„": "“"}
 ESCAPES = {"n": "\n", "t": "\t", "\\": "\\", '"': '"', "'": "'"}
-PAIRS = {"(": ")", "[": "]"}
+PAIRS = {"(": ")", "[": "]", "{": "}"}
 
 
 class Token:
@@ -149,7 +149,7 @@ def lex(source):
                 if line.startswith(op, i):
                     if op in PAIRS:
                         brackets.append((op, ln, col))
-                    elif op in (")", "]"):
+                    elif op in (")", "]", "}"):
                         if not brackets:
                             raise QueenError("unexpected_close", ln, col, ch=op)
                         o, oline, _ = brackets.pop()

@@ -14,7 +14,7 @@ The anti–Gold Experience Requiem: you **always** reach the truth of why you di
 
 | Name | What it is | Status |
 |---|---|---|
-| **Queen Requiem** | the language | v0.3 ✅ |
+| **Queen Requiem** | the language | v0.4 ✅ |
 | **KING** | the engine that runs your code | v0: tree-walker ✅ → later a bytecode VM |
 | **Weathergirl** | the standard library | core ✅, `window`/`sound`/`files` later |
 | **identity** | the magnifying glass: shows what any value is made of | ✅ |
@@ -112,9 +112,13 @@ inspect careful       # how many times each rule fired
 Loops support `break` and `continue`. Logic: `and`, `or`, `not`, `in`, `not in`.
 Values: `true`, `false`, `nothing`. Numbers: `+ - * / % **`.
 Text: `+` joins, `*` repeats (`"a" * 3` → `aaa`). Lists: `[1, 2, 3]`, `list[0]` (numbering starts at 0, `list[-1]` is the last).
+Dictionaries: `{name: "Hronos", gold: 10}` — `hero.gold`, `bag["potion"]`, `for each k, v in bag:`.
+`bag["new"] = 1` adds a key; `hero.new = 1` is an error (a dot only changes existing fields, so typos can't create keys).
+
+QUEEN is procedural on purpose: data + functions, no classes. A "record" is just a dictionary.
 
 Built-in functions (Weathergirl): `length`, `split`, `join`, `number`, `text`, `random`, `push`,
-`remove`, `range`, `round`, `min`, `max`, `sum`, `type`, `wait` — see [§12 of the spec](docs/spec.en.md#12-weathergirl-standard-library).
+`remove`, `range`, `round`, `min`, `max`, `sum`, `type`, `wait`, `keys`, `values`, `get` — see [§12 of the spec](docs/spec.en.md#12-weathergirl-standard-library).
 
 ## Languages
 
@@ -151,8 +155,8 @@ Show the same program in another language:
 1. ~~Core: variables, conditions, loops, functions, teacher-style errors, inspect~~ ✅ v0.1
 2. ~~Plans: moves, fail, resign, game review~~ ✅ v0.2
 3. ~~Watchers and tactics: `when`, `tactic`, `enable`/`disable`~~ ✅ v0.3
-4. Goals (`find … where …`)
-5. Dictionaries (`{"name": "Hronos"}`), files
+4. ~~Dictionaries~~ ✅ v0.4
+5. Goals (`find … where …`), files
 6. `use window` — graphics via raylib, mini-games
 7. KING v1: bytecode and a virtual machine
 8. Manual memory with a watching allocator (decisions D-017), a bridge to C libraries

@@ -94,6 +94,14 @@ def inspect(v):
         if len(v) > 20:
             L.append("   " + (f"... и ещё {len(v) - 20}" if ru else f"... and {len(v) - 20} more"))
 
+    elif isinstance(v, dict):
+        L.append("   " + (f"тип: {type_name(v)}, ключей: {len(v)}" if ru else f"type: {type_name(v)}, keys: {len(v)}"))
+        for i, (k, x) in enumerate(v.items()):
+            if i == 20:
+                L.append("   " + (f"... и ещё {len(v) - 20}" if ru else f"... and {len(v) - 20} more"))
+                break
+            L.append(f"   {fmt(k, nested=True)} → {fmt(x, nested=True)}  ({type_name(x)})")
+
     elif isinstance(v, Func):
         L.append("   " + (f"твоя функция «{v.name}», параметры: {', '.join(v.params) or 'нет'}, команд внутри: {len(v.body)}"
                           if ru else f"your function '{v.name}', parameters: {', '.join(v.params) or 'none'}, commands inside: {len(v.body)}"))

@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 0.3 (matches implementation `queen` 0.3.0) · Decisions log: [decisions.md](decisions.md)
+**Version:** 0.4 (matches implementation `queen` 0.4.0) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -131,7 +131,7 @@ say "you have {score * 2} points"
 
 ```
 **  ==  !=  <=  >=  +=  -=  *=  /=
-+  -  *  /  %  <  >  =  (  )  [  ]  ,  :
++  -  *  /  %  <  >  =  (  )  [  ]  {  }  ,  :  .
 ```
 
 When several operators could match, the longest one is taken (`**` before `*`). Any other
@@ -139,7 +139,7 @@ character outside a text or comment is a compile-time error.
 
 ### §3.7 Brackets and line continuation
 
-`(` must be closed by `)` and `[` by `]`. While a bracket is open, line ends, indentation and blank
+`(` must be closed by `)`, `[` by `]` and `{` by `}`. While a bracket is open, line ends, indentation and blank
 lines are ignored, so lists and calls may span several lines. A closing bracket without an opener,
 a mismatched pair, or a bracket left open at the end of the file is a compile-time error.
 
@@ -257,6 +257,7 @@ Every value has exactly one of these types:
 | **text** | sequences of Unicode characters | immutable |
 | **true/false** | `true`, `false` | not numbers: `true` is not `1` |
 | **list** | ordered, mutable sequence of any values | may contain mixed types |
+| **dictionary** | mutable mapping from keys (texts or numbers) to values | §6.12 |
 | **nothing** | `nothing` | the absence of a value |
 | **function** | user functions and Weathergirl functions | |
 | **game** | the record of a played plan (§8.13) | created only by `plan` |
@@ -282,7 +283,7 @@ From lowest to highest:
 | 6 | `*` `/` `%` | left |
 | 7 | `-` (prefix) | — |
 | 8 | `**` | right |
-| 9 | call `f(...)`, index `x[...]` | left |
+| 9 | call `f(...)`, index `x[...]`, field `x.name` | left |
 
 Parentheses `( )` group.
 
@@ -292,6 +293,7 @@ Parentheses `( )` group.
 - `true`, `false`, `nothing`
 - a name (its value is looked up as in §9.3)
 - a list: `[a, b, c]` (a trailing comma is allowed; `[]` is empty)
+- a dictionary: `{key: value, ...}` (§6.12; `{}` is empty)
 - `ask` with an optional prompt (§6.10)
 
 ### §6.3 Arithmetic
@@ -324,7 +326,8 @@ evaluated only when needed.
 - `a == b` and `a = b` (inside an expression `=` means "equals") are **true** when `a` and `b` have
   the same type and equal values. Values of different types are never equal: `1 == true` and
   `"1" == 1` are both `false`. Lists are equal when they have equal lengths and pairwise equal
-  items. Functions are equal only to themselves.
+  items. Dictionaries are equal when they have the same keys with equal values (order doesn't matter).
+  Functions are equal only to themselves.
 - `a != b` is the negation of `a == b`.
 - `<`, `>`, `<=`, `>=` work only on two numbers or two texts (texts compare by character codes).
   Any other combination is a runtime error.
@@ -335,6 +338,7 @@ evaluated only when needed.
 
 - `x in list` is true if some item of the list equals `x` (§6.6).
 - `x in text` (where `x` is a text) is true if `x` occurs in the text.
+- `key in dict` is true if the dictionary has that key.
 - `x not in y` is `not (x in y)`.
 - Any other right operand is a runtime error.
 
@@ -361,6 +365,27 @@ end with one), reads one line from the user and returns it as **text**. At end o
 
 Operands and arguments are evaluated left to right, each exactly once (except where §6.5
 short-circuits).
+
+### §6.12 Dictionaries
+
+A dictionary maps **keys** to values. Keys MUST be texts or numbers (not true/false, lists or
+dictionaries); values can be anything. Keys keep the order in which they were first added.
+
+```
+let hero = {name: "Hronos", gold: 10}       # a bare name before ':' is a text key
+let bag  = {"potion": 2, 7: "lucky"}        # any text or number expression works too
+let k = "gold"
+let d = {(k): 1}                            # parentheses: use the VALUE of a variable as the key
+```
+
+- A key appearing twice in one literal is a runtime error.
+- `d[key]` reads a value; a missing key is a runtime error (with did-you-mean hints).
+  `get(d, key, fallback)` (§12) reads without an error.
+- `d.name` is the same as `d["name"]` for keys that are valid names and not keywords; on a value that
+  is not a dictionary it is a runtime error.
+- Writing: see §8.2. `d[key] = v` creates or changes a key; `d.name = v` only changes an **existing**
+  field, so a typo can't silently create a new one.
+- Lists and dictionaries are shared, not copied: `let b = a` makes `b` the same dictionary as `a`.
 
 ---
 
@@ -413,7 +438,11 @@ target += expression      # also -=  *=  /=
 - For a name: the nearest scope containing the name is updated (§9.3). If no scope contains it,
   it is a runtime error (*"not remembered yet"*) — assignment never creates variables, so a typo
   can't silently create a new one. Assigning to a Weathergirl name without `let` is a runtime error.
-- For `x[i]`: `x` must be a list (texts are immutable) and `i` a valid index (§6.8).
+- For `x[i]` where `x` is a list: `i` must be a valid index (§6.8). Texts are immutable.
+- For `d[key]` where `d` is a dictionary: the key is created if missing (but `d[key] += 1` on a
+  missing key is an error, because there is nothing to add to).
+- For `d.name`: the field MUST already exist; otherwise it is a runtime error that suggests
+  `d["name"] = ...` for adding a new one.
 - `a op= b` means `a = a op b`, with `a` evaluated once.
 
 ### §8.3 Expression statement
@@ -463,7 +492,9 @@ for each item in collection:
     ...
 ```
 
-`collection` must be a list (its items) or a text (its characters). The loop walks over a
+`collection` must be a list (its items), a text (its characters) or a dictionary (its keys).
+With two names, `for each a, b in collection`, the loop gets key and value for a dictionary, and
+index and item (character) for a list (text). The loop walks over a
 **copy** taken when the loop starts, so changing the list inside the loop doesn't affect the
 rounds. Before each round the item is bound to the name in the current scope, as by `let`; the
 name keeps its last value after the loop.
@@ -657,6 +688,7 @@ assignment) change variables of that scope, even after the defining call has fin
 | true/false | `true`/`false` or `правда`/`ложь` (program language, §4.5) |
 | nothing | `nothing` / `ничего` |
 | list | `[` items separated by `, ` `]` |
+| dictionary | `{` `key: value` pairs separated by `, ` `}`, keys shown like list items: `{"gold": 10}` |
 | function | `<function name(params)>` |
 | game | `<game name: ✓ move N>` or `<game name: ✗ fail>` |
 | tactic | `<tactic name: on, N × when>` (`off` when disabled) |
@@ -712,7 +744,7 @@ number of arguments or an argument of a wrong type is a runtime error.
 
 | English | Русский | arguments | result |
 |---|---|---|---|
-| `length(x)` | `длина` | text or list | number of characters / items |
+| `length(x)` | `длина` | text, list or dictionary | number of characters / items / keys |
 | `split(t)` | `разрежь` | text | list of words split by whitespace |
 | `split(t, sep)` | | text, text | list split by `sep`; `sep = ""` splits into characters |
 | `join(list)` / `join(list, sep)` | `склей` | list[, text] | items displayed (§10) and joined with `sep` (default `""`) |
@@ -723,11 +755,14 @@ number of arguments or an argument of a wrong type is a runtime error.
 | `random(a, b)` | | two integers | random integer from `a` to `b` inclusive (order doesn't matter) |
 | `push(list, x)` | `добавь` | list, any | appends `x` to the end; returns `nothing` |
 | `remove(list, x)` | `убери` | list, any | removes the first item equal to `x`; an error if there is none |
+| `remove(dict, key)` | | dictionary, key | removes the key; an error if there is none |
 | `range(n)` | `диапазон` | integer | `[0, 1, …, n-1]` — exactly `n` numbers, matching list indices |
 | `range(a, b)` | | two integers | from `a` to `b` **inclusive**; descending if `b < a` |
 | `round(x)` / `round(x, d)` | `округли` | number[, integer ≥ 0] | rounded half away from zero (`2.5` → `3`, `-2.5` → `-3`); without `d` the result is an integer |
 | `min(...)` / `max(...)` | `минимум` / `максимум` | one list, or several values | smallest / largest; all numbers or all texts |
 | `sum(list)` | `сумма` | list of numbers | the sum |
+| `keys(d)` / `values(d)` | `ключи` / `значения` | dictionary | list of keys / values, in order |
+| `get(d, key)` / `get(d, key, fallback)` | `возьми` | dictionary, key[, any] | the value, or `fallback` (default `nothing`) if there is no such key |
 | `type(x)` | `тип` | any | the type name as text, in the program language (§4.5) |
 | `wait(s)` | `подожди` | number ≥ 0 | pauses for `s` seconds |
 
@@ -761,7 +796,7 @@ with `:` starts a block that ends with an empty line.
 
 ## §14 Not yet (reserved for the future)
 
-Dictionaries / records; goals (`find … where …`); **manual memory** — a block where you allocate, read,
+Files; goals (`find … where …`); **manual memory** — a block where you allocate, read,
 write and free bytes yourself, with the language tracking every block (who allocated, who freed,
 who touched it after) so out-of-bounds, use-after-free and double free are explained errors and
 leaks are reported when the program ends (see decisions log D-017); files, graphics and sound modules; a bridge to C
@@ -789,7 +824,7 @@ block       = ":" ( NEWLINE INDENT statement { statement } DEDENT | statement ) 
 
 if_stmt     = "if" expression block [ "else" ( if_stmt | block ) ] ;
 while_stmt  = "while" expression block ;
-for_stmt    = "for" NAME "in" expression block ;
+for_stmt    = "for" NAME [ "," NAME ] "in" expression block ;
 repeat_stmt = "repeat" expression [ "times" ] block ;
 func_stmt   = "func" NAME "(" [ NAME { "," NAME } ] ")" block ;
 plan_stmt   = "plan" NAME ":" NEWLINE INDENT
@@ -802,7 +837,7 @@ switch_stmt = ( "enable" | "disable" ) NAME ;
 
 let_stmt    = "let" NAME "=" expression ;
 assign      = target ( "=" | "+=" | "-=" | "*=" | "/=" ) expression ;
-target      = NAME { call_suffix | index_suffix } ;        (* must end as a name or an index *)
+target      = NAME { call_suffix | index_suffix | attr_suffix } ;        (* must end as a name or an index *)
 return_stmt = "return" [ expression ] ;
 say_stmt    = "say" [ expression { "," expression } ] ;
 inspect_stmt= "inspect" expression ;
@@ -817,13 +852,16 @@ sum         = product { ( "+" | "-" ) product } ;
 product     = unary { ( "*" | "/" | "%" ) unary } ;
 unary       = "-" unary | power ;
 power       = postfix [ "**" unary ] ;
-postfix     = primary { call_suffix | index_suffix } ;
+postfix     = primary { call_suffix | index_suffix | attr_suffix } ;
 call_suffix = "(" [ expression { "," expression } ] ")" ;
 index_suffix= "[" expression "]" ;
+attr_suffix = "." NAME ;
 primary     = NUMBER | TEXT | "true" | "false" | "nothing" | NAME
             | "(" expression ")"
             | "[" [ expression { "," expression } [ "," ] ] "]"
+            | "{" [ pair { "," pair } [ "," ] ] "}"
             | "ask" [ unary ] ;
+pair        = ( NAME | expression ) ":" expression ;   (* a bare NAME before ":" is a text key *)
 ```
 
 A statement is recognised as an assignment when, after a name and any call/index suffixes, the

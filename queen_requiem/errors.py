@@ -103,6 +103,11 @@ MSG = {
                      "'{name}' is a {type}; only a tactic can be enabled or disabled."),
     "rule_storm": ("Правила «{WHEN}» срабатывают друг от друга по кругу — после {n} кругов я остановилась.",
                    "'{WHEN}' rules keep triggering each other — I stopped after {n} rounds."),
+    "dict_needs_colon": ("В словаре после ключа нужно двоеточие ':' и значение.",
+                         "In a dictionary a key must be followed by ':' and a value."),
+    "dot_needs_name": ("После точки нужно имя поля.", "A field name is needed after the dot."),
+    "dot_keyword": ("«{word}» — служебное слово, через точку его не достать. Пиши через скобки: x[\"{word}\"]",
+                    "'{word}' is a keyword and can't follow a dot. Use brackets: x[\"{word}\"]"),
     "use_needs_name": ("После «{kw}» нужно имя модуля.", "After '{kw}' there must be a module name."),
 
     # --- runtime ---
@@ -141,6 +146,14 @@ MSG = {
                       "'{name}' takes {want} value(s), got {got}."),
     "bad_arg": ("«{fn}»: значение №{n} должно быть {want}, а пришло {got}: {val}.",
                 "'{fn}': value #{n} must be {want}, got {got}: {val}."),
+    "key_missing": ("В словаре нет ключа {k}.", "The dictionary has no key {k}."),
+    "dot_new_key": ("Поля «{name}» в словаре нет, а через точку можно менять только существующие поля.",
+                    "There's no field '{name}' in the dictionary, and a dot can only change existing fields."),
+    "dot_not_dict": ("Через точку («.{name}») можно достать поле только у словаря, а тут {type}.",
+                     "A dot ('.{name}') only works on a dictionary, got {type}."),
+    "bad_key": ("Ключом словаря может быть только текст или число, а тут {type}.",
+                "A dictionary key can only be text or a number, got {type}."),
+    "dup_key": ("Ключ {k} встречается в словаре дважды.", "The key {k} appears twice in the dictionary."),
     "not_a_number": ("Текст «{text}» не похож на число.", "The text '{text}' doesn't look like a number."),
     "remove_missing": ("В списке нет значения {val} — убирать нечего.",
                        "The list has no {val} — nothing to remove."),
@@ -196,6 +209,10 @@ HINT = {
                     "Numbering starts at 0: first is [0], last is [{last}]."),
     "text_immutable": ("Собери новый текст вместо старого, например через +.",
                        "Build a new text instead, e.g. with +."),
+    "key_missing": ("Проверить заранее: {k} {IN} словарь — или {GET}(словарь, {k}, запасное_значение)",
+                    "Check first: {k} {IN} dict — or {GET}(dict, {k}, fallback)"),
+    "dot_new_key": ("Новое поле добавляется через скобки: {obj}[\"{name}\"] = ...",
+                    "Add a new field with brackets: {obj}[\"{name}\"] = ..."),
     "not_a_number": ("Число выглядит так: 42, -7, 3.14 или 3,14", "A number looks like: 42, -7, 3.14"),
     "too_deep": ("Проверь, что у рекурсии есть условие остановки ({RETURN} раньше нового вызова).",
                  "Make sure the recursion has a stop condition ({RETURN} before calling again)."),
@@ -271,7 +288,7 @@ def keyword_params():
         "RANGE": word_for("range", code), "NUM": word_for("number", code),
         "TXT": word_for("text", code), "LEN": word_for("length", code),
         "PLAN": word_for("plan", code), "MOVE": word_for("move", code), "FAIL": word_for("fail", code),
-        "BREAK": word_for("break", code), "WHEN": word_for("when", code),
+        "BREAK": word_for("break", code), "WHEN": word_for("when", code), "GET": word_for("get", code),
     }
 
 

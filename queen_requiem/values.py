@@ -68,6 +68,7 @@ TYPE_NAMES = {
     "text": ("текст", "text"),
     "bool": ("правда/ложь", "true/false"),
     "list": ("список", "list"),
+    "dict": ("словарь", "dictionary"),
     "nothing": ("ничего", "nothing"),
     "func": ("функция", "function"),
     "game": ("партия", "game"),
@@ -86,6 +87,8 @@ def type_key(v):
         return "text"
     if isinstance(v, list):
         return "list"
+    if isinstance(v, dict):
+        return "dict"
     if isinstance(v, Game):
         return "game"
     if isinstance(v, Tactic):
@@ -133,6 +136,8 @@ def fmt(v, nested=False, _depth=0):
         return '"' + v + '"' if nested else v
     if isinstance(v, list):
         return "[" + ", ".join(fmt(x, True, _depth + 1) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{" + ", ".join(f"{fmt(k, True)}: {fmt(x, True, _depth + 1)}" for k, x in v.items()) + "}"
     if isinstance(v, Func):
         return f"<{tn('func', lang)} {v.name}({', '.join(v.params)})>"
     if isinstance(v, Builtin):
@@ -156,6 +161,13 @@ def deep_eq(a, b):
         return False
     if ka == "list":
         return len(a) == len(b) and all(deep_eq(x, y) for x, y in zip(a, b))
+    if ka == "dict":
+        return a.keys() == b.keys() and all(deep_eq(a[k], b[k]) for k in a)
     if ka == "func":
         return a is b
     return a == b
+
+
+def is_key(v):
+    """Dictionary keys: text or number (not true/false — they would collide with 1 and 0)."""
+    return isinstance(v, str) or is_num(v)

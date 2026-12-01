@@ -11,7 +11,7 @@ from .errors import QueenError
 from .langs import LANG_CODES, word_for
 from .lexer import lex
 from .parser import parse_tokens
-from .values import Builtin, Func, Game, Tactic, Watcher, deep_eq, fmt, is_int, is_num, type_key, type_name
+from .values import Builtin, Func, Game, Tactic, Watcher, deep_eq, fmt, is_int, is_key, is_num, type_key, type_name
 
 MAX_DEPTH = 400
 MAX_CASCADE = 100     # rules that keep triggering each other
@@ -116,14 +116,30 @@ def s_assign(node, scope, ctx):
         owner.vars[tgt.name] = val
         return
     obj = ev(tgt.obj, scope, ctx)
-    idx = ev(tgt.index, scope, ctx)
-    if isinstance(obj, str):
-        raise err("text_immutable", tgt)
-    i = check_index(obj, idx, tgt)
-    if node.op == "=":
-        obj[i] = ev(node.value, scope, ctx)
+    if tgt.kind == "Attr":                       # record.field = ...  (only existing fields)
+        d = need_dict(obj, tgt)
+        key = tgt.name
+        if key not in d:
+            raise err("dot_new_key", tgt, hints=key_hints(key, d) + [("dot_new_key", {})], name=key,
+                      obj=tgt.obj.name if tgt.obj.kind == "Name" else "…")
     else:
-        obj[i] = binop(node.op[0], obj[i], ev(node.value, scope, ctx), node)
+        key = ev(tgt.index, scope, ctx)
+        if isinstance(obj, str):
+            raise err("text_immutable", tgt)
+        if isinstance(obj, dict):                # bag[key] = ...  (creates or updates)
+            if not is_key(key):
+                raise err("bad_key", tgt.index, type=type_name(key))
+            if node.op != "=" and key not in obj:
+                raise err("key_missing", tgt.index, hints=key_hints(key, obj) + [("key_missing", {})],
+                          k=fmt(key, nested=True))
+            d = obj
+        else:
+            key = check_index(obj, key, tgt)
+            d = obj
+    if node.op == "=":
+        d[key] = ev(node.value, scope, ctx)
+    else:
+        d[key] = binop(node.op[0], d[key], ev(node.value, scope, ctx), node)
 
 
 def s_if(node, scope, ctx):
@@ -152,13 +168,18 @@ def s_while(node, scope, ctx):
 
 def s_for(node, scope, ctx):
     it = ev(node.iterable, scope, ctx)
-    if isinstance(it, (str, list)):
-        items = list(it)          # a copy: changing the list inside the loop is safe
+    if isinstance(it, dict):
+        pairs = list(it.items())              # key, value
+    elif isinstance(it, (str, list)):
+        pairs = list(enumerate(it))           # index, item  (a copy: changing it inside the loop is safe)
     else:
-        hints = [("not_iterable", {})]
-        raise err("not_iterable", node.iterable, hints=hints, type=type_name(it))
-    for x in items:
-        scope.vars[node.var] = x
+        raise err("not_iterable", node.iterable, hints=[("not_iterable", {})], type=type_name(it))
+    for a, b in pairs:
+        if node.var2 is None:
+            scope.vars[node.var] = a if isinstance(it, dict) else b   # one name: keys / items
+        else:
+            scope.vars[node.var] = a
+            scope.vars[node.var2] = b
         if not run_loop_body(node.body, scope, ctx):
             break
 
@@ -501,7 +522,9 @@ def e_neg(node, scope, ctx):
 def e_in(node, scope, ctx):
     item = ev(node.left, scope, ctx)
     box = ev(node.right, scope, ctx)
-    if isinstance(box, list):
+    if isinstance(box, dict):
+        found = is_key(item) and item in box
+    elif isinstance(box, list):
         found = any(deep_eq(item, x) for x in box)
     elif isinstance(box, str) and isinstance(item, str):
         found = item in box
@@ -524,10 +547,52 @@ def check_index(obj, idx, node):
     return idx
 
 
+def need_dict(obj, node):
+    if not isinstance(obj, dict):
+        raise err("dot_not_dict", node, type=type_name(obj), name=node.name)
+    return obj
+
+
+def key_hints(key, d):
+    texts = [k for k in d if isinstance(k, str)]
+    if isinstance(key, str):
+        close = difflib.get_close_matches(key, texts, n=1, cutoff=0.6)
+        if close:
+            return [("did_you_mean", {"s": close[0]})]
+    return []
+
+
 def e_index(node, scope, ctx):
     obj = ev(node.obj, scope, ctx)
     idx = ev(node.index, scope, ctx)
+    if isinstance(obj, dict):
+        if not is_key(idx):
+            raise err("bad_key", node, type=type_name(idx))
+        if idx not in obj:
+            raise err("key_missing", node, hints=key_hints(idx, obj) + [("key_missing", {})],
+                      k=fmt(idx, nested=True))
+        return obj[idx]
     return obj[check_index(obj, idx, node)]
+
+
+def e_attr(node, scope, ctx):
+    d = need_dict(ev(node.obj, scope, ctx), node)
+    if node.name not in d:
+        raise err("key_missing", node, hints=key_hints(node.name, d) + [("key_missing", {})],
+                  k=fmt(node.name, nested=True))
+    return d[node.name]
+
+
+def e_dict(node, scope, ctx):
+    d = {}
+    for kn, vn in node.pairs:
+        k = ev(kn, scope, ctx)
+        if not is_key(k):
+            raise err("bad_key", kn, type=type_name(k))
+        if k in d:
+            raise err("dup_key", kn, k=fmt(k, nested=True))
+        d[k] = ev(vn, scope, ctx)
+    return d
 
 
 def e_call(node, scope, ctx):
@@ -581,6 +646,7 @@ EXPRESSIONS = {
     "List": lambda n, s, c: [ev(x, s, c) for x in n.items],
     "Name": e_name, "Interp": e_interp, "Bin": e_bin, "Logic": e_logic, "Not": e_not,
     "Neg": e_neg, "In": e_in, "Index": e_index, "Call": e_call, "Ask": e_ask,
+    "Attr": e_attr, "Dict": e_dict,
 }
 
 

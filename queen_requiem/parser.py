@@ -126,11 +126,15 @@ class Parser:
             if v == "for":
                 self.next()
                 var = self.expect_name("for_needs_name", kw=tok.raw)
+                var2 = None
+                if self.is_op(","):                  # for each key, value in dict / index, item in list
+                    self.next()
+                    var2 = self.expect_name("for_needs_name", kw=tok.raw).value
                 if not self.is_kw("in"):
                     self.fail("for_needs_in", self.peek())
                 self.next()
                 it = self.expression()
-                return Node("For", tok, var=var.value, iterable=it, body=self.block(loop=True))
+                return Node("For", tok, var=var.value, var2=var2, iterable=it, body=self.block(loop=True))
             if v == "repeat":
                 self.next()
                 count = self.expression()
@@ -327,7 +331,7 @@ class Parser:
             op = self.peek()
             if op.kind == "OP" and op.value in ASSIGN_OPS:
                 self.next()
-                if target.kind not in ("Name", "Index"):
+                if target.kind not in ("Name", "Index", "Attr"):
                     self.fail("bad_target", tok)
                 return Node("Assign", tok, target=target, op=op.value, value=self.expression())
             self.pos = start
@@ -422,6 +426,15 @@ class Parser:
                 index = self.expression()
                 self.expect_close("]")
                 node = Node("Index", tok, obj=node, index=index)
+            elif self.is_op("."):
+                tok = self.next()
+                name = self.peek()
+                if name.kind == "KW":
+                    self.fail("dot_keyword", name, word=name.raw)
+                if name.kind != "NAME":
+                    self.fail("dot_needs_name", name)
+                self.next()
+                node = Node("Attr", name, obj=node, name=name.value)
             else:
                 return node
 
@@ -464,9 +477,33 @@ class Parser:
                     break
             self.expect_close("]")
             return Node("List", tok, items=items)
+        if self.is_op("{"):
+            return self.dict_literal()
         if tok.kind in END_KINDS:
             self.fail("expr_cut", tok)
         self.fail("expected_value", tok, got=tok.raw)
+
+    def dict_literal(self):
+        """{name: "Hronos", "gold": 10, (some_var): 1} — a bare name before ':' is a text key."""
+        tok = self.next()
+        pairs = []
+        while not self.is_op("}"):
+            kt = self.peek()
+            if kt.kind == "NAME" and self.is_op(":", 1):
+                self.next()
+                key = Node("Str", kt, value=kt.value)
+            else:
+                key = self.expression()
+            if not self.is_op(":"):
+                self.fail("dict_needs_colon", self.peek())
+            self.next()
+            pairs.append((key, self.expression()))
+            if self.is_op(","):
+                self.next()
+            else:
+                break
+        self.expect_close("}")
+        return Node("Dict", tok, pairs=pairs)
 
     def string(self, tok):
         """Text with {expressions} inside: "у тебя {очки} очков"."""

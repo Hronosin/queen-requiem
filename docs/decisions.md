@@ -182,3 +182,34 @@ happened?" (game review, rule counters, autopsy, hex dump).
 аппаратные прерывания, ручную память как в C, шахматный словарь. Это нормально и весело. Химеру делает одним
 зверем характер: свобода + честный разбор. Каждая новая фича должна отвечать на вопрос «как пользователь увидит,
 что произошло?» (разбор партии, счётчики правил, вскрытие, hex-дамп).
+
+### D-019 — Procedural-primitive on purpose · Процедурно-примитивный — намеренно (2026-12-01)
+
+**EN.** QUEEN is data + functions. No classes, inheritance, methods or interfaces — a "record" is just a
+dictionary, behaviour is just functions. This is the author's own style (procedural, simplest option that
+works, room to grow) and it keeps the language explainable to a beginner. New features build on this,
+not around it. Also: we do what's needed before what's next on the roadmap (dictionaries jumped ahead of goals).
+**RU.** QUEEN — это данные + функции. Никаких классов, наследования, методов и интерфейсов: «запись» — это
+просто словарь, поведение — просто функции. Это собственный стиль автора (процедурно, самый простой
+рабочий вариант, с запасом на рост), и так язык остаётся объяснимым новичку. Новые фичи строятся на этом,
+а не в обход. А ещё: сначала делаем нужное, потом следующее по плану (словари обогнали цели).
+
+### D-020 — Dictionaries: brackets are a bag, the dot is a record · Словари: скобки — мешок, точка — запись (2026-12-01)
+
+**EN.** `{name: "Hronos"}` — a bare name before `:` is a text key (records read naturally); `{(k): 1}` uses a
+variable's value. Keys: text or number only (true/false would collide with 1/0). `d[key] = v` creates or
+updates (a bag); `d.field = v` only updates an existing field, so `hero.glod = 5` is an error with
+did-you-mean instead of a silent new key (same idea as D-005). A missing key on read is an error; `get(d, k,
+fallback)` is the polite way. Duplicate keys in a literal are an error. Lists and dicts are shared by reference.
+**RU.** `{name: "Hronos"}` — голое имя перед `:` это текстовый ключ (записи читаются естественно); `{(k): 1}`
+берёт значение переменной. Ключи — только текст или число (правда/ложь столкнулись бы с 1/0). `d[ключ] = v`
+создаёт или меняет (мешок); `d.поле = v` меняет только существующее поле, поэтому `hero.glod = 5` — ошибка с
+«может, ты имел в виду», а не молча новый ключ (та же идея, что D-005). Чтение отсутствующего ключа — ошибка;
+`возьми(d, k, запасное)` — вежливый способ. Повтор ключа в литерале — ошибка. Списки и словари разделяются по ссылке.
+
+### D-021 — Two-name loops · Цикл с двумя именами (2026-12-01)
+
+**EN.** `for each k, v in dict` gives key and value; `for each i, x in list` gives index and item (enumerate
+without a function). One name over a dictionary gives keys.
+**RU.** `для каждого k, v в словарь` даёт ключ и значение; `для каждого i, x в список` — номер и элемент
+(enumerate без функции). Одно имя по словарю даёт ключи.

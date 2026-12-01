@@ -55,3 +55,6 @@ wait = wait
 min = min
 max = max
 sum = sum
+keys = keys
+values = values
+get = get

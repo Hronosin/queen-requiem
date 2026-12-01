@@ -7,7 +7,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from .errors import QueenError
 from .langs import BUILTIN_ALIASES
-from .values import Builtin, fmt, is_num, is_int, tn, type_name, deep_eq
+from .values import Builtin, fmt, is_num, is_int, is_key, tn, type_name, deep_eq
 
 BUILTINS = {}
 
@@ -50,7 +50,7 @@ def want(node, fname, n, value, ok, *kinds):
 
 @builtin("length", 1)
 def _length(a, node, fname):
-    want(node, fname, 1, a[0], isinstance(a[0], (str, list)), "text", "list")
+    want(node, fname, 1, a[0], isinstance(a[0], (str, list, dict)), "text", "list", "dict")
     return len(a[0])
 
 
@@ -121,7 +121,13 @@ def _push(a, node, fname):
 
 @builtin("remove", 2)
 def _remove(a, node, fname):
-    want(node, fname, 1, a[0], isinstance(a[0], list), "list")
+    if isinstance(a[0], dict):                       # remove(dict, key)
+        if is_key(a[1]) and a[1] in a[0]:
+            del a[0][a[1]]
+            return None
+        raise QueenError("key_missing", node.line, node.col, length=node.length, hints=[],
+                         k=fmt(a[1], nested=True))
+    want(node, fname, 1, a[0], isinstance(a[0], list), "list", "dict")
     for i, x in enumerate(a[0]):
         if deep_eq(x, a[1]):
             del a[0][i]
@@ -188,3 +194,23 @@ def _max(a, node, fname):
 def _sum(a, node, fname):
     want(node, fname, 1, a[0], isinstance(a[0], list) and all(is_num(x) for x in a[0]), "list")
     return sum(a[0])
+
+
+@builtin("keys", 1)
+def _keys(a, node, fname):
+    want(node, fname, 1, a[0], isinstance(a[0], dict), "dict")
+    return list(a[0].keys())
+
+
+@builtin("values", 1)
+def _values(a, node, fname):
+    want(node, fname, 1, a[0], isinstance(a[0], dict), "dict")
+    return list(a[0].values())
+
+
+@builtin("get", 2, 3)
+def _get(a, node, fname):
+    """get(dict, key[, fallback]) — like dict[key], but gives the fallback (or nothing) instead of an error."""
+    want(node, fname, 1, a[0], isinstance(a[0], dict), "dict")
+    fallback = a[2] if len(a) == 3 else None
+    return a[0].get(a[1], fallback) if is_key(a[1]) else fallback
