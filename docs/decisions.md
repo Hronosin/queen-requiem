@@ -326,3 +326,53 @@ only: *Very Much Overengineered, Obviously Not*.
 **RU.** Виртуальная машина внутри KING v1 — **VMOON, Virtual Machine Of Ordered Nodes**: байткод — это и есть
 упорядоченная цепочка узлов-инструкций, по которой идёт VM. Луна вращается вокруг короля. Пасхальная расшифровка —
 только для README: *Very Much Overengineered, Obviously Not*.
+
+### D-029 — Episode X, the garbage collector · Episode X — сборщик мусора (2026-12-01)
+
+**EN.** KING v1's GC is **Episode X**. Terms: **managed** memory is what Episode X cleans up (all ordinary QUEEN
+values); **unmanaged** memory is the manual block of D-017. Rule: a value dies only when the program can no longer
+**reach** it from its variables — never because it hasn't been used for a while (that would free data the program
+still needs, e.g. settings loaded at start and read at "Game Over": a use-after-free). So Episode X is a
+**mark-and-sweep** collector: mark everything reachable, sweep the rest; cycles are no problem. Growth path:
+(1) simple mark-and-sweep, correct first; (2) **generations** — the author's "lifetime of N cycles" idea, recast
+safely: surviving N collections promotes a value to the old generation, which is checked less often (most values
+die young), so the counter decides *how often to check*, not *when to kill*; (3) chunked arenas and parallel
+collection once QUEEN has threads. Marks are one internal bit per object: users write no types, QUEEN stays dynamic.
+**RU.** Сборщик мусора KING v1 — **Episode X**. Термины: **управляемая** память — та, которую убирает Episode X (все
+обычные значения QUEEN); **неуправляемая** — ручной блок из D-017. Правило: значение умирает, только когда программа
+больше не может до него **дотянуться** от своих переменных, и никогда — за то, что его давно не трогали (иначе
+удалятся данные, которые ещё нужны, например настройки, загруженные в начале и прочитанные на «Game Over», —
+use-after-free). Поэтому Episode X — **mark-and-sweep**: пометить всё достижимое, смести остальное; циклы не
+проблема. Путь роста: (1) простой mark-and-sweep, сначала правильный; (2) **поколения** — идея автора про «жизнь в N
+циклов» в безопасной форме: значение, пережившее N сборок, переезжает в старое поколение, которое проверяется реже
+(большинство значений умирают молодыми), то есть счётчик решает, *как часто проверять*, а не *когда убить*;
+(3) арены-чанки и параллельная сборка, когда в QUEEN появятся потоки. Метки — один служебный бит на объект внутри
+движка: пользователь типов не пишет, QUEEN остаётся динамическим.
+
+### D-030 — Numbers stay unlimited; sizes only where bytes matter · Числа остаются неограниченными; размеры — только там, где важны байты (2026-12-01)
+
+**EN.** Outside, a whole number is exact and unlimited (spec 0.7). Inside, VMOON computes in fast 64-bit integers and
+switches to its own big integers on overflow (checked with compiler overflow builtins — no C undefined behaviour);
+the switch never changes a result, unlike JavaScript, whose real problem is that *everything* is a float64 and large
+integers silently lose precision. Rejected: making users pick integer sizes by decimal digits (`int0`, `int1`) —
+it breaks the main goal (a beginner adding `5 + 7` must not hit "doesn't fit in one digit"), and hardware is binary,
+so decimal limits add checks without saving memory. The author's point that you should know what you ask for is kept
+where size really matters: explicit binary-sized types (`int8`, `int16`, `int32`, `uint64`) in the manual-memory
+block (D-017) and in binary file formats. Own big-integer code, no third-party dependency.
+**RU.** Снаружи целое число точное и неограниченное (спека 0.7). Внутри VMOON считает в быстрых 64-битных целых и при
+переполнении переходит на собственные длинные (проверка встроенными функциями компилятора — никакого UB в C);
+переход никогда не меняет результат — в отличие от JavaScript, чья настоящая беда в том, что *всё* — float64, и
+большие целые молча теряют точность. Отклонено: заставлять пользователя выбирать размер целого по десятичным
+разрядам (`int0`, `int1`) — это ломает главную цель (новичок, сложивший `5 + 7`, не должен получить «не влезло в одну
+цифру»), а железо двоичное, так что десятичные лимиты добавляют проверки, не экономя память. Мысль автора, что
+нужно понимать, что просишь, сохранена там, где размер реально важен: явные двоичные типы (`int8`, `int16`, `int32`,
+`uint64`) в блоке ручной памяти (D-017) и в бинарных форматах файлов. Длинные числа — свой код, без сторонних зависимостей.
+
+### D-031 — Idea for later: range promises · Идея на потом: обещания-диапазоны (2026-12-01)
+
+**EN.** Not now (the spec is frozen, the foundation comes first), recorded so it isn't lost: optional meaning-level
+constraints instead of bit sizes — `let hp: 0..100 = 100`; `hp -= 150` is then an error with an autopsy ("hp went to
+-50, but you promised 0..100"). In human terms, optional, catches real bugs. Grew out of the author's `int0/int1` idea (D-030).
+**RU.** Не сейчас (спека заморожена, сначала фундамент), записано, чтобы не потерялось: необязательные ограничения по
+смыслу вместо размеров в битах — `запомни hp: 0..100 = 100`; тогда `hp -= 150` — ошибка со вскрытием («hp ушло в -50,
+а ты обещал 0..100»). В человеческих терминах, по желанию, ловит настоящие баги. Выросла из идеи автора про `int0/int1` (D-030).

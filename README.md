@@ -19,6 +19,7 @@ The anti–Gold Experience Requiem: you **always** reach the truth of why you di
 | **Weathergirl** | the standard library | core ✅, `files` ✅, `window`/`sound` later |
 | **identity** | the magnifying glass: shows what any value is made of | ✅ |
 | **VMOON** | Virtual Machine Of Ordered Nodes — the bytecode VM inside KING v1 (*Very Much Overengineered, Obviously Not*) | 🌙 next |
+| **Episode X** | the garbage collector of KING v1: generational mark-and-sweep (D-029) | 🌙 next |
 | **BRAIN** | JIT compiler | 🌙 someday |
 
 ## Running
@@ -200,6 +201,6 @@ Show the same program in another language:
 6. ~~Freeze v0.x — spec + tests become the contract~~ 🧊 v0.7 (D-025, D-027)
 7. KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test
 8. `use window` — graphics via raylib, mini-games (on the C engine)
-9. Goals (`find … where …`)
+9. Goals (`find … where …`), range promises (`let hp: 0..100`, D-031)
 10. Manual memory with a watching allocator (D-017), a bridge to C libraries
 11. BRAIN — JIT. Someday. The Queen is patient.
