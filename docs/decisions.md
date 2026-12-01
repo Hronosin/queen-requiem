@@ -502,3 +502,23 @@ gcc -O2 и clang -O3, со сборкой мусора на каждой ком�
 файлы — такие программы `king` отклоняет с кодом 2, а не выполняет наполовину. На маленьких замерах примерно в
 10–30 раз быстрее эталона. Известные ограничения: очень глубокая вложенность в `==` (эталон упирается в предел
 рекурсии Python на глубине, которая зависит от его собственных кадров); невалидный UTF-8, введённый в `спроси`.
+
+### D-036 — Ideas for later: a mentor switch, and a findable library name · Идеи на потом: выключатель наставника и находимое имя библиотеки (2026-12-01)
+
+**EN.** Recorded, not built yet. (1) **`--no-mentor`** (alias `--i-dont-need-a-mentor`, Russian
+`--без-наставника`): for people who know what they're doing. It hides the 💡 hints and the Queen's advice; the
+error itself — what happened, where, the caret, the exit code — always stays (the "no silent surprises" principle),
+and so does the autopsy, because that's data, not teaching. `--quiet` keeps meaning "no advice notes". Built in
+both engines together with the hints, in milestone 4. Long flags use two dashes, like every other QUEEN flag.
+(2) When Weathergirl becomes a separate build artifact (the C bridge, `use window`), its files are called
+**`libq_weathergirl`** (`libq_weathergirl.a` / `.so`), following the `lib*` convention: someone looking for "the
+standard library" finds it by name instead of having to know that Weathergirl is the stdlib. Until then it stays
+`king/src/weathergirl.c` inside one binary.
+**RU.** Записано, пока не сделано. (1) **`--no-mentor`** (синоним `--i-dont-need-a-mentor`, по-русски
+`--без-наставника`): для тех, кто знает, что делает. Прячет подсказки 💡 и советы королевы; сама ошибка — что
+случилось, где, стрелка, код выхода — остаётся всегда (принцип «никаких молчаливых сюрпризов»), как и вскрытие,
+потому что это данные, а не поучения. `--quiet` по-прежнему значит «без советов». Делается в обоих движках вместе с
+подсказками, на вехе 4. Длинные флаги — через два дефиса, как все флаги QUEEN. (2) Когда Weathergirl станет
+отдельным файлом сборки (мост к C, `используй окно`), её файлы будут называться **`libq_weathergirl`**
+(`libq_weathergirl.a` / `.so`), по соглашению `lib*`: кто ищет «стандартную библиотеку», найдёт её по имени, а не
+будет гадать, что Weathergirl — это и есть stdlib. До тех пор она остаётся `king/src/weathergirl.c` внутри одного бинарника.
