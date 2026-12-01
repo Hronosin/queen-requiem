@@ -1,0 +1,8 @@
+💀 Error — no_mentor.qn, line 3
+  3 │ say total / 0
+                ^
+  Division by zero. Not even the Queen can do that.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     total = 10
+[exit 1]

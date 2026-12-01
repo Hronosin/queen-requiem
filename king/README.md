@@ -24,12 +24,14 @@ It is "done" when it passes every golden test in `../tests` byte for byte. Until
    Python's Mersenne Twister so that seeded `random` gives the same numbers). `king file.qn` runs programs:
    variables, conditions, loops, functions and closures, recursion, lists, dictionaries, texts in any script,
    `ask`, `inspect`, `use`, with the same output, the same error reports and the same autopsies.
-4. Teacher errors, the rest: "did you mean ...?" hints (difflib), advice notes, the last texts that still live
-   in code move to the catalog.
+4. ✅ **Teacher errors, the rest** — `src/difflib.c`, a port of Python's `difflib.get_close_matches`
+   (SequenceMatcher with its "popular element" rule), so "did you mean ...?" suggests the same name or key;
+   `--no-mentor` (D-036) in both engines; the magnifying glass, the REPL greeting, the CLI help and the advice
+   heading moved from code to `../lang/messages.*` (section `[inspect]`), and `king` reads them from there too.
 5. Plans, rules, classes, files → every golden test passes, then KING v1 becomes the default.
 
 Until milestone 5, `king` refuses programs with plans, rules, classes or `use files` (exit code 2) instead of
-running them half-way.
+running them half-way. The interactive mode (REPL) also arrives in milestone 5.
 
 ## Testing
 
@@ -49,11 +51,15 @@ thousands of randomly broken versions of them (deleted characters, stray quotes 
 Arabic digits, invisible characters, `İ` and the Kelvin sign…): parse trees, error reports and exit codes must be
 byte-for-byte identical (D-033).
 
+`tests/diff_difflib.py` checks the "did you mean" port against Python's own difflib on random names, typos,
+several scripts and long words (where difflib starts ignoring "popular" letters).
+
 `tests/diff_run.py` runs programs in both engines and compares everything they print and their exit codes: every
 test and example program (in a fresh copy of its folder), thousands of **generated** programs (numbers small,
 huge and fractional; texts in Latin, Cyrillic, CJK, emoji; lists, dictionaries, closures, recursion up to and past
 the depth limit, every loop, Weathergirl functions with good and bad arguments, `ask`, seeded `random`; English
-and Russian programs, read in both message languages) and **mutants** of the real programs (another operator,
+and Russian programs, read in both message languages, with and without `--no-mentor`, with typos in names and
+keys so the "did you mean" hints are compared too) and **mutants** of the real programs (another operator,
 number or word, a line dropped or doubled). `king/tests/programs/` holds hand-written stress programs for the
 edges (64-bit overflow, exact decimal expansions in `inspect`, dictionary key identity, cycles, the path to death).
 With `--gc-stress` Episode X collects at *every* statement: under AddressSanitizer an object freed while still in

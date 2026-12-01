@@ -1,0 +1,3 @@
+# D-036: --no-mentor keeps the error and the autopsy, drops the hints
+let total = 10
+say total / 0

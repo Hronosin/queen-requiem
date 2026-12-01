@@ -198,7 +198,13 @@ rule_line = правило {n} (строка {line}): {WHEN} {cond} — сраб
 more_vars = ... и ещё {n}
 cli_file_missing = 💀 Файл не найден: {path}
 cli_file_not_utf8 = 💀 Файл {path} не в кодировке UTF-8.
-
+advice = 🤔 Совет королевы
+on_short = вкл
+off_short = выкл
+value_root = значение
+repl_hello = 👑 Queen Requiem. Пиши команды. Выход — «выход» или Ctrl+D.
+repl_block =    Блок (после ':') заканчивается пустой строкой.
+usage = 👑 Queen Requiem v{v} — движок KING, библиотека Weathergirl\n\n  queen                       интерактивный режим (пробовать команды по одной)\n  queen файл.qn               запустить программу\n  queen run файл.qn           то же самое\n  queen show файл.qn --to en  показать программу на другом языке (en / ru)\n  queen check файл.qn [--ast]  только разобрать программу (без запуска); --ast — показать дерево\n  queen test [папка|файл]     прогнать тесты (--update — переписать ожидаемый вывод;\n                              --engine ПУТЬ — прогнать другим движком, например king/build/king)\n  queen version               версия\n\n  --lang en|ru                язык сообщений об ошибках (по умолчанию — язык системы)\n  --quiet                     не показывать советы королевы\n  --без-наставника            без подсказок и советов, только ошибки (или --no-mentor)\n
 [type]
 number = число
 text = текст
@@ -211,3 +217,37 @@ game = партия
 tactic = тактика
 class = класс
 object = объект
+
+[inspect]
+title = 🔍 лупа: {v}
+nothing = ничего — это пустота. Не ноль и не пустой текст, а отсутствие значения.
+bool = тип: {type}. Внутри это просто {bit} — один бит смысла, хотя занимает целый байт.
+int_type = тип: {type} (целое)
+int_binary = в двоичной записи: {bits}
+int_memory = в памяти (8 байт, младший байт первым): {bytes}
+int_big = число больше 64 бит — хранится как длинное, без ограничений
+float_type = тип: {type} (дробное, IEEE 754, 8 байт)
+float_bits = знак | порядок | мантисса: {sign} | {exp} | {mant}
+float_exact = на самом деле в памяти лежит: {exact}
+float_note = (дробные числа хранятся в двоичном виде, поэтому почти всегда чуть-чуть неточны)
+text_type = тип: {type}, символов: {chars}, байт в UTF-8: {bytes}
+char = {ch} → код {code} → байты {bits}
+char_space = пробел
+char_newline = перенос строки
+char_tab = таб
+text_more = ... и ещё {n} символов
+text_empty = пустой текст — ноль символов
+list_type = тип: {type}, элементов: {n}
+item = [{i}] = {v}  ({type})
+more = ... и ещё {n}
+dict_type = тип: {type}, ключей: {n}
+pair = {k} → {v}  ({type})
+object = объект класса {chain}
+field = .{name} = {v}  ({type})
+methods = методы: {list}
+class = класс {chain}
+fields = поля: {list}
+bound = метод {owner}.{name}, привязан к объекту {obj}
+func = твоя функция «{name}», параметры: {params}, команд внутри: {n}
+no_params = нет
+builtin = встроенная функция из Weathergirl

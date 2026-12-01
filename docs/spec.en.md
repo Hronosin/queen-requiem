@@ -807,6 +807,12 @@ to the error stream, prefixed with 🤔) and keeps running. Advice is never an e
 what a program does. It can be silenced with `--quiet` or `QUEEN_QUIET=1`. Currently advice is given
 for class inheritance chains deeper than 3 classes.
 
+### §11.6 No mentor
+
+`--no-mentor` (also `--i-dont-need-a-mentor`, `--без-наставника`, or `QUEEN_NO_MENTOR=1`) is for people who
+know what they're doing: error reports drop their 💡 hints and no advice is printed. Everything else stays —
+what happened, where, the caret, the autopsy and the exit status (D-036).
+
 ---
 
 ## §12 Weathergirl (standard library)
@@ -889,6 +895,7 @@ queen check file.qn [--ast]   only parse the program (--ast prints the parse tre
 queen version | help
 --lang en|ru                  set the message language (QUEEN_LANG works too)
 --quiet                       hide advice (§11.5; QUEEN_QUIET=1 works too)
+--no-mentor                   no hints and no advice, just the errors (§11.6)
 ```
 
 In interactive mode each line is run immediately in one persistent main scope; a line ending

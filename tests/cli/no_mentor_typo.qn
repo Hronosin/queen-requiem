@@ -1,0 +1,3 @@
+# D-036: no "did you mean" either
+let counter = 1
+say countr

@@ -32,7 +32,7 @@ def review_lines(game):
     return lines
 
 
-CHAR_NAMES = {" ": ("пробел", "space"), "\n": ("перенос строки", "newline"), "\t": ("таб", "tab")}
+CHAR_NAMES = {" ": "char_space", "\n": "char_newline", "\t": "char_tab"}
 
 
 def _bits(byte_values):
@@ -43,99 +43,81 @@ def _hex(byte_values):
     return " ".join(format(b, "02x") for b in byte_values)
 
 
+def T(key, **params):
+    """A line of the magnifying glass, from lang/messages.<code> [inspect], in the message language."""
+    return errors.fill(errors.t(errors.CATALOG["inspect"], key), params)
+
+
 def inspect(v):
-    ru = errors.LANG == "ru"
-    L = []
-    title = "🔍 лупа" if ru else "🔍 inspect"
-    L.append(f"{title}: {fmt(v, nested=True)}")
+    L = [T("title", v=fmt(v, nested=True))]
+    add = lambda key, **p: L.append("   " + T(key, **p))
 
     if v is None:
-        L.append("   " + ("ничего — это пустота. Не ноль и не пустой текст, а отсутствие значения."
-                         if ru else "nothing — emptiness. Not zero, not empty text: the absence of a value."))
+        add("nothing")
 
     elif isinstance(v, bool):
-        L.append("   " + (f"тип: {type_name(v)}. Внутри это просто {int(v)} — один бит смысла, хотя занимает целый байт."
-                         if ru else f"type: {type_name(v)}. Inside it's just {int(v)} — one bit of meaning in a whole byte."))
+        add("bool", type=type_name(v), bit=int(v))
 
     elif is_num(v) and isinstance(v, int):
-        L.append("   " + (f"тип: {type_name(v)} (целое)" if ru else f"type: {type_name(v)} (whole)"))
-        L.append("   " + ("в двоичной записи: " if ru else "in binary: ") + format(v, "b"))
+        add("int_type", type=type_name(v))
+        add("int_binary", bits=format(v, "b"))
         if -2**63 <= v < 2**63:
-            raw = v.to_bytes(8, "little", signed=True)
-            L.append("   " + ("в памяти (8 байт, младший байт первым): " if ru
-                              else "in memory (8 bytes, little-endian): ") + _hex(raw))
+            add("int_memory", bytes=_hex(v.to_bytes(8, "little", signed=True)))
         else:
-            L.append("   " + ("число больше 64 бит — хранится как длинное, без ограничений"
-                              if ru else "bigger than 64 bits — stored as an unlimited big number"))
+            add("int_big")
 
     elif is_num(v):
-        raw = struct.pack(">d", v)
-        bits = "".join(format(b, "08b") for b in raw)
-        L.append("   " + (f"тип: {type_name(v)} (дробное, IEEE 754, 8 байт)" if ru
-                          else f"type: {type_name(v)} (fractional, IEEE 754, 8 bytes)"))
-        L.append("   " + ("знак | порядок | мантисса: " if ru else "sign | exponent | mantissa: ")
-                 + f"{bits[0]} | {bits[1:12]} | {bits[12:]}")
+        bits = "".join(format(b, "08b") for b in struct.pack(">d", v))
+        add("float_type", type=type_name(v))
+        add("float_bits", sign=bits[0], exp=bits[1:12], mant=bits[12:])
         exact = str(Decimal(v))
         if exact != repr(v) and "E" not in exact:
-            exact = exact[:30] + ("…" if len(exact) > 30 else "")
-            L.append("   " + (f"на самом деле в памяти лежит: {exact}" if ru else f"what's really stored: {exact}"))
-            L.append("   " + ("(дробные числа хранятся в двоичном виде, поэтому почти всегда чуть-чуть неточны)"
-                              if ru else "(fractions are stored in binary, so they're almost always slightly off)"))
+            add("float_exact", exact=exact[:30] + ("…" if len(exact) > 30 else ""))
+            add("float_note")
 
     elif isinstance(v, str):
-        data = v.encode("utf-8")
-        L.append("   " + (f"тип: {type_name(v)}, символов: {len(v)}, байт в UTF-8: {len(data)}" if ru
-                          else f"type: {type_name(v)}, characters: {len(v)}, UTF-8 bytes: {len(data)}"))
+        add("text_type", type=type_name(v), chars=len(v), bytes=len(v.encode("utf-8")))
         for ch in v[:12]:
-            name = CHAR_NAMES.get(ch)
-            shown = (name[0] if ru else name[1]) if name else f"'{ch}'"
-            b = ch.encode("utf-8")
-            L.append(f"   {shown} → " + ("код" if ru else "code") + f" {ord(ch)} → "
-                     + ("байты" if ru else "bytes") + f" {_bits(b)}")
+            shown = T(CHAR_NAMES[ch]) if ch in CHAR_NAMES else f"'{ch}'"
+            add("char", ch=shown, code=ord(ch), bits=_bits(ch.encode("utf-8")))
         if len(v) > 12:
-            L.append("   " + (f"... и ещё {len(v) - 12} символов" if ru else f"... and {len(v) - 12} more characters"))
+            add("text_more", n=len(v) - 12)
         if not v:
-            L.append("   " + ("пустой текст — ноль символов" if ru else "empty text — zero characters"))
+            add("text_empty")
 
     elif isinstance(v, list):
-        L.append("   " + (f"тип: {type_name(v)}, элементов: {len(v)}" if ru
-                          else f"type: {type_name(v)}, items: {len(v)}"))
+        add("list_type", type=type_name(v), n=len(v))
         for i, x in enumerate(v[:20]):
-            L.append(f"   [{i}] = {fmt(x, nested=True)}  ({type_name(x)})")
+            add("item", i=i, v=fmt(x, nested=True), type=type_name(x))
         if len(v) > 20:
-            L.append("   " + (f"... и ещё {len(v) - 20}" if ru else f"... and {len(v) - 20} more"))
+            add("more", n=len(v) - 20)
 
     elif isinstance(v, dict):
-        L.append("   " + (f"тип: {type_name(v)}, ключей: {len(v)}" if ru else f"type: {type_name(v)}, keys: {len(v)}"))
+        add("dict_type", type=type_name(v), n=len(v))
         for i, (k, x) in enumerate(v.items()):
             if i == 20:
-                L.append("   " + (f"... и ещё {len(v) - 20}" if ru else f"... and {len(v) - 20} more"))
+                add("more", n=len(v) - 20)
                 break
-            L.append(f"   {fmt(k, nested=True)} → {fmt(x, nested=True)}  ({type_name(x)})")
+            add("pair", k=fmt(k, nested=True), v=fmt(x, nested=True), type=type_name(x))
 
     elif isinstance(v, Instance):
-        chain = " ← ".join(c.name for c in v.cls.chain())
-        L.append("   " + (f"объект класса {chain}" if ru else f"object of class {chain}"))
+        add("object", chain=" ← ".join(c.name for c in v.cls.chain()))
         for k, x in v.fields.items():
-            L.append(f"   .{k} = {fmt(x, nested=True)}  ({type_name(x)})")
+            add("field", name=k, v=fmt(x, nested=True), type=type_name(x))
         methods = _methods(v.cls)
         if methods:
-            L.append("   " + ("методы: " if ru else "methods: ") + ", ".join(methods))
+            add("methods", list=", ".join(methods))
 
     elif isinstance(v, ClassV):
-        chain = " ← ".join(c.name for c in v.chain())
-        L.append("   " + (f"класс {chain}" if ru else f"class {chain}"))
-        L.append("   " + ("поля: " if ru else "fields: ") + (", ".join(v.field_names()) or "—"))
-        methods = _methods(v)
-        L.append("   " + ("методы: " if ru else "methods: ") + (", ".join(methods) or "—"))
+        add("class", chain=" ← ".join(c.name for c in v.chain()))
+        add("fields", list=", ".join(v.field_names()) or "—")
+        add("methods", list=", ".join(_methods(v)) or "—")
 
     elif isinstance(v, BoundMethod):
-        L.append("   " + (f"метод {v.owner.name}.{v.func.name}, привязан к объекту {fmt(v.obj, nested=True)}" if ru
-                          else f"method {v.owner.name}.{v.func.name}, bound to {fmt(v.obj, nested=True)}"))
+        add("bound", owner=v.owner.name, name=v.func.name, obj=fmt(v.obj, nested=True))
 
     elif isinstance(v, Func):
-        L.append("   " + (f"твоя функция «{v.name}», параметры: {', '.join(v.params) or 'нет'}, команд внутри: {len(v.body)}"
-                          if ru else f"your function '{v.name}', parameters: {', '.join(v.params) or 'none'}, commands inside: {len(v.body)}"))
+        add("func", name=v.name, params=", ".join(v.params) or T("no_params"), n=len(v.body))
 
     elif isinstance(v, Game):
         L.append("   " + errors.fill(errors.t(errors.UI, "game_title"), {"name": v.name}))
@@ -150,6 +132,6 @@ def inspect(v):
                                          {"n": i, "line": w.node.line, "cond": w.node.cond_text, "fired": w.fired}))
 
     elif isinstance(v, Builtin):
-        L.append("   " + ("встроенная функция из Weathergirl" if ru else "built-in function from Weathergirl"))
+        add("builtin")
 
     return "\n".join(L)

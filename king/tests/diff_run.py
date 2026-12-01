@@ -10,9 +10,7 @@ arguments, `inspect`, `ask`, seeded randomness — in English and in Russian, re
 With --gc-stress the C engine collects garbage at EVERY statement (KING_GC_STRESS=1): under AddressSanitizer
 any object freed while still in use crashes at once instead of hiding.
 
-Milestone 3 leaves one thing out on purpose: "did you mean ...?" hints (they need difflib, milestone 4) are
-removed from the reference's report before comparing. Programs with plans, rules or classes are skipped
-(milestone 5).
+Programs with plans, rules, classes or files are skipped until milestone 5. Some runs add --no-mentor.
 """
 import contextlib
 import io
@@ -32,20 +30,9 @@ ENV = {"LANG": "C", "LC_ALL": "C", "NO_COLOR": "1", "QUEEN_SEED": "42"}
 os.environ.update(ENV)
 os.environ.pop("QUEEN_LANG", None)
 
-from queen_requiem import catalog, cli, errors, weathergirl  # noqa: E402
+from queen_requiem import cli, errors, weathergirl  # noqa: E402
 
 SKIP_EXIT = 2         # king: "can't run this yet" (plans, rules, classes)
-
-
-def _did_you_mean():
-    pats = []
-    for pair in [catalog.CATALOG["hint"]["did_you_mean"]]:
-        for t in pair:
-            pats.append(re.escape("  💡 " + t).replace(re.escape("{s}"), ".*"))
-    return re.compile("^(" + "|".join(pats) + ")$")
-
-
-DYM = _did_you_mean()
 
 
 class Timeout(BaseException):
@@ -56,11 +43,22 @@ def _alarm(signum, frame):
     raise Timeout()
 
 
+def flags(lang):
+    """lang: None, "en", "ru", or "ru-nomentor" / "en-nomentor" / "nomentor" """
+    f = []
+    if lang and lang.split("-")[0] in ("en", "ru"):
+        f += ["--lang", lang.split("-")[0]]
+    if lang and "nomentor" in lang:
+        f.append("--no-mentor")
+    return f
+
+
 def reference(path, stdin, lang):
     weathergirl._random.seed(42)
     errors._noted.clear()
+    errors.NO_MENTOR = False
     out, err = io.StringIO(), io.StringIO()
-    args = (["--lang", lang] if lang else []) + ["run", path]
+    args = flags(lang) + ["run", path]
     old_stdin = sys.stdin
     sys.stdin = io.StringIO(stdin)
     signal.signal(signal.SIGALRM, _alarm)
@@ -73,15 +71,14 @@ def reference(path, stdin, lang):
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         sys.stdin = old_stdin
-    e = "\n".join(line for line in err.getvalue().split("\n") if not DYM.match(line))
-    return out.getvalue().encode("utf-8"), e.encode("utf-8"), code
+    return out.getvalue().encode("utf-8"), err.getvalue().encode("utf-8"), code
 
 
 GC_STRESS = False     # --gc-stress: Episode X collects at every statement
 
 
 def king(binary, path, stdin, lang):
-    args = [binary] + (["--lang", lang] if lang else []) + ["run", path]
+    args = [binary] + flags(lang) + ["run", path]
     env = dict(os.environ, **ENV)
     if GC_STRESS:
         env["KING_GC_STRESS"] = "1"
@@ -398,7 +395,34 @@ class Gen:
             prompt = "" if r.random() < 0.3 else " " + self.expr(r.choice(["text", "num"]), 3)
             self.emit(f"{self.kw('let')} {name} = {self.kw('ask')}{prompt}")
             self.vars[name] = "text"
-        elif k == 17 and r.random() < 0.2:
+        elif k == 17 and r.random() < 0.5 and self.vars:
+            # a typo: the report suggests the right name ("did you mean")
+            name = r.choice(list(self.vars))
+            bad = list(name)
+            i = r.randrange(len(bad))
+            op = r.randrange(3)
+            if op == 0 and len(bad) > 1:
+                del bad[i]
+            elif op == 1:
+                bad.insert(i, r.choice("xeoёеа_"))
+            else:
+                bad[i] = r.choice("xeoёеа")
+            bad = "".join(bad)
+            if bad[0].isdigit():
+                bad = "q" + bad
+            c = r.randrange(4)
+            dct = self.var_of("dict")
+            if c == 0:
+                self.emit(f"{self.kw('say')} {bad}")
+            elif c == 1:
+                self.emit(f"{bad} = 1")
+            elif c == 2 and dct:
+                self.emit(f'{self.kw("say")} {dct}["{r.choice(["nmae", "hP", "gld", "name ", "ёж", "x  y"])}"]')
+            elif dct:
+                self.emit(f"{dct}.{r.choice(['nmae', 'hp2', 'gold_', 'naem'])} = 1")
+            else:
+                self.emit(f"{self.kw('say')} {r.choice(['lenght', 'lengt', 'длна', 'sum_', 'rnage', 'raed'])}(1)")
+        elif k == 18 and r.random() < 0.2:
             self.emit(f"{self.kw('use')} {r.choice(['text', 'math', 'random', 'текст', 'window', 'нечто'])}")
         else:
             self.emit(f"{self.kw('say')} {self.expr(r.choice(TYPES))}")
@@ -536,7 +560,7 @@ def main():
             path = os.path.join(tmp, f"gen{i}.qn")
             with open(path, "w", encoding="utf-8") as f:
                 f.write(src)
-            lang = rng.choice([None, None, "ru", "en"])
+            lang = rng.choice([None, None, "ru", "en", "nomentor", "ru-nomentor"])
             if not compare(binary, path, stdin, lang, f"generated #{i}", stats):
                 failures += 1
                 keep = os.path.join(os.path.dirname(binary), f"failing_run_{i}.qn")

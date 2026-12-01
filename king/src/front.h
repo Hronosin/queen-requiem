@@ -65,6 +65,7 @@ typedef struct { const char *name; const char *value; size_t len; } Param;  /* v
 /* ---------- the two languages of a run (spec §4.5) ---------- */
 extern int g_lang;      /* message language: what the human reads */
 extern int g_display;   /* program language: how the program speaks */
+extern bool g_no_mentor; /* --no-mentor: errors without hints (D-036) */
 int system_lang(void);  /* QUEEN_LANG, then LC_ALL / LC_MESSAGES / LANG; -1 if none / unsupported */
 
 /* fill(template, params) exactly like the reference: str.format_map with keyword words of the program

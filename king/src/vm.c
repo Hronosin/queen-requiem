@@ -373,7 +373,43 @@ static void name_hints(VM *vm, Str name, bool for_assign)
     sb_free(&flat);
     sb_free(&other);
     rt_hints(vm);
+    /* difflib.get_close_matches(name, all names in sight, n=1, cutoff=0.7) */
+    size_t count = 0;
+    for (Scope *s = frame_scope(vm); s; s = s->parent) count += s->n;
+    Str *cands = malloc((count ? count : 1) * sizeof(Str));
+    if (cands) {
+        size_t k = 0;
+        for (Scope *s = frame_scope(vm); s; s = s->parent)
+            for (size_t i = 0; i < s->n; i++) {
+                const char *nm = sym_name(vm, s->vars[i].sym);
+                cands[k++] = (Str){nm, strlen(nm)};
+            }
+        long best = close_match(name.s, name.n, cands, k, 0.7);
+        if (best >= 0) {
+            rt_hint(vm, "did_you_mean");
+            rt_hint_param(vm, "s", cands[best].s, cands[best].n);
+        }
+        free(cands);
+    }
     if (!for_assign) rt_hint(vm, "maybe_new");
+}
+
+/* key_hints: a text key that looks like one of the dictionary's text keys */
+static void key_hints(VM *vm, Value key, Dict *d)
+{
+    rt_hints(vm);
+    if (!is_text(key)) return;
+    Str *cands = malloc((d->live ? d->live : 1) * sizeof(Str));
+    if (!cands) return;
+    size_t k = 0;
+    for (size_t i = 0; i < d->n; i++)
+        if (d->e[i].live && is_text(d->e[i].key)) cands[k++] = (Str){AS_TEXT(d->e[i].key)->s, AS_TEXT(d->e[i].key)->len};
+    long best = close_match(AS_TEXT(key)->s, AS_TEXT(key)->len, cands, k, 0.6);
+    if (best >= 0) {
+        rt_hint(vm, "did_you_mean");
+        rt_hint_param(vm, "s", cands[best].s, cands[best].n);
+    }
+    free(cands);
 }
 
 static bool digit_at(const char *s, size_t n, size_t p, size_t *w)
@@ -627,12 +663,13 @@ static Value item_at(VM *vm, Value obj, int64_t i)
     return text_char_at(vm, t, i < 0 ? (size_t)(i + (int64_t)t->nchars) : (size_t)i);
 }
 
-/* key_hints (difflib, milestone 4) + the given hint */
-static void key_missing(VM *vm, Value key, const Node *at, const char *hint)
+/* key_missing: key_hints + the "check first" hint */
+static _Noreturn void key_missing(VM *vm, Value key, Dict *d, const Node *at)
 {
     rt_begin(vm, "key_missing", at);
     rt_param_val(vm, "k", key, true);
-    rt_hint(vm, hint);
+    key_hints(vm, key, d);
+    rt_hint(vm, "key_missing");
     rt_throw(vm);
 }
 
@@ -899,7 +936,7 @@ static void run(VM *vm)
                     rt_throw(vm);
                 }
                 DictEntry *e = dict_find(vm, AS_DICT(obj), idx);
-                if (!e) key_missing(vm, idx, at, "key_missing");
+                if (!e) key_missing(vm, idx, AS_DICT(obj), at);
                 r = e->val;
             } else {
                 r = item_at(vm, obj, check_index(vm, obj, idx, at));
@@ -913,7 +950,7 @@ static void run(VM *vm)
             Value obj = need_dict(vm, PEEK(0), at);
             Value key = text_new(vm, at->s1.s, at->s1.n);
             DictEntry *e = dict_find(vm, AS_DICT(obj), key);
-            if (!e) key_missing(vm, key, at, "key_missing");
+            if (!e) key_missing(vm, key, AS_DICT(obj), at);
             vm->sp--;
             push(vm, e->val);
             break;
@@ -930,7 +967,7 @@ static void run(VM *vm)
                     rt_param_cstr(vm, "type", type_name(key));
                     rt_throw(vm);
                 }
-                if (compound && !dict_find(vm, AS_DICT(obj), key)) key_missing(vm, key, at->n2, "key_missing");
+                if (compound && !dict_find(vm, AS_DICT(obj), key)) key_missing(vm, key, AS_DICT(obj), at->n2);
             } else {
                 PEEK(0) = v_int(check_index(vm, obj, key, at));
             }
@@ -945,6 +982,7 @@ static void run(VM *vm)
                 rt_param(vm, "name", at->s1.s, at->s1.n);
                 if (at->n1->kind == N_NAME) rt_param(vm, "obj", at->n1->s1.s, at->n1->s1.n);
                 else rt_param_cstr(vm, "obj", "…");
+                key_hints(vm, key, AS_DICT(obj));
                 rt_hint(vm, "dot_new_key");
                 rt_throw(vm);
             }

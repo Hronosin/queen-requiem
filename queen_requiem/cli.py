@@ -10,37 +10,6 @@ from .translate import translate
 
 VERSION = "0.7.0"
 
-USAGE_RU = """👑 Queen Requiem v{v} — движок KING, библиотека Weathergirl
-
-  queen                       интерактивный режим (пробовать команды по одной)
-  queen файл.qn               запустить программу
-  queen run файл.qn           то же самое
-  queen show файл.qn --to en  показать программу на другом языке (en / ru)
-  queen check файл.qn [--ast]  только разобрать программу (без запуска); --ast — показать дерево
-  queen test [папка|файл]     прогнать тесты (--update — переписать ожидаемый вывод;
-                              --engine ПУТЬ — прогнать другим движком, например king/build/king)
-  queen version               версия
-
-  --lang en|ru                язык сообщений об ошибках (по умолчанию — язык системы)
-  --quiet                     не показывать советы королевы
-"""
-
-USAGE_EN = """👑 Queen Requiem v{v} — KING engine, Weathergirl stdlib
-
-  queen                       interactive mode (try commands one by one)
-  queen file.qn               run a program
-  queen run file.qn           same thing
-  queen show file.qn --to ru  show a program in another language (en / ru)
-  queen check file.qn [--ast] only parse the program (don't run it); --ast prints the tree
-  queen test [dir|file]       run the tests (--update rewrites expected output;
-                              --engine PATH runs them with another engine, e.g. king/build/king)
-  queen version               version
-
-  --lang en|ru                language of error messages (default: the system language)
-  --quiet                     hide the Queen's advice notes
-"""
-
-
 def _read(path):
     try:
         with open(path, encoding="utf-8") as f:
@@ -71,11 +40,10 @@ def repl(lang):
         import readline  # noqa: F401  (arrow keys and history)
     except ImportError:
         pass
-    ru = lang != "en"
-    print("👑 Queen Requiem. " + ("Пиши команды. Выход — «выход» или Ctrl+D." if ru
-                                              else "Type commands. Quit with 'exit' or Ctrl+D."))
-    print("   " + ("Блок (после ':') заканчивается пустой строкой." if ru
-                   else "A block (after ':') ends with an empty line."))
+    saved, errors.LANG = errors.LANG, ("en" if lang == "en" else "ru")
+    print(errors.t(errors.UI, "repl_hello"))
+    print(errors.t(errors.UI, "repl_block"))
+    errors.LANG = saved
     scope, ctx = make_global_scope(), Ctx(repl=True)
     while True:
         try:
@@ -109,6 +77,12 @@ def main(argv):
         errors.QUIET = True
     if os.environ.get("QUEEN_QUIET"):
         errors.QUIET = True
+    for flag in ("--no-mentor", "--i-dont-need-a-mentor", "--без-наставника"):
+        while flag in args:
+            args.remove(flag)
+            errors.NO_MENTOR = True
+    if os.environ.get("QUEEN_NO_MENTOR"):
+        errors.NO_MENTOR = True
     to = _take_flag(args, "--to")
     errors.LANG = lang or system_lang() or "en"     # until a program tells us more
 
@@ -117,7 +91,9 @@ def main(argv):
 
     cmd = args[0]
     if cmd in ("help", "-h", "--help", "помощь"):
-        print((USAGE_EN if lang == "en" else USAGE_RU).format(v=VERSION))
+        saved, errors.LANG = errors.LANG, ("en" if lang == "en" else "ru")
+        print(errors.t(errors.UI, "usage").format(v=VERSION))
+        errors.LANG = saved
         return 0
     if cmd == "test":
         from .tester import main as test_main

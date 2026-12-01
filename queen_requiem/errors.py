@@ -33,6 +33,7 @@ class QueenError(Exception):
 from .catalog import CATALOG  # noqa: E402
 
 MSG = CATALOG["msg"]
+NO_MENTOR = False   # --no-mentor: no hints and no advice, just the errors (D-036)
 HINT = CATALOG["hint"]
 NOTES = CATALOG["note"]
 UI = CATALOG["ui"]
@@ -78,10 +79,10 @@ _noted = set()
 
 def note(key, line, **params):
     """Advice, not an error: the Queen grumbles once and lets you carry on."""
-    if QUIET or (key, line) in _noted:
+    if QUIET or NO_MENTOR or (key, line) in _noted:
         return
     _noted.add((key, line))
-    head = "🤔 Совет королевы" if LANG == "ru" else "🤔 The Queen's advice"
+    head = t(UI, "advice")
     where = f" ({t(UI, 'line')} {line})" if line else ""
     color = sys.stderr.isatty() and not os.environ.get("NO_COLOR")
     print(_color("35", f"{head}{where}: " + fill(t(NOTES, key), params), color), file=sys.stderr, flush=True)
@@ -128,6 +129,8 @@ def render(err, source, filename, color=None):
     hints = err.hints
     if hints is None:
         hints = [(err.key, {})] if err.key in HINT else []
+    if NO_MENTOR:                   # the error stays, the teacher goes quiet (D-036)
+        hints = []
     for hkey, hp in hints:
         params = dict(err.params)
         params.update(hp)

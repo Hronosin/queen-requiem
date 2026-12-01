@@ -385,7 +385,7 @@ def _save(a, node, fname):
     full = _path(a, node, fname)
     from . import errors as _errors
     arg = node.args[1] if len(node.args) > 1 else None
-    root = arg.name if arg is not None and arg.kind == "Name" else ("значение" if _errors.LANG == "ru" else "value")
+    root = arg.name if arg is not None and arg.kind == "Name" else _errors.t(_errors.UI, "value_root")
     data = _to_json(a[1], root, node)
     text = _json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     with _open(full, "w", node, a[0]) as f:

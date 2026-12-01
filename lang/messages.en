@@ -198,7 +198,13 @@ rule_line = rule {n} (line {line}): {WHEN} {cond} — fired {fired} time(s)
 more_vars = ... and {n} more
 cli_file_missing = 💀 File not found: {path}
 cli_file_not_utf8 = 💀 File {path} is not UTF-8.
-
+advice = 🤔 The Queen's advice
+on_short = on
+off_short = off
+value_root = value
+repl_hello = 👑 Queen Requiem. Type commands. Quit with 'exit' or Ctrl+D.
+repl_block =    A block (after ':') ends with an empty line.
+usage = 👑 Queen Requiem v{v} — KING engine, Weathergirl stdlib\n\n  queen                       interactive mode (try commands one by one)\n  queen file.qn               run a program\n  queen run file.qn           same thing\n  queen show file.qn --to ru  show a program in another language (en / ru)\n  queen check file.qn [--ast] only parse the program (don't run it); --ast prints the tree\n  queen test [dir|file]       run the tests (--update rewrites expected output;\n                              --engine PATH runs them with another engine, e.g. king/build/king)\n  queen version               version\n\n  --lang en|ru                language of error messages (default: the system language)\n  --quiet                     hide the Queen's advice notes\n  --no-mentor                 no hints and no advice, just the errors (also --i-dont-need-a-mentor)\n
 [type]
 number = number
 text = text
@@ -211,3 +217,37 @@ game = game
 tactic = tactic
 class = class
 object = object
+
+[inspect]
+title = 🔍 inspect: {v}
+nothing = nothing — emptiness. Not zero, not empty text: the absence of a value.
+bool = type: {type}. Inside it's just {bit} — one bit of meaning in a whole byte.
+int_type = type: {type} (whole)
+int_binary = in binary: {bits}
+int_memory = in memory (8 bytes, little-endian): {bytes}
+int_big = bigger than 64 bits — stored as an unlimited big number
+float_type = type: {type} (fractional, IEEE 754, 8 bytes)
+float_bits = sign | exponent | mantissa: {sign} | {exp} | {mant}
+float_exact = what's really stored: {exact}
+float_note = (fractions are stored in binary, so they're almost always slightly off)
+text_type = type: {type}, characters: {chars}, UTF-8 bytes: {bytes}
+char = {ch} → code {code} → bytes {bits}
+char_space = space
+char_newline = newline
+char_tab = tab
+text_more = ... and {n} more characters
+text_empty = empty text — zero characters
+list_type = type: {type}, items: {n}
+item = [{i}] = {v}  ({type})
+more = ... and {n} more
+dict_type = type: {type}, keys: {n}
+pair = {k} → {v}  ({type})
+object = object of class {chain}
+field = .{name} = {v}  ({type})
+methods = methods: {list}
+class = class {chain}
+fields = fields: {list}
+bound = method {owner}.{name}, bound to {obj}
+func = your function '{name}', parameters: {params}, commands inside: {n}
+no_params = none
+builtin = built-in function from Weathergirl

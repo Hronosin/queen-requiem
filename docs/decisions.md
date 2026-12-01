@@ -543,3 +543,26 @@ JDK/JRE и мучения с `JAVA_HOME`/`CLASSPATH` — для запуска �
 папкой `lang/` (KING уже находит `lang/` относительно себя), один `bin/` в `PATH`, никаких переменных окружения,
 удаление = удалить папку. Несколько версий рядом (`qrdk use 1.2`) — потом, если когда-нибудь понадобится. Первая
 форма: архив + маленький скрипт установки для Linux (сначала Fedora).
+
+### D-038 — KING v1, milestone 4: the teacher, complete · KING v1, веха 4: учитель целиком (2026-12-01)
+
+**EN.** "Did you mean ...?" in the C engine is a port of Python's `difflib.get_close_matches` (`king/src/difflib.c`):
+SequenceMatcher's longest-match rule (earliest in the first text, then in the second), its quick upper bounds,
+and the "popular element" rule for texts of 200+ characters — because the reference chooses suggestions with it,
+and a different but "also reasonable" suggestion would still be a difference. Checked on 120,000 random cases against
+Python's own difflib (typos, Cyrillic, emoji, long words): all agree. D-036's `--no-mentor` is built in both
+engines (§11.6): no hints, no advice, the error and the autopsy stay. Every text the magnifying glass prints, the
+REPL greeting, the CLI help, the advice heading and the short on/off of tactics moved from Python code to
+`lang/messages.*` (new section `[inspect]`); the C engine reads the same lines. Golden tests: unchanged by the move
+(176/176 with three new `--no-mentor` tests); with the C engine every error test passes (64/64). `diff_run.py` now
+compares full reports, hints included, and its generator makes typos on purpose: 0 differences.
+**RU.** «Может, ты имел в виду…» в движке на C — перенос питоновского `difflib.get_close_matches`
+(`king/src/difflib.c`): правило самого длинного совпадения (раньше всего в первом тексте, потом во втором), быстрые
+верхние оценки и правило «популярных элементов» для текстов от 200 символов — потому что эталон выбирает подсказки
+именно им, а другая, «тоже разумная» подсказка всё равно была бы различием. Проверено на 120 000 случайных примеров
+против самого difflib (опечатки, кириллица, эмодзи, длинные слова): совпадают все. `--без-наставника` из D-036
+сделан в обоих движках (§11.6): ни подсказок, ни советов, ошибка и вскрытие остаются. Все тексты лупы, приветствие
+интерактивного режима, справка командной строки, заголовок совета и короткие вкл/выкл у тактик переехали из кода
+на Python в `lang/messages.*` (новая секция `[inspect]`); движок на C читает те же строки. Эталонные тесты переезд не
+изменил (176/176 с тремя новыми тестами на `--без-наставника`); движком на C проходят все тесты ошибок (64/64).
+`diff_run.py` теперь сравнивает отчёты целиком, с подсказками, а его генератор нарочно делает опечатки: 0 различий.

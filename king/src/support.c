@@ -387,6 +387,7 @@ const char *catalog_get(const char *section, const char *key, int lang)
 
 int g_lang = LANG_EN;
 int g_display = LANG_EN;
+bool g_no_mentor;
 
 static int lang_index(const char *code2)
 {
@@ -555,7 +556,9 @@ void render_error(StrBuf *out, const QError *e, const char *src, size_t n, const
 
     if (e->details) sb_append_cstr(out, e->details);
 
-    if (e->hints_set) {
+    if (g_no_mentor) {
+        /* the error stays, the teacher goes quiet (D-036) */
+    } else if (e->hints_set) {
         for (int h = 0; h < e->nhints; h++) {          /* params = dict(err.params); params.update(hint params) */
             Param merged[2 * MAX_PARAMS];
             int nm = 0;

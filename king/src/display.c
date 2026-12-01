@@ -203,8 +203,6 @@ bool deep_eq(VM *vm, Value a, Value b) { return eq_rec(vm, a, b, NULL, 0); }
 
 /* ====================================================================== inspect (identity.py) */
 
-static void line(StrBuf *out) { sb_append_cstr(out, "\n   "); }
-
 static void append_bits(StrBuf *out, const unsigned char *b, size_t n)
 {
     for (size_t i = 0; i < n; i++) {
@@ -279,47 +277,61 @@ static void exact_decimal(VM *vm, double d, StrBuf *out, bool *sci)
     sb_free(&digits);
 }
 
+/* One line of the magnifying glass: "\n   " + the [inspect] text of the message language, filled in.
+ * Parameters are pairs of name and C text. */
+#define INS_MAX 4
+static void ins(StrBuf *out, const char *key, int np, const char *const *names, StrBuf *vals)
+{
+    Param p[INS_MAX];
+    for (int i = 0; i < np; i++) p[i] = (Param){names[i], sb_cstr(&vals[i]), vals[i].len};
+    sb_append_cstr(out, "\n   ");
+    const char *t = catalog_get("inspect", key, g_lang);
+    fill(out, t ? t : key, p, np);
+}
+
 void inspect_value(VM *vm, StrBuf *out, Value v)
 {
-    bool ru = g_lang == LANG_RU;
-    sb_append_cstr(out, ru ? "🔍 лупа: " : "🔍 inspect: ");
-    fmt_value(vm, out, v, true);
+    StrBuf val[INS_MAX];
+    for (int i = 0; i < INS_MAX; i++) sb_init(&val[i]);
+#define RESET() do { for (int i_ = 0; i_ < INS_MAX; i_++) sb_clear(&val[i_]); } while (0)
+#define LINE(key, ...) do { const char *const nm_[] = {__VA_ARGS__}; \
+        ins(out, key, (int)(sizeof nm_ / sizeof nm_[0]), nm_, val); RESET(); } while (0)
+#define LINE0(key) do { ins(out, key, 0, NULL, val); } while (0)
 
+    fmt_value(vm, &val[0], v, true);
+    {
+        Param p = {"v", sb_cstr(&val[0]), val[0].len};
+        const char *t = catalog_get("inspect", "title", g_lang);
+        fill(out, t ? t : "{v}", &p, 1);
+        RESET();
+    }
     if (v.tag == V_NOTHING) {
-        line(out);
-        sb_append_cstr(out, ru ? "ничего — это пустота. Не ноль и не пустой текст, а отсутствие значения."
-                               : "nothing — emptiness. Not zero, not empty text: the absence of a value.");
+        LINE0("nothing");
     } else if (v.tag == V_BOOL) {
-        line(out);
-        if (ru) appendf(out, "тип: %s. Внутри это просто %d — один бит смысла, хотя занимает целый байт.", type_name(v), v.as.b);
-        else appendf(out, "type: %s. Inside it's just %d — one bit of meaning in a whole byte.", type_name(v), v.as.b);
+        sb_append_cstr(&val[0], type_name(v));
+        sb_append_char(&val[1], v.as.b ? '1' : '0');
+        LINE("bool", "type", "bit");
     } else if (is_int(v)) {
-        line(out);
-        appendf(out, ru ? "тип: %s (целое)" : "type: %s (whole)", type_name(v));
-        line(out);
-        sb_append_cstr(out, ru ? "в двоичной записи: " : "in binary: ");
-        int_binary(vm, v, out);
-        line(out);
+        sb_append_cstr(&val[0], type_name(v));
+        LINE("int_type", "type");
+        int_binary(vm, v, &val[0]);
+        LINE("int_binary", "bits");
         if (v.tag == V_INT) {
-            sb_append_cstr(out, ru ? "в памяти (8 байт, младший байт первым): " : "in memory (8 bytes, little-endian): ");
             uint64_t u = (uint64_t)v.as.i;
-            for (int i = 0; i < 8; i++) appendf(out, i ? " %02x" : "%02x", (unsigned)((u >> (8 * i)) & 0xff));
+            for (int i = 0; i < 8; i++) appendf(&val[0], i ? " %02x" : "%02x", (unsigned)((u >> (8 * i)) & 0xff));
+            LINE("int_memory", "bytes");
         } else {
-            sb_append_cstr(out, ru ? "число больше 64 бит — хранится как длинное, без ограничений"
-                                   : "bigger than 64 bits — stored as an unlimited big number");
+            LINE0("int_big");
         }
     } else if (v.tag == V_FLOAT) {
         double d = v.as.f;
         uint64_t bits;
         memcpy(&bits, &d, sizeof bits);
-        line(out);
-        appendf(out, ru ? "тип: %s (дробное, IEEE 754, 8 байт)" : "type: %s (fractional, IEEE 754, 8 bytes)", type_name(v));
-        line(out);
-        sb_append_cstr(out, ru ? "знак | порядок | мантисса: " : "sign | exponent | mantissa: ");
-        for (int k = 63; k >= 0; k--) {
-            sb_append_char(out, (char)('0' + ((bits >> k) & 1)));
-            if (k == 63 || k == 52) sb_append_cstr(out, " | ");
-        }
+        sb_append_cstr(&val[0], type_name(v));
+        LINE("float_type", "type");
+        for (int k = 63; k >= 0; k--)
+            sb_append_char(&val[k == 63 ? 0 : k >= 52 ? 1 : 2], (char)('0' + ((bits >> k) & 1)));
+        LINE("float_bits", "sign", "exp", "mant");
         StrBuf exact, rep;
         sb_init(&exact);
         sb_init(&rep);
@@ -328,96 +340,76 @@ void inspect_value(VM *vm, StrBuf *out, Value v)
         fmt_double_repr(d, &rep);
         bool differ = exact.len != rep.len || memcmp(sb_cstr(&exact), sb_cstr(&rep), exact.len) != 0;
         if (differ && !sci) {
-            line(out);
-            sb_append_cstr(out, ru ? "на самом деле в памяти лежит: " : "what's really stored: ");
-            sb_append(out, exact.data, exact.len > 30 ? 30 : exact.len);
-            if (exact.len > 30) sb_append_cstr(out, "…");
-            line(out);
-            sb_append_cstr(out, ru ? "(дробные числа хранятся в двоичном виде, поэтому почти всегда чуть-чуть неточны)"
-                                   : "(fractions are stored in binary, so they're almost always slightly off)");
+            sb_append(&val[0], exact.data, exact.len > 30 ? 30 : exact.len);
+            if (exact.len > 30) sb_append_cstr(&val[0], "…");
+            LINE("float_exact", "exact");
+            LINE0("float_note");
         }
         sb_free(&exact);
         sb_free(&rep);
     } else if (is_text(v)) {
         Text *t = AS_TEXT(v);
-        line(out);
-        if (ru) appendf(out, "тип: %s, символов: %zu, байт в UTF-8: %zu", type_name(v), t->nchars, t->len);
-        else appendf(out, "type: %s, characters: %zu, UTF-8 bytes: %zu", type_name(v), t->nchars, t->len);
+        sb_append_cstr(&val[0], type_name(v));
+        appendf(&val[1], "%zu", t->nchars);
+        appendf(&val[2], "%zu", t->len);
+        LINE("text_type", "type", "chars", "bytes");
         size_t off = 0;
         for (size_t i = 0; i < 12 && off < t->len; i++) {
             uint32_t cp;
             int k = utf8_decode(t->s + off, t->len - off, &cp);
             if (k <= 0) break;
-            line(out);
-            if (cp == ' ') sb_append_cstr(out, ru ? "пробел" : "space");
-            else if (cp == '\n') sb_append_cstr(out, ru ? "перенос строки" : "newline");
-            else if (cp == '\t') sb_append_cstr(out, ru ? "таб" : "tab");
-            else { sb_append_char(out, '\''); sb_append(out, t->s + off, (size_t)k); sb_append_char(out, '\''); }
-            appendf(out, " → %s %u → %s ", ru ? "код" : "code", (unsigned)cp, ru ? "байты" : "bytes");
-            append_bits(out, (const unsigned char *)t->s + off, (size_t)k);
+            const char *name = cp == ' ' ? "char_space" : cp == '\n' ? "char_newline" : cp == '\t' ? "char_tab" : NULL;
+            if (name) sb_append_cstr(&val[0], catalog_get("inspect", name, g_lang));
+            else { sb_append_char(&val[0], '\''); sb_append(&val[0], t->s + off, (size_t)k); sb_append_char(&val[0], '\''); }
+            appendf(&val[1], "%u", (unsigned)cp);
+            append_bits(&val[2], (const unsigned char *)t->s + off, (size_t)k);
+            LINE("char", "ch", "code", "bits");
             off += (size_t)k;
         }
-        if (t->nchars > 12) {
-            line(out);
-            if (ru) appendf(out, "... и ещё %zu символов", t->nchars - 12);
-            else appendf(out, "... and %zu more characters", t->nchars - 12);
-        }
-        if (!t->nchars) { line(out); sb_append_cstr(out, ru ? "пустой текст — ноль символов" : "empty text — zero characters"); }
+        if (t->nchars > 12) { appendf(&val[0], "%zu", t->nchars - 12); LINE("text_more", "n"); }
+        if (!t->nchars) LINE0("text_empty");
     } else if (is_list(v)) {
         List *l = AS_LIST(v);
-        line(out);
-        if (ru) appendf(out, "тип: %s, элементов: %zu", type_name(v), l->len);
-        else appendf(out, "type: %s, items: %zu", type_name(v), l->len);
+        sb_append_cstr(&val[0], type_name(v));
+        appendf(&val[1], "%zu", l->len);
+        LINE("list_type", "type", "n");
         for (size_t i = 0; i < l->len && i < 20; i++) {
-            line(out);
-            appendf(out, "[%zu] = ", i);
-            fmt_value(vm, out, l->items[i], true);
-            appendf(out, "  (%s)", type_name(l->items[i]));
+            appendf(&val[0], "%zu", i);
+            fmt_value(vm, &val[1], l->items[i], true);
+            sb_append_cstr(&val[2], type_name(l->items[i]));
+            LINE("item", "i", "v", "type");
         }
-        if (l->len > 20) {
-            line(out);
-            if (ru) appendf(out, "... и ещё %zu", l->len - 20);
-            else appendf(out, "... and %zu more", l->len - 20);
-        }
+        if (l->len > 20) { appendf(&val[0], "%zu", l->len - 20); LINE("more", "n"); }
     } else if (is_dict(v)) {
         Dict *d = AS_DICT(v);
-        line(out);
-        if (ru) appendf(out, "тип: %s, ключей: %zu", type_name(v), d->live);
-        else appendf(out, "type: %s, keys: %zu", type_name(v), d->live);
+        sb_append_cstr(&val[0], type_name(v));
+        appendf(&val[1], "%zu", d->live);
+        LINE("dict_type", "type", "n");
         size_t shown = 0;
         for (size_t i = 0; i < d->n; i++) {
             if (!d->e[i].live) continue;
-            if (shown == 20) {
-                line(out);
-                if (ru) appendf(out, "... и ещё %zu", d->live - 20);
-                else appendf(out, "... and %zu more", d->live - 20);
-                break;
-            }
-            line(out);
-            fmt_value(vm, out, d->e[i].key, true);
-            sb_append_cstr(out, " → ");
-            fmt_value(vm, out, d->e[i].val, true);
-            appendf(out, "  (%s)", type_name(d->e[i].val));
+            if (shown == 20) { appendf(&val[0], "%zu", d->live - 20); LINE("more", "n"); break; }
+            fmt_value(vm, &val[0], d->e[i].key, true);
+            fmt_value(vm, &val[1], d->e[i].val, true);
+            sb_append_cstr(&val[2], type_name(d->e[i].val));
+            LINE("pair", "k", "v", "type");
             shown++;
         }
     } else if (is_obj(v, O_FUNC)) {
         Func *f = (Func *)v.as.o;
-        StrBuf ps;
-        sb_init(&ps);
+        sb_append_cstr(&val[0], sym_name(vm, f->p->name_sym));
         for (int i = 0; i < f->p->nparams; i++) {
-            if (i) sb_append_cstr(&ps, ", ");
-            sb_append_cstr(&ps, sym_name(vm, f->p->params[i]));
+            if (i) sb_append_cstr(&val[1], ", ");
+            sb_append_cstr(&val[1], sym_name(vm, f->p->params[i]));
         }
-        line(out);                              /* names can be long: no fixed-size formatting here */
-        sb_append_cstr(out, ru ? "твоя функция «" : "your function '");
-        sb_append_cstr(out, sym_name(vm, f->p->name_sym));
-        sb_append_cstr(out, ru ? "», параметры: " : "', parameters: ");
-        if (ps.len) sb_append(out, ps.data, ps.len);
-        else sb_append_cstr(out, ru ? "нет" : "none");
-        appendf(out, ru ? ", команд внутри: %zu" : ", commands inside: %zu", f->p->nstmts);
-        sb_free(&ps);
+        if (!f->p->nparams) sb_append_cstr(&val[1], catalog_get("inspect", "no_params", g_lang));
+        appendf(&val[2], "%zu", f->p->nstmts);
+        LINE("func", "name", "params", "n");
     } else if (is_obj(v, O_BUILTIN)) {
-        line(out);
-        sb_append_cstr(out, ru ? "встроенная функция из Weathergirl" : "built-in function from Weathergirl");
+        LINE0("builtin");
     }
+#undef LINE0
+#undef LINE
+#undef RESET
+    for (int i = 0; i < INS_MAX; i++) sb_free(&val[i]);
 }

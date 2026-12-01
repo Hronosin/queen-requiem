@@ -300,6 +300,9 @@ void rt_hint_param(VM *vm, const char *name, const char *s, size_t n);
 _Noreturn void rt_throw(VM *vm);
 _Noreturn void rt_recursion(VM *vm);                   /* "recursion too deep", like Python's RecursionError */
 
+/* ---- "did you mean" (difflib.c): index of difflib.get_close_matches(word, cands, 1, cutoff)[0], or -1 ---- */
+long close_match(const char *word, size_t wn, const Str *cands, size_t ncands, double cutoff);
+
 /* ---- compiler (compile.c) ---- */
 Proto *compile_program(VM *vm, const NodeList *body);
 

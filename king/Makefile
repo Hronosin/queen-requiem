@@ -10,14 +10,15 @@ SRC      = src/base.c src/bigint.c src/numfmt.c
 HDR      = src/base.h src/bigint.h src/numfmt.h
 FRONT    = src/unicode_tables.c src/support.c src/lexer.c src/parser.c src/astdump.c src/main.c
 FRONTH   = src/front.h src/unicode.h
-VMOON    = src/value.c src/num.c src/display.c src/compile.c src/vm.c src/weathergirl.c
+VMOON    = src/value.c src/num.c src/display.c src/compile.c src/vm.c src/weathergirl.c src/difflib.c
 VMOONH   = src/vm.h
 BUILD    = build
 
 .PHONY: test clean
 
-test: $(BUILD)/test_base $(BUILD)/bigcalc $(BUILD)/king
+test: $(BUILD)/test_base $(BUILD)/bigcalc $(BUILD)/closematch $(BUILD)/king
 	$(BUILD)/test_base
+	$(PYTHON) tests/diff_difflib.py $(BUILD)/closematch 20000 2026
 	$(PYTHON) tests/diff_test.py $(BUILD)/bigcalc 6000 2026
 	$(PYTHON) tests/diff_test.py $(BUILD)/bigcalc 6000 1
 	$(PYTHON) tests/diff_check.py $(BUILD)/king
@@ -34,6 +35,9 @@ $(BUILD)/test_base: tests/test_base.c $(SRC) $(HDR) | $(BUILD)
 
 $(BUILD)/bigcalc: tests/bigcalc.c $(SRC) $(HDR) | $(BUILD)
 	$(CC) $(WARN) $(SAN) -o $@ tests/bigcalc.c $(SRC) -lm
+
+$(BUILD)/closematch: tests/closematch.c src/difflib.c src/base.c src/vm.h | $(BUILD)
+	$(CC) $(WARN) $(SAN) -o $@ tests/closematch.c src/difflib.c src/base.c -lm
 
 $(BUILD):
 	mkdir -p $(BUILD)

@@ -284,8 +284,11 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc && na < 255; i++) {
         if (strcmp(argv[i], "--lang") == 0) { if (i + 1 < argc) lang = argv[++i]; continue; }
         if (strcmp(argv[i], "--quiet") == 0) continue;
+        if (!strcmp(argv[i], "--no-mentor") || !strcmp(argv[i], "--i-dont-need-a-mentor")
+            || !strcmp(argv[i], "--без-наставника")) { g_no_mentor = true; continue; }
         args[na++] = argv[i];
     }
+    if (getenv("QUEEN_NO_MENTOR") && *getenv("QUEEN_NO_MENTOR")) g_no_mentor = true;
     int flag_lang = lang ? lang_from_flag(lang) : -1;
     int sys = system_lang();
     g_lang = flag_lang >= 0 ? flag_lang : sys >= 0 ? sys : LANG_EN;

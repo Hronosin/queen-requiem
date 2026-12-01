@@ -199,7 +199,8 @@ def fmt(v, nested=False, _depth=0, _seen=None):
     if isinstance(v, BoundMethod):
         return f"<{tn('func', lang)} {v.owner.name}.{v.func.name}({', '.join(v.func.params)})>"
     if isinstance(v, Tactic):
-        state = ("вкл" if v.active else "выкл") if lang == "ru" else ("on" if v.active else "off")
+        pair = CATALOG["ui"]["on_short" if v.active else "off_short"]
+        state = pair[0] if lang == "ru" else pair[1]
         return f"<{tn('tactic', lang)} {v.name}: {state}, {len(v.rules)} × {word_for('when', lang)}>"
     return str(v)
 
