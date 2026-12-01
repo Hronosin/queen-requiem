@@ -1,0 +1,18 @@
+# texts in several scripts
+let t = "Ёжик 😀 日本 abc"
+say length(t), t[0], t[-1], t[5], t[-4]
+say split(t), split(t, " "), split(t, ""), split("a,,b,", ","), split("  lead  trail  "), split("", ",")
+say join(["a", 1, 2.5, true, nothing, [1, "x"], {"k": "v"}], "-"), join([]), join(["x"], ", ")
+say "abc" < "abd", "Я" > "z", "ё" > "я", "" < "a", "a" < "aa", "Z" < "a"
+say "b" in "abc", "" in "abc", "abcd" in "abc", "😀" in t
+say "ab" * 3, 0 * "xy", "x" * 0, ["a"] * 2, 2 * [1, 2]
+say type(t), type(1), type(1.5), type([]), type({}), type(nothing), type(true), type(length)
+say text(nothing), text([nothing, true]), text({"a": nothing})
+let s = ""
+for each i, ch in "Тест":
+    s = s + "{i}:{ch} "
+say s
+inspect t
+inspect ""
+inspect " \n\t"
+inspect "ab"

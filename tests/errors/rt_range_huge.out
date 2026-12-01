@@ -1,0 +1,5 @@
+💀 Error — rt_range_huge.qn, line 2
+  2 │ let r = range(10 ** 30)
+                   ^
+  Out of memory: the value got far too huge.
+[exit 1]

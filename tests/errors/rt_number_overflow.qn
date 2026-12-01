@@ -1,0 +1,2 @@
+# D-034: a text too big for a fraction
+let x = number("9" * 400 + ".5")

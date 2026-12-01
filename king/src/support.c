@@ -233,9 +233,12 @@ static bool load_map(const char *dir, int lang)
     return true;
 }
 
+static StrMap g_aliases;          /* Weathergirl alias -> canonical name (langs.BUILTIN_ALIASES) */
+
 bool maps_load(const char *dir)
 {
     strmap_init(&g_phrases);
+    strmap_init(&g_aliases);
     for (int lang = 0; lang < LANG_COUNT; lang++)
         if (!load_map(dir, lang)) return false;
     for (int lang = 0; lang < LANG_COUNT; lang++) {
@@ -243,7 +246,12 @@ bool maps_load(const char *dir)
             MapEntry *e = &g_maps[lang].data[i];
             bool kw = e->ncanon > 0;
             for (int c = 0; c < e->ncanon; c++) if (!is_keyword(e->canon[c])) kw = false;
-            if (!kw) continue;                   /* Weathergirl names aren't phrases */
+            if (!kw) {                           /* Weathergirl names aren't phrases: they are aliases */
+                for (int a = 0; a < e->nalts; a++)
+                    if (e->ncanon > 0 && !strchr(e->alts[a], ' '))
+                        strmap_set(&g_aliases, e->alts[a], strlen(e->alts[a]), e->canon[0]);
+                continue;
+            }
             for (int a = 0; a < e->nalts; a++) {
                 const char *key = e->alts[a];
                 void *found;
@@ -278,6 +286,22 @@ bool maps_phrase(const char *key, size_t key_len, const char **canon, int *ncano
 }
 
 int maps_max_phrase(void) { return g_max_phrase; }
+
+size_t maps_alias_count(void) { return g_aliases.order_len; }
+
+void maps_alias_at(size_t i, const char **alias, const char **canon)
+{
+    void *v = NULL;
+    *alias = g_aliases.order[i];
+    strmap_get(&g_aliases, *alias, strlen(*alias), &v);
+    *canon = v;
+}
+
+const char *maps_alias_canon(const char *s, size_t n)
+{
+    void *v;
+    return strmap_get(&g_aliases, s, n, &v) ? v : NULL;
+}
 
 const char *maps_word_for(const char *canon, int lang)
 {
@@ -529,14 +553,33 @@ void render_error(StrBuf *out, const QError *e, const char *src, size_t n, const
     if (tmpl) fill(out, tmpl, e->params, e->nparams);
     else sb_append_cstr(out, e->key);
 
-    const char *hint_key = e->hint ? e->hint : e->key;
-    const char *htmpl = catalog_get("hint", hint_key, g_lang);
-    if (htmpl) {
-        sb_clear(&line);
-        sb_append_cstr(&line, "  💡 ");
-        fill(&line, htmpl, e->params, e->nparams);
-        sb_append_char(out, '\n');
-        colored(out, "33", line.data, line.len, color);
+    if (e->details) sb_append_cstr(out, e->details);
+
+    if (e->hints_set) {
+        for (int h = 0; h < e->nhints; h++) {          /* params = dict(err.params); params.update(hint params) */
+            Param merged[2 * MAX_PARAMS];
+            int nm = 0;
+            for (int i = 0; i < e->nparams; i++) merged[nm++] = e->params[i];
+            for (int i = 0; i < e->hints[h].nparams; i++) merged[nm++] = e->hints[h].params[i];
+            const char *htmpl = catalog_get("hint", e->hints[h].key, g_lang);
+            sb_clear(&line);
+            sb_append_cstr(&line, "  💡 ");
+            if (htmpl) fill(&line, htmpl, merged, nm);
+            else sb_append_cstr(&line, e->hints[h].key);
+            sb_append_char(out, '\n');
+            colored(out, "33", line.data, line.len, color);
+        }
+    } else {
+        const char *hint_key = e->hint ? e->hint : e->key;
+        const char *htmpl = catalog_get("hint", hint_key, g_lang);
+        if (htmpl) {
+            sb_clear(&line);
+            sb_append_cstr(&line, "  💡 ");
+            fill(&line, htmpl, e->params, e->nparams);
+            sb_append_char(out, '\n');
+            colored(out, "33", line.data, line.len, color);
+        }
     }
+    if (e->tail) sb_append_cstr(out, e->tail);
     sb_free(&line);
 }

@@ -5,7 +5,7 @@ import os
 import re as _re
 import random as _random
 import time as _time
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Context, Decimal, ROUND_HALF_UP
 
 from .errors import QueenError
 from .langs import BUILTIN_ALIASES
@@ -105,7 +105,12 @@ def _number(a, node, fname):
     if not _re.fullmatch(r"[+-]?\d+([.,]\d+)?", s):
         raise QueenError("not_a_number", node.line, node.col, length=node.length, text=v)
     s = s.replace(",", ".")
-    return float(s) if "." in s else int(s)
+    if "." not in s:
+        return int(s)
+    f = float(s)
+    if f in (float("inf"), float("-inf")):       # 400 digits don't fit a fraction: no silent ∞ (D-034)
+        raise QueenError("number_too_big", node.line, node.col, length=node.length)
+    return f
 
 
 @builtin("text", 1)
@@ -156,9 +161,13 @@ def _range(a, node, fname):
     for i, v in enumerate(a):
         want(node, fname, i + 1, v, is_int(v), "number")
     if len(a) == 1:
-        return list(range(a[0]))              # range(5) -> 0..4, exactly 5 numbers
-    step = 1 if a[1] >= a[0] else -1
-    return list(range(a[0], a[1] + step, step))   # range(1, 5) -> 1..5 inclusive
+        r = range(a[0])                       # range(5) -> 0..4, exactly 5 numbers
+    else:
+        step = 1 if a[1] >= a[0] else -1
+        r = range(a[0], a[1] + step, step)    # range(1, 5) -> 1..5 inclusive
+    if (r.stop - r.start) * r.step > 2 ** 60:     # can never fit in memory (and len() would overflow)
+        raise MemoryError
+    return list(r)
 
 
 @builtin("round", 1, 2)
@@ -168,10 +177,19 @@ def _round(a, node, fname):
     if len(a) == 2:
         want(node, fname, 2, a[1], is_int(a[1]) and a[1] >= 0, "number")
         digits = a[1]
-    # school rounding: 2.5 -> 3, -2.5 -> -3 (not Python's "banker's" 2.5 -> 2)
-    q = Decimal(1).scaleb(-digits)
-    r = Decimal(str(a[0])).quantize(q, rounding=ROUND_HALF_UP)
-    return int(r) if digits == 0 else float(r)
+    x = a[0]
+    if is_int(x):                             # a whole number is already exact (D-034)
+        if digits == 0:
+            return x
+        try:
+            return float(x)
+        except OverflowError:
+            raise QueenError("number_too_big", node.line, node.col, length=node.length)
+    # school rounding of the number AS SHOWN: 2.5 -> 3, -2.5 -> -3 (not Python's "banker's" 2.5 -> 2)
+    d = Decimal(repr(x))
+    if d.as_tuple().exponent < -digits:       # only round when there are digits to drop
+        d = d.quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP, context=Context(prec=1000))
+    return int(d) if digits == 0 else float(d)
 
 
 @builtin("type", 1)
@@ -183,7 +201,11 @@ def _type(a, node, fname):
 @builtin("wait", 1)
 def _wait(a, node, fname):
     want(node, fname, 1, a[0], is_num(a[0]) and a[0] >= 0, "number")
-    _time.sleep(a[0])
+    left = a[0]
+    while left > 86400:                       # the OS can't sleep 10 ** 30 seconds in one go (D-034)
+        _time.sleep(86400)
+        left -= 86400
+    _time.sleep(left)
     return None
 
 
@@ -209,7 +231,11 @@ def _max(a, node, fname):
 @builtin("sum", 1)
 def _sum(a, node, fname):
     want(node, fname, 1, a[0], isinstance(a[0], list) and all(is_num(x) for x in a[0]), "list")
-    return sum(a[0])
+    from .king import binop                   # plain left-to-right `+`, same on every Python (D-034)
+    total = 0
+    for x in a[0]:
+        total = binop("+", total, x, node)
+    return total
 
 
 @builtin("keys", 1)

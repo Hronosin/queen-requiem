@@ -1,0 +1,46 @@
+# functions, closures, recursion
+func make_counter(start):
+    let n = start
+    func step(by):
+        n += by
+        return n
+    return step
+let c1 = make_counter(10)
+let c2 = make_counter(100)
+say c1(1), c1(1), c2(5), c1(0)
+func fib(n):
+    if n < 2: return n
+    return fib(n - 1) + fib(n - 2)
+say fib(20)
+func countdown(n):
+    if n == 0: return "done"
+    return countdown(n - 1)
+say countdown(399)
+let fs = []
+for each i in range(3):
+    func show():
+        return i
+    push(fs, show)
+say fs[0](), fs[2]()
+say fib, make_counter, length, len, c1
+inspect fib
+inspect length
+func noreturn():
+    let x = 1
+say noreturn()
+func shadow(length):
+    return length * 2
+say shadow(21), length("abc")
+let length = 5
+say length
+func uses_outer():
+    return total + 1
+let total = 41
+say uses_outer()
+func even(n):
+    if n == 0: return true
+    return odd(n - 1)
+func odd(n):
+    if n == 0: return false
+    return even(n - 1)
+say even(10), odd(7)

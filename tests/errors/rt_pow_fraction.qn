@@ -1,0 +1,3 @@
+# D-034: no complex numbers
+let x = -8
+say x ** (1 / 3)

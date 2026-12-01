@@ -1,0 +1,7 @@
+# D-034: a function called "builtins" is an ordinary function
+func builtins(x):
+    x = x + 1
+    say x
+    let y = [x]
+    say y[5]
+builtins(1)

@@ -1,0 +1,6 @@
+💀 Error — rt_sum_overflow.qn, line 2
+  2 │ say sum([10.0 ** 308, 10.0 ** 308])
+             ^
+  The result is too big (or undefined) for a fractional number — beyond about 1.8 × 10³⁰⁸.
+  💡 Whole numbers in QUEEN are unlimited: if you can, compute with them (10 ** 400, not 10.0 ** 400).
+[exit 1]

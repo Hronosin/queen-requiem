@@ -1,0 +1,29 @@
+# lists: sharing, copying in loops, cycles, nesting
+let a = [1, 2, 3]
+let b = a
+push(b, 4)
+say a, a == b, [1, 2] == [1, 2.0], [1, [2, [3]]] == [1, [2, [3]]], [] == [], [1] == ["1"]
+for each x in a:
+    push(a, x * 10)
+    if length(a) > 20: break
+say a
+remove(a, 20)
+say a, 40 in a, 99 in a, [2] in [[2]], "x" in ["x", 1]
+a[0] = "first"
+a[-1] += 1
+say a, a[-1], a[length(a) - 1]
+let loop = [1]
+push(loop, loop)
+say loop, loop == loop, length(loop)
+let deep = []
+repeat 105 times:
+    deep = [deep]
+say deep
+let n = [1, 2]
+n = n + n
+n = n * 2
+say n, range(0), range(-3), range(3), range(3, -2), range(5, 5), range(2 ** 63 - 2, 2 ** 63 + 1)
+let many = range(25)
+inspect many
+inspect [1, "a", 2.5, nothing, [1], {}]
+say sum([1, 2.5, 10 ** 20]), sum([]), min(3, 1.5, 2), max(["b", "a", "c"]), min([2, 2.0]), max(1, 1.0)

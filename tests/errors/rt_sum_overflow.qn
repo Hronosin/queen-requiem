@@ -1,0 +1,2 @@
+# D-034: sum is plain +, so it reports overflow too
+say sum([10.0 ** 308, 10.0 ** 308])

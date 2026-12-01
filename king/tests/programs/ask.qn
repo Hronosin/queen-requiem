@@ -1,0 +1,8 @@
+let a = ask "Name?"
+let b = ask 42
+let c = ask "ends with space "
+let d = ask
+let e = ask ["list", 1]
+let f = ask
+say [a, b, c, d, e, f]
+say number(a) + 1

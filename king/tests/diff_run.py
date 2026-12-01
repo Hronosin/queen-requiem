@@ -1,0 +1,555 @@
+#!/usr/bin/env python3
+"""Differential test of VMOON: `king run` must print exactly what the reference prints — output, error report
+(with its autopsy) and exit code — on every test and example program it can run, AND on thousands of
+randomly GENERATED programs: arithmetic on small, huge and fractional numbers, texts in several scripts,
+lists, dictionaries, functions and recursion, every kind of loop, Weathergirl's functions with good and bad
+arguments, `inspect`, `ask`, seeded randomness — in English and in Russian, read in both message languages.
+
+    python3 diff_run.py path/to/king [programs] [seed] [--gc-stress]
+
+With --gc-stress the C engine collects garbage at EVERY statement (KING_GC_STRESS=1): under AddressSanitizer
+any object freed while still in use crashes at once instead of hiding.
+
+Milestone 3 leaves one thing out on purpose: "did you mean ...?" hints (they need difflib, milestone 4) are
+removed from the reference's report before comparing. Programs with plans, rules or classes are skipped
+(milestone 5).
+"""
+import contextlib
+import io
+import os
+import random
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, ROOT)
+
+ENV = {"LANG": "C", "LC_ALL": "C", "NO_COLOR": "1", "QUEEN_SEED": "42"}
+os.environ.update(ENV)
+os.environ.pop("QUEEN_LANG", None)
+
+from queen_requiem import catalog, cli, errors, weathergirl  # noqa: E402
+
+SKIP_EXIT = 2         # king: "can't run this yet" (plans, rules, classes)
+
+
+def _did_you_mean():
+    pats = []
+    for pair in [catalog.CATALOG["hint"]["did_you_mean"]]:
+        for t in pair:
+            pats.append(re.escape("  💡 " + t).replace(re.escape("{s}"), ".*"))
+    return re.compile("^(" + "|".join(pats) + ")$")
+
+
+DYM = _did_you_mean()
+
+
+class Timeout(BaseException):
+    pass
+
+
+def _alarm(signum, frame):
+    raise Timeout()
+
+
+def reference(path, stdin, lang):
+    weathergirl._random.seed(42)
+    errors._noted.clear()
+    out, err = io.StringIO(), io.StringIO()
+    args = (["--lang", lang] if lang else []) + ["run", path]
+    old_stdin = sys.stdin
+    sys.stdin = io.StringIO(stdin)
+    signal.signal(signal.SIGALRM, _alarm)
+    signal.setitimer(signal.ITIMER_REAL, 10)
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main(args)
+    except Timeout:
+        return None
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        sys.stdin = old_stdin
+    e = "\n".join(line for line in err.getvalue().split("\n") if not DYM.match(line))
+    return out.getvalue().encode("utf-8"), e.encode("utf-8"), code
+
+
+GC_STRESS = False     # --gc-stress: Episode X collects at every statement
+
+
+def king(binary, path, stdin, lang):
+    args = [binary] + (["--lang", lang] if lang else []) + ["run", path]
+    env = dict(os.environ, **ENV)
+    if GC_STRESS:
+        env["KING_GC_STRESS"] = "1"
+    try:
+        p = subprocess.run(args, input=stdin.encode("utf-8"), capture_output=True, env=env, timeout=20)
+    except subprocess.TimeoutExpired:
+        return None
+    return p.stdout, p.stderr, p.returncode
+
+
+# ---------------------------------------------------------------------------- the program generator
+
+KW = {
+    "en": {"let": "let", "if": "if", "else": "else", "while": "while", "for": "for each", "in": "in", "not": "not",
+           "and": "and", "or": "or", "true": "true", "false": "false", "nothing": "nothing", "func": "func",
+           "return": "return", "break": "break", "continue": "continue", "say": "say", "ask": "ask",
+           "repeat": "repeat", "times": "times", "inspect": "inspect", "use": "use"},
+    "ru": {"let": "запомни", "if": "если", "else": "иначе", "while": "пока", "for": "для каждого", "in": "в",
+           "not": "не", "and": "и", "or": "или", "true": "правда", "false": "ложь", "nothing": "ничего",
+           "func": "функция", "return": "верни", "break": "хватит", "continue": "дальше", "say": "скажи",
+           "ask": "спроси", "repeat": "повтори", "times": "раз", "inspect": "лупа", "use": "используй"},
+}
+BUILTIN_RU = {"length": "длина", "split": "разрежь", "join": "склей", "number": "число", "text": "текст",
+              "random": "случайное", "push": "добавь", "remove": "убери", "range": "диапазон", "round": "округли",
+              "type": "тип", "min": "минимум", "max": "максимум", "sum": "сумма", "keys": "ключи",
+              "values": "значения", "get": "возьми"}
+TYPES = ["num", "text", "list", "bool", "dict"]
+TEXTS = ["", "a", "hi", "QUEEN", "абоба", "ёлка", "Ёж", "😀", "x y  z", " 12 ", "3,5", "1e5", "nan", "a\\tb",
+         "日本", "٣", "-7", "1_000", "Requiem!", "{{}}", "  ", "١٢.٥"]
+FLOATS = ["0.1", "0.5", "2.5", "3.14", "1.0", "100.0", "0.000123", "123456.789", "2.675", "1.005", "0.3",
+          "9007199254740993.0", "1234567890123456789.0", "0.0"]
+
+
+class Gen:
+    def __init__(self, rng):
+        self.r = rng
+        self.safe = rng.random() < 0.5       # half the programs avoid errors on purpose: they run longer
+        self.lang = "ru" if rng.random() < 0.3 else "en"
+        self.vars = {}            # name -> type
+        self.funcs = []           # (name, nparams)
+        self.lines = []
+        self.indent = 0
+        self.loop = 0
+        self.guard = 0
+        self.inputs = []
+        self.names = 0
+
+    def kw(self, k):
+        return KW[self.lang][k]
+
+    def bi(self, name):
+        if self.lang == "ru" and self.r.random() < 0.7:
+            return BUILTIN_RU.get(name, name)
+        return name
+
+    def emit(self, s):
+        self.lines.append("    " * self.indent + s)
+
+    def new_name(self):
+        self.names += 1
+        base = self.r.choice(["x", "val", "кот", "ёж", "item", "n", "data", "счёт"])
+        return f"{base}{self.names}"
+
+    def var_of(self, t):
+        names = [n for n, vt in self.vars.items() if vt == t]
+        return self.r.choice(names) if names else None
+
+    # ---- expressions
+    def expr(self, t, d=0):
+        r = self.r
+        if not self.safe and r.random() < 0.02:   # the wrong type on purpose: errors must match too
+            t = r.choice(TYPES)
+        if d > 3 or r.random() < 0.25:
+            return self.leaf(t)
+        if t == "num":
+            k = r.randrange(12)
+            if k < 5:
+                op = r.choice(["+", "-", "*", "/", "%", "+", "-", "*"])
+                right = self.expr('num', d + 1)
+                if self.safe and op in "/%":
+                    right = r.choice(["3", "7", "0.5", "2", "1000000007", "(-4)"])
+                return f"({self.expr('num', d + 1)} {op} {right})"
+            if k == 5:
+                if self.safe:
+                    return f"({r.choice(['2', '3', '7', '10', '1.5', '0.1'])} ** {r.choice(['2', '3', '0', '-1', '10', '64', '200'])})"
+                return f"({self.expr('num', d + 1)} ** {r.choice(['2', '3', '0', '-1', '0.5', '10', '64', '200', '-2'])})"
+            if k == 6:
+                return f"-{self.expr('num', d + 1)}"
+            if k == 7:
+                return f"{self.bi('length')}({self.expr(r.choice(['text', 'list', 'dict']), d + 1)})"
+            if k == 8:
+                return f"{self.bi('round')}({self.expr('num', d + 1)}" + (f", {r.randrange(4)})" if r.random() < 0.5 else ")")
+            if k == 9:
+                return f"{self.bi(r.choice(['min', 'max']))}({self.expr('num', d + 1)}, {self.expr('num', d + 1)})"
+            if self.safe:
+                return self.leaf("num")
+            if k == 10:
+                if self.safe:
+                    return f"{self.bi('sum')}([{self.leaf('num')}, {self.leaf('num')}])"
+                return f"{self.bi('sum')}({self.expr('list', d + 1)})"
+            lit = r.choice(["42", "-3,25", "1 000", "0.5", "٣", "x", "12345678901234567890", "+7", "1.", " 5 "])
+            return self.bi("number") + '("' + lit + '")'
+        if t == "text":
+            k = r.randrange(9)
+            if k < 2:
+                return f"({self.expr('text', d + 1)} + {self.expr('text', d + 1)})"
+            if k == 2:
+                return '"' + r.choice(["a", "", "Ж"]) + "{" + self.inner() + "}" + r.choice(["!", "", " x"]) + '"'
+            if k == 3:
+                return f"({self.expr('text', d + 1)} * {r.randrange(4)})"
+            if k == 4:
+                return f"{self.bi('join')}({self.expr('list', d + 1)}" + (f", {self.leaf('text')})" if r.random() < 0.5 else ")")
+            if k == 5:
+                return f"{self.bi('text')}({self.expr(r.choice(TYPES), d + 1)})"
+            if k == 6:
+                return f"{self.bi('type')}({self.expr(r.choice(TYPES + ['nothing']), d + 1)})"
+            if k == 7:
+                if self.safe:
+                    return '"' + r.choice(["abc", "ёжик", "😀!"]) + f'"[{r.randint(-3, 2)}]'
+                return f"{self.expr('text', d + 1)}[{r.randint(-3, 4)}]"
+            if self.safe:
+                return f"{self.bi('random')}([{self.leaf('text')}, {self.leaf('text')}])"
+            return f"{self.bi('random')}({self.expr('list', d + 1)})"
+        if t == "list":
+            k = r.randrange(8)
+            if k < 3:
+                return "[" + ", ".join(self.expr(r.choice(TYPES), d + 1) for _ in range(r.randrange(4))) + "]"
+            if k == 3:
+                return f"({self.expr('list', d + 1)} + {self.expr('list', d + 1)})"
+            if k == 4:
+                return f"{self.bi('range')}({r.randint(-2, 6)}" + (f", {r.randint(-5, 8)})" if r.random() < 0.5 else ")")
+            if k == 5:
+                sep = ', "' + r.choice([" ", "", "a", ","]) + '")' if r.random() < 0.5 else ")"
+                return f"{self.bi('split')}({self.expr('text', d + 1)}" + sep
+            if k == 6:
+                return f"{self.bi(r.choice(['keys', 'values']))}({self.expr('dict', d + 1)})"
+            return f"({self.expr('list', d + 1)} * {r.randrange(3)})"
+        if t == "bool":
+            k = r.randrange(7)
+            if k < 2:
+                a = r.choice(["num", "text", "num"])
+                return f"({self.expr(a, d + 1)} {r.choice(['<', '>', '<=', '>=', '==', '!=', '='])} {self.expr(a, d + 1)})"
+            if k == 2:
+                return f"({self.expr(r.choice(TYPES), d + 1)} == {self.expr(r.choice(TYPES), d + 1)})"
+            if k == 3:
+                box = r.choice(['list', 'text', 'dict'])
+                item = ("text" if box != "list" else r.choice(TYPES)) if self.safe else r.choice(TYPES)
+                return f"({self.expr(item, d + 1)} {self.kw('in')} {self.expr(box, d + 1)})"
+            if k == 4:
+                return f"({self.kw('not')} {self.expr('bool', d + 1)})"
+            return f"({self.expr('bool', d + 1)} {self.kw(r.choice(['and', 'or']))} {self.expr('bool', d + 1)})"
+        if t == "dict":
+            if r.random() < 0.7:
+                items, used = [], set()
+                for _ in range(r.randrange(4)):
+                    key = r.choice(["name", "hp", "gold", '"x y"', "1", "2.0", "1.0", '"ёж"', "-3"])
+                    norm = key.replace(".0", "")
+                    if norm in used and (self.safe or r.random() < 0.8):
+                        continue
+                    used.add(norm)
+                    items.append(f"{key}: {self.expr(r.choice(TYPES), d + 1)}")
+                return "{" + ", ".join(items) + "}"
+            return self.leaf("dict")
+        return self.leaf(t)
+
+    def inner(self):
+        """An expression inside {...} of a text: no quotes, no braces."""
+        r = self.r
+        names = [n for n, t in self.vars.items() if t != "dict"]
+        parts = [r.choice(names) if names and r.random() < 0.6 else str(r.randint(-3, 99)) for _ in range(r.randint(1, 2))]
+        return f" {r.choice(['+', '*', '-'])} ".join(parts) if len(parts) == 2 else parts[0]
+
+    def leaf(self, t):
+        r = self.r
+        if r.random() < 0.5:
+            v = self.var_of(t)
+            if v:
+                return v
+        if t == "num":
+            k = r.randrange(6)
+            if k < 2:
+                return str(r.randint(0, 20))
+            if k == 2:
+                return str(r.choice([10 ** r.randint(15, 60) + r.randint(-5, 5), 2 ** 63, 2 ** 63 - 1, 2 ** 64]))
+            if k == 3:
+                return r.choice(FLOATS)
+            if k == 4:
+                return f"({r.randint(-9, -1)})"
+            return f"{self.bi('random')}({r.randint(-5, 5)}, {r.choice([0, 10, 10 ** 20])})"
+        if t == "text":
+            return '"' + r.choice(TEXTS) + '"'
+        if t == "list":
+            return "[" + ", ".join(str(r.randint(0, 9)) for _ in range(r.randrange(4))) + "]"
+        if t == "bool":
+            return self.kw(r.choice(["true", "false"]))
+        if t == "dict":
+            return '{"a": 1, "b": [2]}'
+        return self.kw("nothing")
+
+    # ---- statements
+    def block(self, n):
+        self.indent += 1
+        for _ in range(n):
+            self.stmt()
+        self.indent -= 1
+
+    def stmt(self, top=False):
+        before = len(self.lines)
+        self.stmt1()
+        if len(self.lines) == before:
+            self.emit(f"{self.kw('say')} {self.expr(self.r.choice(TYPES))}")
+
+    def stmt1(self):
+        r = self.r
+        k = r.randrange(20)
+        if k < 4 or not self.vars:
+            t = r.choice(TYPES)
+            name = self.new_name()
+            self.emit(f"{self.kw('let')} {name} = {self.expr(t)}")
+            self.vars[name] = t
+        elif k < 6:
+            self.emit(f"{self.kw('say')} " + ", ".join(self.expr(r.choice(TYPES)) for _ in range(r.randint(1, 3))))
+        elif k == 6:
+            self.emit(f"{self.kw('inspect')} {self.expr(r.choice(TYPES), 2)}")
+        elif k == 7:
+            name, t = r.choice(list(self.vars.items()))
+            if t == "loop":
+                t = r.choice(TYPES)
+                self.vars[name] = t
+            if t in ("num", "text", "list") and r.random() < 0.5:
+                op = r.choice(["+=", "-=", "*=", "/="]) if t == "num" else "+="
+                self.emit(f"{name} {op} {self.expr(t if op == '+=' else 'num', 2)}")
+            else:
+                self.emit(f"{name} = {self.expr(t, 1)}")
+        elif k == 8:
+            lst = self.var_of("list")
+            if lst and self.safe:
+                v = self.leaf("num")
+                self.emit(f"{self.bi('push')}({lst}, {v})")
+                if r.random() < 0.5:
+                    self.emit(f"{lst}[-1] = {self.expr(r.choice(TYPES), 2)}")
+                else:
+                    self.emit(f"{self.bi('remove')}({lst}, {v})")
+            elif lst:
+                c = r.randrange(4)
+                if c == 0:
+                    self.emit(f"{self.bi('push')}({lst}, {self.expr(r.choice(TYPES), 2)})")
+                elif c == 1:
+                    self.emit(f"{self.bi('remove')}({lst}, {self.expr(r.choice(TYPES), 3)})")
+                elif c == 2:
+                    self.emit(f"{lst}[{r.randint(-3, 3)}] = {self.expr(r.choice(TYPES), 2)}")
+                else:
+                    self.emit(f"{lst}[{r.randint(-2, 2)}] += {self.expr('num', 3)}")
+        elif k == 9:
+            dct = self.var_of("dict")
+            if dct:
+                c = r.randrange(4) if not self.safe else r.choice([0, 0, 2])
+                key = r.choice(['"name"', '"hp"', "1", "1.0", '"zz"'])
+                if c == 0:
+                    self.emit(f"{dct}[{key}] = {self.expr(r.choice(TYPES), 2)}")
+                elif c == 1:
+                    self.emit(f"{dct}.{r.choice(['name', 'hp', 'gold', 'nope'])} = {self.expr(r.choice(TYPES), 2)}")
+                elif c == 2 and self.safe:
+                    self.emit(f"{self.kw('say')} {self.bi('get')}({dct}, {key}, 0), {key} {self.kw('in')} {dct}")
+                elif c == 2:
+                    self.emit(f"{self.kw('say')} {dct}[{key}], {self.bi('get')}({dct}, {key}, 0)")
+                else:
+                    self.emit(f"{self.bi('remove')}({dct}, {key})")
+        elif k == 10 and self.indent < 3:
+            self.emit(f"{self.kw('if')} {self.expr('bool')}:")
+            self.block(r.randint(1, 3))
+            if r.random() < 0.5:
+                self.emit(f"{self.kw('else')}:")
+                self.block(r.randint(1, 2))
+        elif k == 11 and self.indent < 3:
+            var = self.new_name()
+            two = r.random() < 0.3
+            it = self.expr(r.choice(["list", "text", "dict", "list"]), 2)
+            self.emit(f"{self.kw('for')} {var}{', ' + self.new_name() if two else ''} {self.kw('in')} {it}:")
+            self.vars[var] = "num" if two else "loop"     # the item's type is unknown
+            self.loop += 1
+            self.block(r.randint(1, 3))
+            if r.random() < 0.3:
+                self.indent += 1
+                self.emit(f"{self.kw('if')} {self.expr('bool', 2)}: {self.kw(r.choice(['break', 'continue']))}")
+                self.indent -= 1
+            self.loop -= 1
+        elif k == 12 and self.indent < 3:
+            counts = ['0', '1', '2', '3', '2.0'] + ([] if self.safe else ['-1', '1.5', 'true'])
+            self.emit(f"{self.kw('repeat')} {r.choice(counts)} {self.kw('times')}:")
+            self.loop += 1
+            self.block(r.randint(1, 2))
+            self.loop -= 1
+        elif k == 13 and self.indent < 3:
+            self.guard += 1
+            g = f"guard{self.guard}"
+            self.emit(f"{self.kw('let')} {g} = {r.randint(0, 4)}")
+            self.emit(f"{self.kw('while')} {g} > 0:")
+            self.indent += 1
+            self.emit(f"{g} -= 1")
+            self.indent -= 1
+            self.loop += 1
+            self.block(r.randint(1, 2))
+            self.loop -= 1
+        elif k == 14 and self.funcs:
+            name, n = r.choice(self.funcs)
+            args = ", ".join(self.expr(r.choice(TYPES), 2) for _ in range(n if r.random() < 0.95 else n + 1))
+            self.emit(f"{self.kw('say')} {name}({args})")
+        elif k == 15 and self.loop:
+            self.emit(f"{self.kw('if')} {self.expr('bool', 2)}: {self.kw(r.choice(['break', 'continue']))}")
+        elif k == 16 and r.random() < 0.3:
+            self.inputs.append(r.choice(["42", "hello", "", "3,5", "ёж", "  x  "]))
+            name = self.new_name()
+            prompt = "" if r.random() < 0.3 else " " + self.expr(r.choice(["text", "num"]), 3)
+            self.emit(f"{self.kw('let')} {name} = {self.kw('ask')}{prompt}")
+            self.vars[name] = "text"
+        elif k == 17 and r.random() < 0.2:
+            self.emit(f"{self.kw('use')} {r.choice(['text', 'math', 'random', 'текст', 'window', 'нечто'])}")
+        else:
+            self.emit(f"{self.kw('say')} {self.expr(r.choice(TYPES))}")
+
+    def functions(self):
+        r = self.r
+        for _ in range(r.randint(0, 3)):
+            name = f"f{len(self.funcs) + 1}"
+            n = r.randint(0, 2)
+            params = [f"p{i}" for i in range(n)]
+            self.emit(f"{self.kw('func')} {name}({', '.join(params)}):")
+            saved = dict(self.vars)
+            for p in params:
+                self.vars[p] = r.choice(TYPES)
+            self.block(r.randint(1, 3))
+            self.indent += 1
+            self.emit(f"{self.kw('return')} {self.expr(r.choice(TYPES), 1)}")
+            self.indent -= 1
+            self.vars = saved
+            self.funcs.append((name, n))
+        if r.random() < 0.3:                      # recursion, sometimes too deep
+            self.emit(f"{self.kw('func')} rec(n):")
+            self.indent += 1
+            self.emit(f"{self.kw('if')} n <= 0: {self.kw('return')} 0")
+            self.emit(f"{self.kw('return')} n + rec(n - 1)")
+            self.indent -= 1
+            self.funcs.append(("rec", 1))
+            self.emit(f"{self.kw('say')} rec({r.choice([5, 50, 398, 399, 400, 1000] if not self.safe else [5, 50, 398])})")
+
+    def program(self):
+        self.functions()
+        for _ in range(self.r.randint(3, 14)):
+            self.stmt(top=True)
+        return "\n".join(self.lines) + "\n", "\n".join(self.inputs) + "\n"
+
+
+# ---------------------------------------------------------------------------- mutants of real programs
+
+SWAPS = [["+", "-", "*", "/", "%", "**"], ["<", ">", "<=", ">=", "==", "!="], ["and", "or"], ["и", "или"],
+         ["0", "1", "2", "-1", "0.5", "10", "400", "1000000000000000000000"], ["true", "false", "nothing"],
+         ["правда", "ложь", "ничего"], ["break", "continue"], ["[0]", "[1]", "[-1]", "[99]"]]
+
+
+def semantic_mutant(text, rng):
+    """Small changes that usually still parse: another operator, number, word; a line dropped or doubled."""
+    lines = text.split("\n")
+    for _ in range(rng.randint(1, 3)):
+        k = rng.randrange(5)
+        i = rng.randrange(len(lines))
+        if k == 0 and len(lines) > 1:
+            del lines[i]
+        elif k == 1:
+            lines.insert(i, lines[i])
+        else:
+            group = rng.choice(SWAPS)
+            line = lines[i]
+            spots = [(m.start(), w) for w in group for m in re.finditer(r"(?<![\w.])" + re.escape(w) + r"(?![\w.])", line)]
+            if spots:
+                pos, w = rng.choice(spots)
+                lines[i] = line[:pos] + rng.choice(group) + line[pos + len(w):]
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------- running
+
+def compare(binary, path, stdin, lang, label, stats):
+    ref = reference(path, stdin, lang)
+    if ref is None:                               # an endless loop (a mutant): nothing to compare
+        stats["timeout"] += 1
+        return True
+    got = king(binary, path, stdin, lang)
+    if got is None:                               # the reference finished, king didn't: that's a bug
+        print(f"✗ {label} (lang={lang}): king never finished")
+        return False
+    if got[2] == SKIP_EXIT and b"milestone 5" in got[1]:
+        stats["skipped"] += 1
+        return True
+    stats["compared"] += 1
+    if ref == got:
+        return True
+    print(f"✗ {label} (lang={lang})")
+    for what, a, b in (("stdout", ref[0], got[0]), ("stderr", ref[1], got[1]), ("exit", ref[2], got[2])):
+        if a != b:
+            print(f"  {what}:\n    reference: {a!r:.600}\n    king:      {b!r:.600}")
+    return False
+
+
+def main():
+    global GC_STRESS
+    argv = [a for a in sys.argv[1:] if a != "--gc-stress"]
+    GC_STRESS = len(argv) != len(sys.argv) - 1
+    binary = os.path.abspath(argv[0])
+    count = int(argv[1]) if len(argv) > 1 else 2000
+    seed = int(argv[2]) if len(argv) > 2 else 2026
+    rng = random.Random(seed)
+    stats = {"compared": 0, "skipped": 0, "timeout": 0}
+    failures = 0
+    corpus = []
+    for folder in ("tests", "examples", os.path.join("king", "tests", "programs")):
+        for dirpath, _, files in os.walk(os.path.join(ROOT, folder)):
+            corpus += [os.path.join(dirpath, f) for f in sorted(files) if f.endswith(".qn")]
+    with tempfile.TemporaryDirectory(prefix="king-diff-run-") as tmp:
+        for path in sorted(corpus):
+            stdin = open(path[:-3] + ".in", encoding="utf-8").read() if os.path.exists(path[:-3] + ".in") else ""
+            if os.path.exists(path[:-3] + ".args"):
+                continue                          # CLI tests: other commands
+            for lang in (None, "ru"):
+                # each run in a fresh copy of the program's folder: programs that write files never touch the repo
+                sandbox = tempfile.mkdtemp(dir=tmp)
+                folder = os.path.dirname(path)
+                for f in os.listdir(folder):
+                    if os.path.isfile(os.path.join(folder, f)):
+                        shutil.copy(os.path.join(folder, f), sandbox)
+                if not compare(binary, os.path.join(sandbox, os.path.basename(path)), stdin, lang,
+                               os.path.relpath(path, ROOT), stats):
+                    failures += 1
+        runnable = [p for p in sorted(corpus) if not os.path.exists(p[:-3] + ".args")]
+        for i in range(count // 2):                # mutants of the real programs
+            path = rng.choice(runnable)
+            stdin = open(path[:-3] + ".in", encoding="utf-8").read() if os.path.exists(path[:-3] + ".in") else ""
+            src = semantic_mutant(open(path, encoding="utf-8").read(), rng)
+            mpath = os.path.join(tmp, f"mut{i}.qn")                 # alone: fixtures are missing, that's fine
+            with open(mpath, "w", encoding="utf-8") as f:
+                f.write(src)
+            if not compare(binary, mpath, stdin, rng.choice([None, "ru"]), f"mutant #{i} of {os.path.basename(path)}", stats):
+                failures += 1
+                keep = os.path.join(os.path.dirname(binary), f"failing_mut_{i}.qn")
+                with open(keep, "w", encoding="utf-8") as f:
+                    f.write(src)
+                print(f"  saved as {keep}")
+                if failures > 20:
+                    break
+        for i in range(count):
+            src, stdin = Gen(rng).program()
+            path = os.path.join(tmp, f"gen{i}.qn")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(src)
+            lang = rng.choice([None, None, "ru", "en"])
+            if not compare(binary, path, stdin, lang, f"generated #{i}", stats):
+                failures += 1
+                keep = os.path.join(os.path.dirname(binary), f"failing_run_{i}.qn")
+                with open(keep, "w", encoding="utf-8") as f:
+                    f.write(src)
+                print(f"  saved as {keep}")
+                if failures > 20:
+                    break
+    mode = ", Episode X at every statement" if GC_STRESS else ""
+    print(f"👑 {stats['compared'] - failures}/{stats['compared']} programs: king run == queen run "
+          f"(seed {seed}{mode}; {stats['skipped']} skipped until milestone 5, {stats['timeout']} timed out)")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

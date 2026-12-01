@@ -49,6 +49,11 @@ bool maps_phrase(const char *key, size_t key_len, const char **canon, int *ncano
 int maps_max_phrase(void);
 /* How a canonical keyword or Weathergirl name is written in a language (first spelling in its map). */
 const char *maps_word_for(const char *canon, int lang);
+/* Weathergirl aliases (every one-word spelling of a non-keyword entry, all languages), in the order the
+ * reference's BUILTIN_ALIASES dict has them; maps_alias_canon returns NULL for a name that isn't one. */
+size_t maps_alias_count(void);
+void maps_alias_at(size_t i, const char **alias, const char **canon);
+const char *maps_alias_canon(const char *s, size_t n);
 
 /* ---------- message catalog (lang/messages.<code>) ---------- */
 bool catalog_load(const char *lang_dir);
@@ -66,13 +71,27 @@ int system_lang(void);  /* QUEEN_LANG, then LC_ALL / LC_MESSAGES / LANG; -1 if n
  * language added, `{{`/`}}` as braces, and unknown names left as `{name}`. */
 void fill(StrBuf *out, const char *tmpl, const Param *params, int nparams);
 
-/* ---------- compile errors ---------- */
+/* ---------- errors (compile errors here; runtime errors fill the extra fields, see vm.h) ---------- */
+#define MAX_HINTS 4
+typedef struct {
+    const char *key;
+    Param params[MAX_PARAMS];
+    int nparams;
+} Hint;
+
 typedef struct {
     const char *key;
     int line, col, length;            /* line 0 = no position */
     Param params[MAX_PARAMS];
     int nparams;
     const char *hint;                 /* explicit hint key (NULL = the default hint for `key`, if any) */
+    /* runtime errors: an explicit list of hints (hints_set; may be empty), extra lines under the
+     * message (details, already indented) and the autopsy (already rendered, coloured or not) */
+    bool hints_set;
+    Hint hints[MAX_HINTS];
+    int nhints;
+    const char *details;
+    const char *tail;
 } QError;
 
 typedef struct {
@@ -87,7 +106,7 @@ void err_param_str(FrontCtx *ctx, const char *name, Str value);       /* keeps N
 void err_param_int(FrontCtx *ctx, const char *name, long value);
 void err_reset(FrontCtx *ctx);
 
-/* Renders an error report exactly like errors.render (no autopsy: compile errors have none). */
+/* Renders an error report exactly like errors.render. The autopsy (runtime errors only) comes ready in e->tail. */
 void render_error(StrBuf *out, const QError *e, const char *source, size_t source_len,
                   const char *filename, bool color);
 
@@ -136,7 +155,6 @@ struct Node {
     bool flag;              /* Switch.on, In.negate */
     int cval;               /* Const: 0 nil, 1 true, 2 false */
     bool is_float;          /* Num */
-    Node **keys;            /* Dict keys (values in l1) */
     /* Interp: parts in l1; a NULL item means "text", whose text is in texts[i] */
     Str *texts;
 };

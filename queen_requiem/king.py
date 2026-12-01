@@ -113,7 +113,7 @@ def s_assign(node, scope, ctx):
         if owner is None:
             hints = [h for h in name_hints(tgt.name, scope) if h[0] != "maybe_new"]
             raise err("not_remembered", tgt, hints=hints + [("not_remembered", {})], name=tgt.name)
-        if owner.name == "builtins":
+        if owner.parent is None:             # the Weathergirl scope (not a function that happens to be called "builtins", D-034)
             raise err("assign_builtin", tgt, name=tgt.name)
         if node.op == "=":
             val = ev(node.value, scope, ctx)
@@ -613,6 +613,9 @@ def _binop(op, a, b, node):
     if op == "**":
         if a == 0 and b < 0:
             raise err("div_zero", node)
+        if a < 0 and isinstance(b, float) and b == b and abs(b) != float("inf") and not b.is_integer():
+            # Python would quietly answer with a complex number; QUEEN has none (D-034)
+            raise err("pow_fraction", node, a=fmt(a, nested=True), b=fmt(b, nested=True))
         return a ** b
     raise err("internal", node, msg=f"unknown operator {op}")
 
@@ -742,7 +745,10 @@ def call_value(f, args, node, fname, ctx):
         if not f.min_args <= len(args) <= f.max_args:
             want = str(f.min_args) if f.min_args == f.max_args else f"{f.min_args}–{f.max_args}"
             raise err("builtin_arity", node, name=fname, want=want, got=len(args))
-        return f.fn(args, node, fname)
+        try:
+            return f.fn(args, node, fname)
+        except MemoryError:                  # e.g. range(10 ** 12): reported at the call (D-034)
+            raise err("out_of_memory", node)
     if isinstance(f, ClassV):
         return instantiate(f, args, node, ctx)
     bound = None

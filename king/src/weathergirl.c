@@ -1,0 +1,689 @@
+/* Weathergirl — the standard library's core functions (weathergirl.py), and Python's random module
+ * (MT19937 + the exact algorithms of random(), choice() and randint()), so that a seeded program gives
+ * the same numbers in both engines. */
+#define _POSIX_C_SOURCE 200809L
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "numfmt.h"
+#include "unicode.h"
+#include "vm.h"
+
+/* ====================================================================== modules */
+
+static const struct { const char *name, *canon; } MODULES[] = {
+    {"text", "text"}, {"текст", "text"}, {"math", "math"}, {"математика", "math"},
+    {"random", "random"}, {"случайное", "random"}, {"files", "files"}, {"файлы", "files"},
+    {"window", "window"}, {"окно", "window"}, {"sound", "sound"}, {"звук", "sound"},
+};
+#define NMODULES (sizeof MODULES / sizeof MODULES[0])
+
+const char *module_canonical(const char *name, size_t n)
+{
+    for (size_t i = 0; i < NMODULES; i++)
+        if (strlen(MODULES[i].name) == n && memcmp(MODULES[i].name, name, n) == 0) return MODULES[i].canon;
+    return NULL;
+}
+
+bool module_ready(const char *canon)
+{
+    return !strcmp(canon, "text") || !strcmp(canon, "math") || !strcmp(canon, "random") || !strcmp(canon, "files");
+}
+
+static bool has_cyrillic_az(const char *s)
+{
+    /* the reference: any("а" <= c <= "я" for c in k) */
+    for (size_t i = 0; s[i];) {
+        uint32_t cp;
+        int k = utf8_decode(s + i, strlen(s + i), &cp);
+        if (k <= 0) return false;
+        if (cp >= 0x430 && cp <= 0x44F) return true;
+        i += (size_t)k;
+    }
+    return false;
+}
+
+void module_list(int lang, StrBuf *out)
+{
+    const char *names[NMODULES];
+    size_t n = 0;
+    for (size_t i = 0; i < NMODULES; i++)
+        if ((lang == LANG_RU) == has_cyrillic_az(MODULES[i].name)) names[n++] = MODULES[i].name;
+    for (size_t i = 1; i < n; i++)                      /* sorted by code point = by UTF-8 bytes */
+        for (size_t j = i; j > 0 && strcmp(names[j - 1], names[j]) > 0; j--) {
+            const char *t = names[j]; names[j] = names[j - 1]; names[j - 1] = t;
+        }
+    for (size_t i = 0; i < n; i++) {
+        if (i) sb_append_cstr(out, ", ");
+        sb_append_cstr(out, names[i]);
+    }
+}
+
+const char *module_word(const char *canon, int lang)
+{
+    if (!strcmp(canon, "files")) return lang == LANG_RU ? "файлы" : "files";
+    if (!strcmp(canon, "window")) return lang == LANG_RU ? "окно" : "window";
+    if (!strcmp(canon, "sound")) return lang == LANG_RU ? "звук" : "sound";
+    return canon;
+}
+
+/* ====================================================================== helpers */
+
+/* want(): a bad argument is reported with what was expected, in the message language */
+static void want3(VM *vm, const Node *at, const char *fname, int n, Value v, bool ok,
+                  const char *k1, const char *k2, const char *k3)
+{
+    if (ok) return;
+    StrBuf w;
+    sb_init(&w);
+    const char *kinds[3] = {k1, k2, k3};
+    for (int i = 0; i < 3 && kinds[i]; i++) {
+        if (i) sb_append_cstr(&w, " / ");
+        sb_append_cstr(&w, catalog_get("type", kinds[i], g_lang));
+    }
+    rt_begin(vm, "bad_arg", at);
+    rt_param_cstr(vm, "fn", fname);
+    rt_param_long(vm, "n", n);
+    rt_param(vm, "want", sb_cstr(&w), w.len);
+    rt_param_cstr(vm, "got", type_name(v));
+    rt_param_val(vm, "val", v, true);
+    sb_free(&w);
+    rt_throw(vm);
+}
+
+static void want(VM *vm, const Node *at, const char *fname, int n, Value v, bool ok, const char *k1, const char *k2)
+{
+    want3(vm, at, fname, n, v, ok, k1, k2, NULL);
+}
+
+static _Noreturn void fail(VM *vm, const char *key, const Node *at)
+{
+    rt_begin(vm, key, at);
+    rt_throw(vm);
+}
+
+static bool is_space_cp(uint32_t cp) { return u_is_space(cp); }
+
+/* ====================================================================== the functions */
+
+static Value f_length(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want3(vm, at, fn, 1, a[0], is_text(a[0]) || is_list(a[0]) || is_dict(a[0]), "text", "list", "dict");
+    if (is_text(a[0])) return v_int((int64_t)AS_TEXT(a[0])->nchars);
+    if (is_list(a[0])) return v_int((int64_t)AS_LIST(a[0])->len);
+    return v_int((int64_t)AS_DICT(a[0])->live);
+}
+
+static Value f_split(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    want(vm, at, fn, 1, a[0], is_text(a[0]), "text", NULL);
+    Text *t = AS_TEXT(a[0]);
+    Value r = list_new(vm, 0);
+    List *l = AS_LIST(r);
+    if (argc == 1 || a[1].tag == V_NOTHING) {          /* str.split(): runs of whitespace */
+        size_t i = 0;
+        while (i < t->len) {
+            uint32_t cp;
+            int k;
+            while (i < t->len && (k = utf8_decode(t->s + i, t->len - i, &cp)) > 0 && is_space_cp(cp)) i += (size_t)k;
+            if (i >= t->len) break;
+            size_t start = i;
+            while (i < t->len && (k = utf8_decode(t->s + i, t->len - i, &cp)) > 0 && !is_space_cp(cp)) i += (size_t)k;
+            list_push(vm, l, text_new(vm, t->s + start, i - start));
+        }
+        return r;
+    }
+    want(vm, at, fn, 2, a[1], is_text(a[1]), "text", NULL);
+    Text *sep = AS_TEXT(a[1]);
+    if (sep->len == 0) {                              /* list(text): one item per character */
+        for (size_t i = 0; i < t->len;) {
+            uint32_t cp;
+            int k = utf8_decode(t->s + i, t->len - i, &cp);
+            if (k <= 0) k = 1;
+            list_push(vm, l, text_new(vm, t->s + i, (size_t)k));
+            i += (size_t)k;
+        }
+        return r;
+    }
+    size_t start = 0, i = 0;
+    while (i + sep->len <= t->len) {
+        if (memcmp(t->s + i, sep->s, sep->len) == 0) {
+            list_push(vm, l, text_new(vm, t->s + start, i - start));
+            i += sep->len;
+            start = i;
+        } else {
+            i++;
+        }
+    }
+    list_push(vm, l, text_new(vm, t->s + start, t->len - start));
+    return r;
+}
+
+static Value f_join(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    want(vm, at, fn, 1, a[0], is_list(a[0]), "list", NULL);
+    Text *sep = NULL;
+    if (argc == 2) {
+        want(vm, at, fn, 2, a[1], is_text(a[1]), "text", NULL);
+        sep = AS_TEXT(a[1]);
+    }
+    StrBuf *b = &vm->scratch[2];
+    sb_clear(b);
+    List *l = AS_LIST(a[0]);
+    for (size_t i = 0; i < l->len; i++) {
+        if (i && sep) sb_append(b, sep->s, sep->len);
+        fmt_value(vm, b, l->items[i], false);
+    }
+    return text_new(vm, b->data ? b->data : "", b->len);
+}
+
+/* number(): exactly the numbers QUEEN can write, plus a sign and a decimal comma */
+static Value f_number(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    Value v = a[0];
+    if (is_num(v)) return v;
+    want(vm, at, fn, 1, v, is_text(v), "text", "number");
+    Text *t = AS_TEXT(v);
+    /* strip() Unicode whitespace, then drop ' ' and '_' */
+    size_t s = 0, e = t->len;
+    while (s < e) {
+        uint32_t cp;
+        int k = utf8_decode(t->s + s, e - s, &cp);
+        if (k <= 0 || !u_is_space(cp)) break;
+        s += (size_t)k;
+    }
+    while (e > s) {
+        size_t p = e - 1;
+        while (p > s && ((unsigned char)t->s[p] & 0xC0) == 0x80) p--;
+        uint32_t cp;
+        int k = utf8_decode(t->s + p, e - p, &cp);
+        if (k <= 0 || !u_is_space(cp)) break;
+        e = p;
+    }
+    /* [+-]?\d+([.,]\d+)?  with \d any Unicode decimal digit; build the ASCII form as we go */
+    StrBuf *b = &vm->scratch[2];
+    sb_clear(b);
+    size_t i = s, intd = 0, fracd = 0;
+    bool frac = false, ok = true, sign_ok = true;
+    while (i < e && ok) {
+        uint32_t cp;
+        int k = utf8_decode(t->s + i, e - i, &cp);
+        if (k <= 0) { ok = false; break; }
+        i += (size_t)k;
+        if (cp == ' ' || cp == '_') continue;
+        int dv = u_decimal_value(cp);
+        if ((cp == '+' || cp == '-') && sign_ok && b->len == 0) { sb_append_char(b, (char)cp); sign_ok = false; continue; }
+        sign_ok = false;
+        if (dv >= 0) { sb_append_char(b, (char)('0' + dv)); if (frac) fracd++; else intd++; continue; }
+        if ((cp == '.' || cp == ',') && !frac && intd > 0) { sb_append_char(b, '.'); frac = true; continue; }
+        ok = false;
+    }
+    if (!ok || intd == 0 || (frac && fracd == 0)) {
+        rt_begin(vm, "not_a_number", at);
+        rt_param(vm, "text", t->s, t->len);
+        rt_throw(vm);
+    }
+    if (!frac) {
+        BigInt big;
+        bi_init(&big);
+        bool bad = false;
+        const char *digits = sb_cstr(b);
+        size_t dn = b->len;
+        if (digits[0] == '+') { digits++; dn--; }
+        if (!bi_from_dec(&big, digits, dn, &bad)) { bi_free(&big); vm_oom(vm); }
+        return big_value(vm, &big);
+    }
+    double d = strtod(sb_cstr(b), NULL);
+    if (isinf(d)) fail(vm, "number_too_big", at);    /* 400 digits don't fit a fraction: no silent ∞ (D-034) */
+    return v_float(d);
+}
+
+static Value f_text(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc; (void)at; (void)fn;
+    StrBuf *b = &vm->scratch[2];
+    sb_clear(b);
+    fmt_value(vm, b, a[0], false);
+    return text_new(vm, b->data ? b->data : "", b->len);
+}
+
+/* ---------- random: CPython's MT19937 ---------- */
+
+#define MT_N 624
+#define MT_M 397
+
+static void init_genrand(VM *vm, uint32_t s)
+{
+    uint32_t *mt = vm->mt;
+    mt[0] = s;
+    for (int i = 1; i < MT_N; i++) mt[i] = 1812433253u * (mt[i - 1] ^ (mt[i - 1] >> 30)) + (uint32_t)i;
+    vm->mti = MT_N;
+}
+
+static void init_by_array(VM *vm, const uint32_t *key, size_t len)
+{
+    uint32_t *mt = vm->mt;
+    init_genrand(vm, 19650218u);
+    size_t i = 1, j = 0, k = MT_N > len ? MT_N : len;
+    for (; k; k--) {
+        mt[i] = (mt[i] ^ ((mt[i - 1] ^ (mt[i - 1] >> 30)) * 1664525u)) + key[j] + (uint32_t)j;
+        i++; j++;
+        if (i >= MT_N) { mt[0] = mt[MT_N - 1]; i = 1; }
+        if (j >= len) j = 0;
+    }
+    for (k = MT_N - 1; k; k--) {
+        mt[i] = (mt[i] ^ ((mt[i - 1] ^ (mt[i - 1] >> 30)) * 1566083941u)) - (uint32_t)i;
+        i++;
+        if (i >= MT_N) { mt[0] = mt[MT_N - 1]; i = 1; }
+    }
+    mt[0] = 0x80000000u;
+}
+
+static uint32_t genrand(VM *vm)
+{
+    static const uint32_t mag01[2] = {0x0u, 0x9908b0dfu};
+    uint32_t *mt = vm->mt, y;
+    if (vm->mti >= MT_N) {
+        int kk;
+        for (kk = 0; kk < MT_N - MT_M; kk++) {
+            y = (mt[kk] & 0x80000000u) | (mt[kk + 1] & 0x7fffffffu);
+            mt[kk] = mt[kk + MT_M] ^ (y >> 1) ^ mag01[y & 1u];
+        }
+        for (; kk < MT_N - 1; kk++) {
+            y = (mt[kk] & 0x80000000u) | (mt[kk + 1] & 0x7fffffffu);
+            mt[kk] = mt[kk + (MT_M - MT_N)] ^ (y >> 1) ^ mag01[y & 1u];
+        }
+        y = (mt[MT_N - 1] & 0x80000000u) | (mt[0] & 0x7fffffffu);
+        mt[MT_N - 1] = mt[MT_M - 1] ^ (y >> 1) ^ mag01[y & 1u];
+        vm->mti = 0;
+    }
+    y = mt[vm->mti++];
+    y ^= (y >> 11);
+    y ^= (y << 7) & 0x9d2c5680u;
+    y ^= (y << 15) & 0xefc60000u;
+    y ^= (y >> 18);
+    return y;
+}
+
+void weathergirl_seed(VM *vm)
+{
+    const char *s = getenv("QUEEN_SEED");
+    if (s && *s) {                                    /* random.seed(int(QUEEN_SEED)) */
+        char *end;
+        long long v = strtoll(s, &end, 10);
+        unsigned long long n = v < 0 ? (unsigned long long)0 - (unsigned long long)v : (unsigned long long)v;
+        uint32_t key[2] = {(uint32_t)n, (uint32_t)(n >> 32)};
+        init_by_array(vm, key, key[1] ? 2 : 1);
+        return;
+    }
+    uint32_t key[4] = {0};
+    FILE *f = fopen("/dev/urandom", "rb");
+    size_t got = f ? fread(key, sizeof key[0], 4, f) : 0;
+    if (f) fclose(f);
+    if (got < 4) { key[0] = (uint32_t)time(NULL); key[1] = (uint32_t)clock(); }
+    init_by_array(vm, key, 4);
+}
+
+static double random_double(VM *vm)
+{
+    uint32_t a = genrand(vm) >> 5, b = genrand(vm) >> 6;
+    return (a * 67108864.0 + b) * (1.0 / 9007199254740992.0);
+}
+
+/* getrandbits(k) as an integer value */
+static Value getrandbits(VM *vm, size_t k)
+{
+    if (k <= 32) return v_int((int64_t)(genrand(vm) >> (32 - k)));
+    size_t words = (k - 1) / 32 + 1;
+    BigInt r;
+    bi_init(&r);
+    if (!bi_set_i64(&r, 0)) vm_oom(vm);
+    /* little-endian words, the last one truncated */
+    BigInt w, sh, two32;
+    bi_init(&w); bi_init(&sh); bi_init(&two32);
+    bool ok = bi_set_i64(&two32, (int64_t)1 << 32) && bi_set_i64(&sh, 1);
+    for (size_t i = 0; i < words && ok; i++, k -= 32) {
+        uint32_t x = genrand(vm);
+        if (k < 32) x >>= (32 - k);
+        ok = bi_set_i64(&w, x) && bi_mul(&w, &w, &sh) && bi_add(&r, &r, &w) && bi_mul(&sh, &sh, &two32);
+        if (k < 32) break;
+    }
+    bi_free(&w); bi_free(&sh); bi_free(&two32);
+    if (!ok) { bi_free(&r); vm_oom(vm); }
+    return big_value(vm, &r);
+}
+
+/* _randbelow(n), n >= 1 */
+static Value randbelow(VM *vm, Value n)
+{
+    size_t k = int_bitlen(n);
+    Value r = getrandbits(vm, k);
+    while (num_cmp(r, n) >= 0) r = getrandbits(vm, k);
+    return r;
+}
+
+static Value f_random(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    if (argc == 0) return v_float(random_double(vm));
+    if (argc == 1) {
+        want(vm, at, fn, 1, a[0], is_list(a[0]), "list", NULL);
+        List *l = AS_LIST(a[0]);
+        if (!l->len) fail(vm, "empty_choice", at);
+        Value i = randbelow(vm, v_int((int64_t)l->len));
+        return l->items[i.as.i];
+    }
+    want(vm, at, fn, 1, a[0], is_int(a[0]), "number", NULL);
+    want(vm, at, fn, 2, a[1], is_int(a[1]), "number", NULL);
+    Value lo = a[0], hi = a[1];
+    if (num_cmp(lo, hi) > 0) { Value t = lo; lo = hi; hi = t; }
+    Value width = int_add(vm, int_sub(vm, hi, lo), v_int(1));
+    return int_add(vm, lo, randbelow(vm, width));
+}
+
+static Value f_push(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_list(a[0]), "list", NULL);
+    list_push(vm, AS_LIST(a[0]), a[1]);
+    return v_nothing();
+}
+
+static Value f_remove(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    if (is_dict(a[0])) {
+        if (is_key(a[1]) && dict_remove(vm, AS_DICT(a[0]), a[1])) return v_nothing();
+        rt_begin(vm, "key_missing", at);
+        rt_param_val(vm, "k", a[1], true);
+        rt_hints(vm);
+        rt_throw(vm);
+    }
+    want(vm, at, fn, 1, a[0], is_list(a[0]), "list", "dict");
+    List *l = AS_LIST(a[0]);
+    for (size_t i = 0; i < l->len; i++)
+        if (deep_eq(vm, l->items[i], a[1])) { list_remove_at(l, i); return v_nothing(); }
+    rt_begin(vm, "remove_missing", at);
+    rt_param_val(vm, "val", a[1], true);
+    rt_throw(vm);
+}
+
+static Value f_range(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    for (int i = 0; i < argc; i++) want(vm, at, fn, i + 1, a[i], is_int(a[i]), "number", NULL);
+    Value start = argc == 1 ? v_int(0) : a[0], count;
+    int step = 1;
+    if (argc == 1) {
+        count = int_sign(a[0]) > 0 ? a[0] : v_int(0);
+    } else {
+        step = num_cmp(a[1], a[0]) >= 0 ? 1 : -1;
+        count = step > 0 ? int_sub(vm, a[1], a[0]) : int_sub(vm, a[0], a[1]);
+        count = int_add(vm, count, v_int(1));
+    }
+    int64_t n;
+    if (!int_to_i64(count, &n) || n > ((int64_t)1 << 60)) vm_oom(vm);   /* can never fit (D-034) */
+    if ((uint64_t)n > SIZE_MAX / sizeof(Value)) vm_oom(vm);
+    Value r = list_new(vm, (size_t)n);
+    List *l = AS_LIST(r);
+    int64_t s0;
+    if (int_to_i64(start, &s0) && (step > 0 ? s0 <= INT64_MAX - n : s0 >= INT64_MIN + n)) {
+        for (int64_t i = 0; i < n; i++) l->items[i] = v_int(s0 + (step > 0 ? i : -i));
+        l->len = (size_t)n;
+        return r;
+    }
+    Value x = start;
+    for (int64_t i = 0; i < n; i++) {
+        l->items[l->len++] = x;
+        x = step > 0 ? int_add(vm, x, v_int(1)) : int_sub(vm, x, v_int(1));
+    }
+    return r;
+}
+
+/* round(): school rounding (half away from zero) of the number AS SHOWN (D-034) */
+static Value f_round(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    want(vm, at, fn, 1, a[0], is_num(a[0]), "number", NULL);
+    int64_t digits = 0;
+    bool huge = false;
+    if (argc == 2) {
+        want(vm, at, fn, 2, a[1], is_int(a[1]) && int_sign(a[1]) >= 0, "number", NULL);
+        if (!int_to_i64(a[1], &digits)) huge = true;
+    }
+    Value x = a[0];
+    if (is_int(x)) {
+        if (argc == 1 || (!huge && digits == 0)) return x;
+        double d;
+        if (!num_to_double(x, &d)) fail(vm, "number_too_big", at);
+        return v_float(d);
+    }
+    /* repr -> sign, digit string D, exponent E (value = D * 10^E) */
+    StrBuf *rep = &vm->scratch[2];
+    sb_clear(rep);
+    if (!fmt_double_repr(x.as.f, rep)) vm_oom(vm);
+    const char *s = sb_cstr(rep);
+    bool neg = s[0] == '-';
+    if (neg) s++;
+    StrBuf dig;
+    sb_init(&dig);
+    long exp10 = 0;
+    bool in_frac = false;
+    for (; *s && *s != 'e'; s++) {
+        if (*s == '.') { in_frac = true; continue; }
+        sb_append_char(&dig, *s);
+        if (in_frac) exp10--;
+    }
+    if (*s == 'e') exp10 += strtol(s + 1, NULL, 10);
+    if (huge || exp10 >= -digits) {                  /* nothing to drop */
+        if (argc == 2 && !(digits == 0 && !huge)) { sb_free(&dig); return x; }
+        /* digits == 0 and exp10 >= 0: an integer D * 10^E */
+        for (long i = 0; i < exp10; i++) sb_append_char(&dig, '0');
+        BigInt b;
+        bi_init(&b);
+        bool bad = false;
+        bool ok = bi_from_dec(&b, sb_cstr(&dig), dig.len, &bad);
+        sb_free(&dig);
+        if (!ok) { bi_free(&b); vm_oom(vm); }
+        if (neg && !bi_neg(&b, &b)) { bi_free(&b); vm_oom(vm); }
+        return big_value(vm, &b);
+    }
+    /* drop -(exp10 + digits) digits, rounding half up */
+    size_t drop = (size_t)(-(exp10 + digits));
+    size_t keep = dig.len > drop ? dig.len - drop : 0;
+    bool up = drop <= dig.len ? dig.data[keep] >= '5' : false;
+    StrBuf kept;
+    sb_init(&kept);
+    sb_append_char(&kept, '0');                       /* room for a carry */
+    sb_append(&kept, dig.data, keep);
+    sb_free(&dig);
+    if (up) {
+        size_t i = kept.len;
+        while (i-- > 0) {
+            if (kept.data[i] == '9') { kept.data[i] = '0'; continue; }
+            kept.data[i]++;
+            break;
+        }
+    }
+    Value r;
+    if (digits == 0) {
+        BigInt b;
+        bi_init(&b);
+        bool bad = false;
+        bool ok = bi_from_dec(&b, sb_cstr(&kept), kept.len, &bad);
+        sb_free(&kept);
+        if (!ok) { bi_free(&b); vm_oom(vm); }
+        if (neg && b.sign && !bi_neg(&b, &b)) { bi_free(&b); vm_oom(vm); }
+        r = big_value(vm, &b);
+    } else {
+        StrBuf num;
+        sb_init(&num);
+        if (neg) sb_append_char(&num, '-');
+        sb_append(&num, kept.data, kept.len);
+        char tail[32];
+        snprintf(tail, sizeof tail, "e-%lld", (long long)digits);
+        sb_append_cstr(&num, tail);
+        r = v_float(strtod(sb_cstr(&num), NULL));
+        sb_free(&num);
+        sb_free(&kept);
+    }
+    return r;
+}
+
+static Value f_type(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc; (void)at; (void)fn;
+    return text_cstr(vm, type_name_in(a[0], g_display));   /* part of the program's output */
+}
+
+static Value f_wait(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_num(a[0]) && num_cmp(a[0], v_int(0)) >= 0, "number", NULL);
+    double left;
+    if (!num_to_double(a[0], &left)) left = INFINITY;
+    out_flush(vm);
+    while (left > 0) {                                /* the OS can't sleep 10 ** 30 seconds in one go */
+        double chunk = left > 86400 ? 86400 : left;
+        struct timespec ts;
+        ts.tv_sec = (time_t)chunk;
+        ts.tv_nsec = (long)((chunk - (double)ts.tv_sec) * 1e9);
+        while (nanosleep(&ts, &ts) != 0) vm_check_interrupt(vm);
+        if (!isinf(left)) left -= chunk;
+    }
+    return v_nothing();
+}
+
+static int text_order(Text *x, Text *y)
+{
+    size_t n = x->len < y->len ? x->len : y->len;
+    int c = memcmp(x->s, y->s, n);
+    if (c) return c;
+    return x->len < y->len ? -1 : x->len > y->len;
+}
+
+static Value minmax(VM *vm, Value *a, int argc, const Node *at, const char *fn, bool is_max)
+{
+    Value *items = a;
+    size_t n = (size_t)argc;
+    Value as_list = v_nothing();
+    if (argc == 1 && is_list(a[0])) { as_list = a[0]; items = AS_LIST(a[0])->items; n = AS_LIST(a[0])->len; }
+    if (!n) fail(vm, "empty_choice", at);
+    bool nums = true, texts = true;
+    for (size_t i = 0; i < n; i++) { nums = nums && is_num(items[i]); texts = texts && is_text(items[i]); }
+    if (!(nums || texts)) {
+        if (as_list.tag == V_NOTHING) {               /* the reference reports list(a) */
+            as_list = list_new(vm, n);
+            memcpy(AS_LIST(as_list)->items, items, n * sizeof(Value));
+            AS_LIST(as_list)->len = n;
+        }
+        want(vm, at, fn, 1, as_list, false, "number", "text");
+    }
+    Value best = items[0];
+    for (size_t i = 1; i < n; i++) {
+        int c = nums ? num_cmp(items[i], best) : text_order(AS_TEXT(items[i]), AS_TEXT(best));
+        if (is_max ? c > 0 : c < 0) best = items[i];
+    }
+    return best;
+}
+
+static Value f_min(VM *vm, Value *a, int argc, const Node *at, const char *fn) { return minmax(vm, a, argc, at, fn, false); }
+static Value f_max(VM *vm, Value *a, int argc, const Node *at, const char *fn) { return minmax(vm, a, argc, at, fn, true); }
+
+static Value f_sum(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    bool ok = is_list(a[0]);
+    for (size_t i = 0; ok && i < AS_LIST(a[0])->len; i++) ok = is_num(AS_LIST(a[0])->items[i]);
+    want(vm, at, fn, 1, a[0], ok, "list", NULL);
+    Value total = v_int(0);                           /* plain left-to-right `+` (D-034) */
+    List *l = AS_LIST(a[0]);
+    for (size_t i = 0; i < l->len; i++) total = num_binop(vm, B_ADD, total, l->items[i], at);
+    return total;
+}
+
+static Value f_keys(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_dict(a[0]), "dict", NULL);
+    Dict *d = AS_DICT(a[0]);
+    Value r = list_new(vm, d->live);
+    for (size_t i = 0; i < d->n; i++) if (d->e[i].live) AS_LIST(r)->items[AS_LIST(r)->len++] = d->e[i].key;
+    return r;
+}
+
+static Value f_values(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_dict(a[0]), "dict", NULL);
+    Dict *d = AS_DICT(a[0]);
+    Value r = list_new(vm, d->live);
+    for (size_t i = 0; i < d->n; i++) if (d->e[i].live) AS_LIST(r)->items[AS_LIST(r)->len++] = d->e[i].val;
+    return r;
+}
+
+static Value f_get(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    want(vm, at, fn, 1, a[0], is_dict(a[0]), "dict", NULL);
+    Value fallback = argc == 3 ? a[2] : v_nothing();
+    if (!is_key(a[1])) return fallback;
+    DictEntry *e = dict_find(vm, AS_DICT(a[0]), a[1]);
+    return e ? e->val : fallback;
+}
+
+/* module `files`: milestone 5 */
+static Value f_files_later(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)a; (void)argc; (void)at; (void)fn;
+    rt_begin_at(vm, "internal", 0, 0, 1);
+    rt_param_cstr(vm, "msg", "KING v1 can't work with files yet (milestone 5)");
+    rt_throw(vm);
+}
+
+const BuiltinDef WEATHERGIRL[] = {
+    {"length", f_length, 1, 1, NULL}, {"split", f_split, 1, 2, NULL}, {"join", f_join, 1, 2, NULL},
+    {"number", f_number, 1, 1, NULL}, {"text", f_text, 1, 1, NULL}, {"random", f_random, 0, 2, NULL},
+    {"push", f_push, 2, 2, NULL}, {"remove", f_remove, 2, 2, NULL}, {"range", f_range, 1, 2, NULL},
+    {"round", f_round, 1, 2, NULL}, {"type", f_type, 1, 1, NULL}, {"wait", f_wait, 1, 1, NULL},
+    {"min", f_min, 1, 99, NULL}, {"max", f_max, 1, 99, NULL}, {"sum", f_sum, 1, 1, NULL},
+    {"keys", f_keys, 1, 1, NULL}, {"values", f_values, 1, 1, NULL}, {"get", f_get, 2, 3, NULL},
+    {"read", f_files_later, 1, 1, "files"}, {"lines", f_files_later, 1, 1, "files"},
+    {"write", f_files_later, 2, 2, "files"}, {"append", f_files_later, 2, 2, "files"},
+    {"exists", f_files_later, 1, 1, "files"}, {"delete", f_files_later, 1, 1, "files"},
+    {"save", f_files_later, 2, 2, "files"}, {"load", f_files_later, 1, 2, "files"},
+};
+const int WEATHERGIRL_COUNT = (int)(sizeof WEATHERGIRL / sizeof WEATHERGIRL[0]);
+
+static bool same_module(const char *a, const char *b) { return a == b || (a && b && !strcmp(a, b)); }
+
+void weathergirl_install(VM *vm, Scope *s, const char *module)
+{
+    for (int i = 0; i < WEATHERGIRL_COUNT; i++) {
+        if (!same_module(WEATHERGIRL[i].module, module)) continue;
+        Builtin *b = (Builtin *)vm_new_obj(vm, O_BUILTIN, sizeof(Builtin));
+        b->id = i;
+        scope_set(vm, s, sym_intern(vm, WEATHERGIRL[i].name, strlen(WEATHERGIRL[i].name)), v_obj(b));
+        for (size_t k = 0; k < maps_alias_count(); k++) {
+            const char *alias, *canon;
+            maps_alias_at(k, &alias, &canon);
+            if (!strcmp(canon, WEATHERGIRL[i].name)) scope_set(vm, s, sym_intern(vm, alias, strlen(alias)), v_obj(b));
+        }
+    }
+}
+
+const char *module_of_name(const char *name, size_t n)
+{
+    const char *canon = maps_alias_canon(name, n);
+    char buf[64];
+    if (!canon) {
+        if (n >= sizeof buf) return NULL;
+        memcpy(buf, name, n);
+        buf[n] = '\0';
+        canon = buf;
+    }
+    for (int i = 0; i < WEATHERGIRL_COUNT; i++)
+        if (!strcmp(WEATHERGIRL[i].name, canon)) return WEATHERGIRL[i].module;
+    return NULL;
+}

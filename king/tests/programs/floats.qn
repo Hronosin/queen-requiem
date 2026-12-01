@@ -1,0 +1,20 @@
+# fractions at the edges: display, arithmetic, inspect
+let xs = [0.1 + 0.2, 1 / 3, 2 ** 0.5, 10.0 ** 15, 10.0 ** 16, 10.0 ** 17, 0.1 ** 5, 0.1 ** 4, 123456789.123, -0.5 * 0]
+say xs
+for each x in xs:
+    say x, -x, x * 3, x / 7, x % 0.3, round(x), round(x, 2), round(x, 5), text(x)
+say 2.0 ** -1074, 2.0 ** -1022, 2.0 ** 1023 * 1.5, 9007199254740993.0, 0.5 ** 30
+say 7 / 2, 6 / 2, -7 / 2, 7 % -2, -7.5 % 2, 7.5 % -2, 1 / 7, 22 / 7, 10 ** 30 / 3, 10 ** 30 / 10 ** 29
+say 10 ** 400 / 10 ** 399, (10 ** 400 + 1) / 10 ** 380, 2 ** 64 / 3, -(2 ** 63) / -1
+inspect 0.1
+inspect 0.0
+inspect -0.0 * 1
+inspect 2.0
+inspect 0.0000001 * 1
+inspect 0.000001
+inspect 0.0000001
+inspect 2.0 ** -1074
+inspect 10.0 ** 22
+inspect 10.0 ** 15 + 0.3
+inspect 123.456
+inspect -2.5

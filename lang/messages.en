@@ -110,6 +110,7 @@ too_deep = Recursion is too deep — a function keeps calling itself forever.
 module_unknown = Weathergirl has no module '{name}'. Available: {list}.
 module_not_ready = Module '{name}' isn't ready yet — it's coming in future versions.
 number_too_big = The result is too big (or undefined) for a fractional number — beyond about 1.8 × 10³⁰⁸.
+pow_fraction = A negative number can't be raised to a fractional power: ({a}) ** {b} has no ordinary answer.
 out_of_memory = Out of memory: the value got far too huge.
 internal = This isn't your fault, it's a bug inside QUEEN itself: {msg}
 
@@ -152,6 +153,7 @@ plan_lost = Add another move, or '{FAIL}:' at the end — what to do if nothing 
 rule_storm = Make sure rules don't change what other rules depend on, back and forth.
 resign_outside = To stop a loop use {BREAK}; to report a problem, return a value.
 number_too_big = Whole numbers in QUEEN are unlimited: if you can, compute with them (10 ** 400, not 10.0 ** 400).
+pow_fraction = Use a whole power, or raise the number without its minus and put the sign back yourself.
 internal = Run with QUEEN_DEBUG=1 to see details.
 needs_use = '{name}' lives in a Weathergirl module. Switch it on at the top of the program: {use} {mod}
 file_not_found = Relative paths start at the folder your program is in. Check first: {EXISTS}(path)

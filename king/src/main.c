@@ -1,6 +1,7 @@
-/* `king` — the command-line entry of KING v1. For now (milestone 2) it can only CHECK programs:
- *     king check file.qn [--ast] [--lang en|ru]
- * Output and exit codes match `queen check` byte for byte (queen_requiem/cli.py + king.check_source). */
+/* `king` — the command-line entry of KING v1 (milestone 3):
+ *     king file.qn | king run file.qn [--lang en|ru]     run a program (no plans, rules or classes yet)
+ *     king check file.qn [--ast] [--lang en|ru]          parse only
+ * Output and exit codes match `queen` byte for byte (queen_requiem/cli.py + king.run_source / check_source). */
 #define _POSIX_C_SOURCE 200809L   /* readlink, access, isatty */
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,10 +10,16 @@
 
 #include "front.h"
 #include "unicode.h"
+#include "vm.h"
 
-#define KING_VERSION "1.0.0-m2"
+#define KING_VERSION "1.0.0-m3"
 
 static char g_lang_dir[4096];
+
+/* Under AddressSanitizer a huge malloc must fail like it does in a normal build (QUEEN reports
+ * "out of memory" as an ordinary error), instead of aborting the process. Unused otherwise. */
+const char *__asan_default_options(void);
+const char *__asan_default_options(void) { return "allocator_may_return_null=1"; }
 
 static bool dir_has_maps(const char *dir)
 {
@@ -170,6 +177,103 @@ static int check(const char *path, bool ast, int flag_lang)
     return status;
 }
 
+/* plans, rules and classes come in milestone 5: find the first one, if any */
+static const Node *unsupported(const Node *n);
+
+static const Node *unsupported_list(const NodeList *l)
+{
+    for (size_t i = 0; i < l->len; i++) {
+        const Node *u = l->data[i] ? unsupported(l->data[i]) : NULL;
+        if (u) return u;
+    }
+    return NULL;
+}
+
+/* `use files`: its functions arrive in milestone 5 too */
+static bool is_files_module(Str name)
+{
+    StrBuf low;
+    sb_init(&low);
+    for (size_t i = 0; i < name.n;) {
+        uint32_t cp;
+        int k = utf8_decode(name.s + i, name.n - i, &cp);
+        if (k <= 0) break;
+        uint32_t lc = u_lower(cp);
+        char b[4];
+        int m = lc == U_LOWER_MULTI ? 0 : utf8_encode(lc, b);
+        sb_append(&low, b, (size_t)m);
+        i += (size_t)k;
+    }
+    const char *mod = module_canonical(sb_cstr(&low), low.len);
+    sb_free(&low);
+    return mod && !strcmp(mod, "files");
+}
+
+static const Node *unsupported(const Node *n)
+{
+    if (n->kind == N_USE && is_files_module(n->s1)) return n;
+    switch (n->kind) {
+    case N_PLAN: case N_MOVE: case N_RESIGN: case N_WHEN: case N_TACTIC: case N_SWITCH: case N_CLASS:
+    case N_FIELD: case N_SELF: case N_SUPER:
+        return n;
+    default: break;
+    }
+    const Node *u = NULL;
+    if (!u && n->n1) u = unsupported(n->n1);
+    if (!u && n->n2) u = unsupported(n->n2);
+    if (!u && n->n3) u = unsupported(n->n3);
+    if (!u) u = unsupported_list(&n->l1);
+    if (!u) u = unsupported_list(&n->l2);
+    return u;
+}
+
+static int run(const char *path, int flag_lang)
+{
+    size_t n;
+    char *src = read_source(path, &n);
+    if (!src) return 1;
+    Arena arena = {0};
+    FrontCtx ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.arena = &arena;
+    TokenList toks;
+    volatile bool lexed = false;
+    int status = 0;
+    if (setjmp(ctx.jmp) == 0) {
+        lex(&ctx, src, n, &toks);
+        lexed = true;
+        choose_langs(src, n, &toks, flag_lang);
+        NodeList body = parse_program(&ctx, &toks);
+        const Node *u = unsupported_list(&body);
+        if (u) {
+            fprintf(stderr, "💀 KING v1 can't run this program yet: plans, rules, classes and files arrive in "
+                            "milestone 5 (line %d). Use `queen` for now.\n", u->line);
+            status = 2;
+        } else {
+            VM vm;
+            vm_init(&vm);
+            vm.src = src;
+            vm.src_len = n;
+            vm.filename = basename_of(path);
+            status = vm_run(&vm, &body);
+            vm_free(&vm);
+        }
+    } else {
+        if (!lexed) choose_langs(src, n, NULL, flag_lang);
+        bool color = isatty(2) && !(getenv("NO_COLOR") && *getenv("NO_COLOR"));
+        StrBuf out;
+        sb_init(&out);
+        render_error(&out, &ctx.err, src, n, basename_of(path), color);
+        fwrite(out.data, 1, out.len, stderr);
+        fputc('\n', stderr);
+        sb_free(&out);
+        status = 1;
+    }
+    arena_free(&arena);
+    free(src);
+    return status;
+}
+
 int main(int argc, char **argv)
 {
     if (!find_lang_dir(argv[0]) || !maps_load(g_lang_dir) || !catalog_load(g_lang_dir)) return 1;
@@ -187,10 +291,10 @@ int main(int argc, char **argv)
     g_lang = flag_lang >= 0 ? flag_lang : sys >= 0 ? sys : LANG_EN;
 
     if (na == 0 || strcmp(args[0], "help") == 0 || strcmp(args[0], "--help") == 0) {
-        puts("👑 KING v1 (milestone 2) — king check file.qn [--ast] [--lang en|ru]");
+        puts("👑 KING v1 (milestone 3) — king file.qn | king run file.qn | king check file.qn [--ast]   [--lang en|ru]");
         return 0;
     }
-    if (strcmp(args[0], "version") == 0) { puts("KING " KING_VERSION " (C11 front end; VMOON coming)"); return 0; }
+    if (strcmp(args[0], "version") == 0) { puts("KING " KING_VERSION " (C11, VMOON + Episode X)"); return 0; }
     if (strcmp(args[0], "check") == 0) {
         bool ast = false;
         const char *file = NULL;
@@ -201,6 +305,9 @@ int main(int argc, char **argv)
         if (!file) { fputs("queen check файл.qn [--ast]\n", stderr); return 2; }
         return check(file, ast, flag_lang);
     }
-    fprintf(stderr, "💀 KING v1 can only `check` programs so far (milestone 2 of 5)\n");
-    return 2;
+    if (strcmp(args[0], "run") == 0) {
+        if (na < 2) { fputs("queen run файл.qn\n", stderr); return 2; }
+        return run(args[1], flag_lang);
+    }
+    return run(args[0], flag_lang);
 }

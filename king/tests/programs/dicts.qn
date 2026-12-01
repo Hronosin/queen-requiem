@@ -1,0 +1,30 @@
+# dictionaries: key identity, order, equality
+let d = {1: "a", "1": "b", 2.5: "c"}
+say d, d[1.0], d["1"], 1 in d, 1.0 in d, "2.5" in d, true in d
+d[1.0] = "changed"
+say d, keys(d), values(d)
+remove(d, 1)
+say d
+d[1] = "back at the end"
+say d
+say {"a": 1, "b": 2} == {"b": 2, "a": 1}, {"a": 1} == {"a": 1.0}, {"a": 1} != {"a": 2}, {} == {}
+let e = {"self": nothing}
+e["self"] = e
+say e, e == e
+let f = {"self": nothing}
+f["self"] = f
+say e == f
+say get(d, 2.5), get(d, "zz"), get(d, "zz", 0), get(d, [1], "list key")
+let big = {}
+for each i in range(30):
+    big[i * 1.5] = i
+say length(big), big[3], big[4.5]
+inspect big
+for each k, v in {"x": 1, "y": [2]}:
+    say k, v
+for each k in {"x": 1, "y": 2}:
+    say k
+let hero = {name: "Hronos", hp: 10}
+hero.hp += 5
+hero.name = hero.name + "!"
+say hero, hero.hp

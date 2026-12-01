@@ -1,0 +1,25 @@
+# the path to death: repeated calls collapse, long paths are shortened
+func a(n):
+    if n == 0: return b(3)
+    return a(n - 1)
+func b(n):
+    if n == 0: return c()
+    return b(n - 1)
+func c():
+    let local = "here"
+    let numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+    return numbers[99]
+let v1 = 1
+let v2 = "два"
+let v3 = [1, 2]
+let v4 = {"k": "ёжик ёжик ёжик ёжик ёжик ёжик ёжик ёжик ёжик ёжик ёжик ёжик ёжик"}
+let v5 = 5
+let v6 = 6
+let v7 = 7
+let v8 = 8
+let v9 = 9
+let v10 = 10
+let v11 = 11
+let v12 = 12
+let v13 = 13
+say a(5)

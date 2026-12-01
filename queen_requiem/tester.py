@@ -16,6 +16,10 @@ after failing) never affect another test or the repository.
 
 `queen test --update` rewrites the .out files from the current behaviour. Only do that after
 reading the diff and agreeing that the NEW output is the correct one.
+
+`queen test --engine PATH` runs the tests with another engine binary instead of this one — the C
+engine (KING v1): `queen test tests/core --engine king/build/king`. The same golden files are the
+ruler for both engines.
 """
 
 import difflib
@@ -41,7 +45,7 @@ def _read(path):
         return f.read()
 
 
-def run_one(qn):
+def run_one(qn, engine=None):
     """Runs one test file, returns what it printed followed by its exit code."""
     base = qn[:-3]
     folder, name = os.path.split(qn)
@@ -59,7 +63,8 @@ def run_one(qn):
             cwd = os.path.dirname(sandbox)          # launched from elsewhere on purpose
         args = [name if a == "{file}" else os.path.join(sandbox, name) if a == "{abspath}" else a
                 for a in args]
-        proc = subprocess.run([sys.executable, LAUNCHER] + args, cwd=cwd, input=stdin,
+        command = [engine] if engine else [sys.executable, LAUNCHER]
+        proc = subprocess.run(command + args, cwd=cwd, input=stdin,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               env=_env(), encoding="utf-8", timeout=60)
     out = proc.stdout
@@ -78,7 +83,19 @@ def find_tests(where):
 
 
 def main(args):
+    args = list(args)
+    engine = None
+    if "--engine" in args:
+        i = args.index("--engine")
+        if i + 1 >= len(args):
+            print("queen test --engine PATH")
+            return 2
+        engine = os.path.abspath(args[i + 1])
+        del args[i:i + 2]
     update = "--update" in args
+    if update and engine:
+        print("--update only works with the reference engine")
+        return 2
     paths = [a for a in args if not a.startswith("--")]
     where = paths[0] if paths else os.path.join(ROOT, "tests")
     tests = [where] if where.endswith(".qn") else find_tests(where)
@@ -90,7 +107,7 @@ def main(args):
     for qn in tests:
         rel = os.path.relpath(qn, ROOT)
         golden = qn[:-3] + ".out"
-        actual = run_one(qn)
+        actual = run_one(qn, engine)
         if not os.path.exists(golden) or update:
             old = _read(golden) if os.path.exists(golden) else None
             if old != actual:

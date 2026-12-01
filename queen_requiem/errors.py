@@ -137,7 +137,7 @@ def render(err, source, filename, color=None):
         shown = []
         s = err.scope
         seen = set()
-        while s is not None and s.name != "builtins":
+        while s is not None and s.parent is not None:     # stop at the Weathergirl scope (D-034)
             for name, val in s.vars.items():
                 if name not in seen:
                     seen.add(name)

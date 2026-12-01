@@ -16,15 +16,28 @@ It is "done" when it passes every golden test in `../tests` byte for byte. Until
    `src/support.c` (language maps, message catalog, error reports), `src/astdump.c`, `src/main.c`,
    `src/unicode_tables.c` (generated from Python by `tools/gen_unicode.py`). `king check file.qn [--ast]`
    prints exactly what `queen check` prints.
-3. Bytecode compiler + VMOON → the core tests pass.
-4. Teacher errors and autopsies, byte for byte.
-5. Plans, rules, dictionaries, classes, files → 165/165, then KING v1 becomes the default.
+3. ✅ **VMOON + Episode X** — `src/compile.c` (parse tree → bytecode, one function at a time),
+   `src/vm.c` (the VM loop, runtime errors and the autopsy), `src/value.c` (managed objects, scopes,
+   dictionaries that keep their order, and **Episode X** stage 1: mark-and-sweep at the start of every statement),
+   `src/num.c` (64-bit fast paths, big integers on overflow, Python's exact int-vs-fraction comparisons),
+   `src/display.c` (how values look, equality, `inspect`), `src/weathergirl.c` (the core functions, and
+   Python's Mersenne Twister so that seeded `random` gives the same numbers). `king file.qn` runs programs:
+   variables, conditions, loops, functions and closures, recursion, lists, dictionaries, texts in any script,
+   `ask`, `inspect`, `use`, with the same output, the same error reports and the same autopsies.
+4. Teacher errors, the rest: "did you mean ...?" hints (difflib), advice notes, the last texts that still live
+   in code move to the catalog.
+5. Plans, rules, classes, files → every golden test passes, then KING v1 becomes the default.
+
+Until milestone 5, `king` refuses programs with plans, rules, classes or `use files` (exit code 2) instead of
+running them half-way.
 
 ## Testing
 
 ```bash
 make test              # unit tests + differential tests, with AddressSanitizer and UBSan
 make test CC=clang SAN=-O2
+make king SAN=-O2      # a fast build: build/king file.qn
+python3 ../queen test ../tests/core --engine build/king    # the golden tests, run by the C engine
 ```
 
 `tests/diff_test.py` throws thousands of random cases at the C code (`tests/bigcalc.c`) and compares every
@@ -35,3 +48,21 @@ printed. It has already caught three real bugs (see decisions D-032).
 thousands of randomly broken versions of them (deleted characters, stray quotes and brackets, broken indents,
 Arabic digits, invisible characters, `İ` and the Kelvin sign…): parse trees, error reports and exit codes must be
 byte-for-byte identical (D-033).
+
+`tests/diff_run.py` runs programs in both engines and compares everything they print and their exit codes: every
+test and example program (in a fresh copy of its folder), thousands of **generated** programs (numbers small,
+huge and fractional; texts in Latin, Cyrillic, CJK, emoji; lists, dictionaries, closures, recursion up to and past
+the depth limit, every loop, Weathergirl functions with good and bad arguments, `ask`, seeded `random`; English
+and Russian programs, read in both message languages) and **mutants** of the real programs (another operator,
+number or word, a line dropped or doubled). `king/tests/programs/` holds hand-written stress programs for the
+edges (64-bit overflow, exact decimal expansions in `inspect`, dictionary key identity, cycles, the path to death).
+With `--gc-stress` Episode X collects at *every* statement: under AddressSanitizer an object freed while still in
+use would crash at once.
+
+Two runs of the same program on Episode X vs the reference, `-O2` (one machine, rough):
+
+| program | `king` | `queen` |
+|---|---|---|
+| 300 000 rounds making dictionaries, cyclic lists and closures | 0.26 s, 17 MB | 3.1 s, 15 MB |
+| `fib(25)` + a million-round `while` | 0.15 s | 4.6 s |
+

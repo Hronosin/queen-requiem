@@ -1,0 +1,9 @@
+💀 Error — rt_pow_fraction.qn, line 3
+  3 │ say x ** (1 / 3)
+            ^^
+  A negative number can't be raised to a fractional power: (-8) ** 0.3333333333333333 has no ordinary answer.
+  💡 Use a whole power, or raise the number without its minus and put the sign back yourself.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     x = -8
+[exit 1]

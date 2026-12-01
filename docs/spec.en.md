@@ -320,7 +320,7 @@ Parentheses `( )` group.
 | `a * n`, `n * a` | text or list, and a whole number `n ≥ 0` | `a` repeated `n` times |
 | `a / b` | numbers, `b ≠ 0` | if both are integers and the division is exact, an integer; otherwise a fraction (`7 / 2` → `3.5`, `6 / 2` → `3`) |
 | `a % b` | numbers, `b ≠ 0` | remainder; its sign follows `b` |
-| `a ** b` | numbers | power; `0 ** negative` is a division-by-zero error |
+| `a ** b` | numbers | power; `0 ** negative` is a division-by-zero error; a negative number to a fractional power is an error (QUEEN has no complex numbers) |
 
 Any other combination is a runtime error (e.g. `"5" + 3`, `true + 1`). Division or remainder by
 zero is a runtime error. Integers never overflow; a fractional result that would be infinite or
@@ -822,7 +822,7 @@ number of arguments or an argument of a wrong type is a runtime error.
 | `split(t)` | `разрежь` | text | list of words split by whitespace |
 | `split(t, sep)` | | text, text | list split by `sep`; `sep = ""` splits into characters |
 | `join(list)` / `join(list, sep)` | `склей` | list[, text] | items displayed (§10) and joined with `sep` (default `""`) |
-| `number(x)` | `число` | number or text | the number. A text must look like a QUEEN number: an optional `+`/`-`, digits, and an optional fractional part after `.` or `,`; spaces and `_` are ignored (`"1 000"`, `"-3,25"`). Anything else (`"nan"`, `"inf"`, `"1e5"`, `".5"`, `""`) is an error |
+| `number(x)` | `число` | number or text | the number. A text must look like a QUEEN number: an optional `+`/`-`, digits, and an optional fractional part after `.` or `,`; spaces and `_` are ignored (`"1 000"`, `"-3,25"`). Anything else (`"nan"`, `"inf"`, `"1e5"`, `".5"`, `""`) is an error, and so is a fraction beyond about ±1.8 × 10³⁰⁸ |
 | `text(x)` | `текст` | any | the value displayed as text (§10) |
 | `random()` | `случайное`, `случайно` | — | fraction in `[0, 1)` |
 | `random(list)` | | list | a random item; an empty list is an error |
@@ -830,11 +830,11 @@ number of arguments or an argument of a wrong type is a runtime error.
 | `push(list, x)` | `добавь` | list, any | appends `x` to the end; returns `nothing` |
 | `remove(list, x)` | `убери` | list, any | removes the first item equal to `x`; an error if there is none |
 | `remove(dict, key)` | | dictionary, key | removes the key; an error if there is none |
-| `range(n)` | `диапазон` | integer | `[0, 1, …, n-1]` — exactly `n` numbers, matching list indices |
+| `range(n)` | `диапазон` | integer | `[0, 1, …, n-1]` — exactly `n` numbers, matching list indices; a list too long to fit in memory is an out-of-memory error at the call |
 | `range(a, b)` | | two integers | from `a` to `b` **inclusive**; descending if `b < a` |
-| `round(x)` / `round(x, d)` | `округли` | number[, integer ≥ 0] | rounded half away from zero (`2.5` → `3`, `-2.5` → `-3`); without `d` the result is an integer |
+| `round(x)` / `round(x, d)` | `округли` | number[, integer ≥ 0] | rounded half away from zero (`2.5` → `3`, `-2.5` → `-3`), working on the number as displayed (`2.675` → `2.68`); without `d` the result is an integer (an integer comes back unchanged), with `d` a fraction |
 | `min(...)` / `max(...)` | `минимум` / `максимум` | one list, or several values | smallest / largest; all numbers or all texts |
-| `sum(list)` | `сумма` | list of numbers | the sum |
+| `sum(list)` | `сумма` | list of numbers | the sum, added left to right with `+` (`sum([])` is `0`) |
 | `keys(d)` / `values(d)` | `ключи` / `значения` | dictionary | list of keys / values, in order |
 | `get(d, key)` / `get(d, key, fallback)` | `возьми` | dictionary, key[, any] | the value, or `fallback` (default `nothing`) if there is no such key |
 | `type(x)` | `тип` | any | the type name as text, in the program language (§4.5) |
@@ -885,6 +885,7 @@ queen                         interactive mode
 queen file.qn                 run a program (also: queen run file.qn)
 queen show file.qn --to en    show the program in another language
 queen test [dir|file]         run the golden-file tests (§13.1)
+queen check file.qn [--ast]   only parse the program (--ast prints the parse tree)
 queen version | help
 --lang en|ru                  set the message language (QUEEN_LANG works too)
 --quiet                       hide advice (§11.5; QUEEN_QUIET=1 works too)
@@ -902,7 +903,8 @@ with `:` starts a block that ends with an empty line.
 `name.args` replaces the command-line arguments (`{file}` stands for the test file). The environment is
 pinned (no colours, `C` locale, `QUEEN_SEED=42` for `random`) so results don't depend on the machine.
 `queen test --update` rewrites `.out` files; it is used only after reading the diff and agreeing that the
-new output is correct.
+new output is correct. `queen test --engine PATH` runs the same tests with another engine binary — the C engine,
+KING v1 — so one set of golden files is the ruler for both engines.
 
 ---
 

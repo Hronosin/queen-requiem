@@ -17,7 +17,8 @@ USAGE_RU = """👑 Queen Requiem v{v} — движок KING, библиотек�
   queen run файл.qn           то же самое
   queen show файл.qn --to en  показать программу на другом языке (en / ru)
   queen check файл.qn [--ast]  только разобрать программу (без запуска); --ast — показать дерево
-  queen test [папка|файл]     прогнать тесты (--update — переписать ожидаемый вывод)
+  queen test [папка|файл]     прогнать тесты (--update — переписать ожидаемый вывод;
+                              --engine ПУТЬ — прогнать другим движком, например king/build/king)
   queen version               версия
 
   --lang en|ru                язык сообщений об ошибках (по умолчанию — язык системы)
@@ -31,7 +32,8 @@ USAGE_EN = """👑 Queen Requiem v{v} — KING engine, Weathergirl stdlib
   queen run file.qn           same thing
   queen show file.qn --to ru  show a program in another language (en / ru)
   queen check file.qn [--ast] only parse the program (don't run it); --ast prints the tree
-  queen test [dir|file]       run the tests (--update rewrites expected output)
+  queen test [dir|file]       run the tests (--update rewrites expected output;
+                              --engine PATH runs them with another engine, e.g. king/build/king)
   queen version               version
 
   --lang en|ru                language of error messages (default: the system language)

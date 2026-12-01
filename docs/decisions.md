@@ -428,3 +428,77 @@ CI runs the comparison with Python 3.13 (the Unicode version the tables come fro
 быть `volatile` (иначе язык сообщения об ошибке выбирался неверно), а текст с символом NUL обрезался на нём (параметры
 сообщений теперь хранят длину). Ещё в словарь переехали «файл не найден / не UTF-8» командной строки. CI гоняет сверку
 на Python 3.13 (той версии Unicode, из которой взяты таблицы).
+
+### D-034 — Holes in the reference, found by porting it · Дыры в эталоне, найденные при переносе (2026-12-01)
+
+**EN.** Writing the C engine means reading every line of the reference, and seven places turned out to
+leak Python through the frozen spec. Fixed as bug fixes (spec 0.7 allows those), each with a golden test:
+(1) `(-8) ** 0.5` answered with a **complex number** printed Python-style — now an error, `pow_fraction`
+(QUEEN has no complex numbers); (2) `round(10 ** 30)` crashed inside Python's `decimal` (28-digit precision) —
+an integer now comes back unchanged, and fractions are rounded from the number **as displayed**, with enough
+precision; (3) `number("9" * 400 + ".5")` gave a silent `∞` — now "too big"; with this there is no way left to
+make `∞` at all; (4) `sum` silently overflowed to `∞`, and since Python 3.12 adds fractions with extra hidden
+precision, its results depended on the Python version — `sum` is now plain left-to-right `+`;
+(5) `range(10 ** 30)` crashed with Python's own `OverflowError` — now an out-of-memory error at the call, like
+any list too big to exist; (6) `wait(10 ** 30)` crashed — the OS can't sleep that long in one go, so it sleeps in
+day-long chunks; (7) a user function called `builtins` was mistaken for the Weathergirl scope (assignments in it
+failed, its autopsy was empty) — the Weathergirl scope is now recognised by having no parent, not by its name.
+**RU.** Писать движок на C — значит прочитать каждую строку эталона, и в семи местах сквозь замороженную спеку
+просвечивал Python. Исправлено как баги (спека 0.7 это разрешает), на каждое — эталонный тест:
+(1) `(-8) ** 0.5` отвечал **комплексным числом** в записи Python — теперь ошибка `pow_fraction` (комплексных
+чисел в QUEEN нет); (2) `округли(10 ** 30)` падал внутри питоновского `decimal` (точность 28 цифр) — целое теперь
+возвращается как есть, а дробные округляются по числу **так, как оно показывается**, с достаточной точностью;
+(3) `число("9" * 400 + ".5")` молча давал `∞` — теперь «слишком большое»; после этого получить `∞` вообще больше
+нечем; (4) `сумма` молча переполнялась в `∞`, а начиная с Python 3.12 дробные складываются с дополнительной скрытой
+точностью, и результат зависел от версии Python — теперь `сумма` — это обычный `+` слева направо;
+(5) `диапазон(10 ** 30)` падал с питоновским `OverflowError` — теперь это ошибка нехватки памяти в месте вызова,
+как у любого списка, которому не существовать; (6) `подожди(10 ** 30)` падал — ОС не умеет спать так долго за раз,
+поэтому сон идёт кусками по суткам; (7) пользовательская функция с именем `builtins` принималась за область
+Weathergirl (присваивания в ней падали, вскрытие было пустым) — теперь область Weathergirl узнаётся по тому, что у
+неё нет родителя, а не по имени.
+
+### D-035 — KING v1, milestone 3: VMOON runs, Episode X cleans up · KING v1, веха 3: VMOON работает, Episode X убирает (2026-12-01)
+
+**EN.** The C engine now **runs programs**: `king file.qn`. The parse tree is compiled into bytecode (one
+instruction stream per function) that VMOON walks with a value stack and a frame stack — no C recursion for QUEEN
+calls, so the 400-call limit is exact. Every instruction that can fail points at its parse-tree node, so errors
+carry the reference's positions and parameters; evaluation order is the reference's, including the subtle
+spots (`x += f()` reads `x` before calling `f`; `say a, push(a, 1)` shows `a` before the push). Values are
+small tagged structs; whole numbers live in 64 bits and move to big integers on overflow, never changing a result
+(D-030); dictionaries keep insertion order, and `1`, `1.0` and a huge integer equal to a fraction are one key.
+Scopes are real objects (closures capture them), so the autopsy shows exactly the reference's variables.
+**Episode X, stage 1** is a plain mark-and-sweep that runs only at the start of a statement, where everything alive
+is reachable from the stacks, scopes and constants — C code never holds an object across that point, so nothing
+can be freed from under it. `KING_GC_STRESS=1` makes it collect at every statement for testing. Python's Mersenne
+Twister is ported (seeding, `random()`, `choice`, `randint` with unlimited integers), so seeded programs print the
+same numbers. Ctrl+C and a closed pipe behave like the reference. Proof: 20 of 21 core golden tests and 63 of 64
+error tests pass with `queen test --engine king/build/king` (the rest need plans or "did you mean"); and
+`king/tests/diff_run.py` compared ~15,000 runs — every runnable test and example, thousands of generated programs,
+mutants of the real ones, hand-written edge programs — on gcc with ASan+UBSan, gcc -O2 and clang -O3, with and
+without collecting at every statement: **0 differences**. Left for milestone 4 on purpose: "did you mean ...?"
+(difflib), advice notes, the last inline texts. Left for milestone 5: plans, rules, classes, files — `king` refuses
+such programs with exit code 2 instead of running them half-way. Roughly 10–30× faster than the reference on small
+benchmarks. Known limitations: very deep nesting in `==` (the reference hits Python's recursion limit at a depth
+that depends on Python's own frames); invalid UTF-8 typed into `ask`.
+**RU.** Движок на C теперь **выполняет программы**: `king файл.qn`. Дерево разбора компилируется в байткод (свой
+поток инструкций у каждой функции), по которому идёт VMOON со стеком значений и стеком вызовов — вызовы QUEEN не
+используют рекурсию C, поэтому предел в 400 вызовов точный. Каждая инструкция, которая может упасть, знает свой
+узел дерева, поэтому у ошибок те же позиции и параметры, что у эталона; порядок вычисления — тоже эталонный, включая
+тонкие места (`x += f()` читает `x` до вызова `f`; `скажи a, добавь(a, 1)` показывает `a` до добавления). Значения —
+маленькие структуры с тегом; целые живут в 64 битах и переходят на длинные при переполнении, не меняя результат
+(D-030); словари помнят порядок добавления, а `1`, `1.0` и огромное целое, равное дробному, — один и тот же ключ.
+Области видимости — настоящие объекты (замыкания их захватывают), поэтому вскрытие показывает ровно те же
+переменные, что и эталон. **Episode X, этап 1** — простой mark-and-sweep, который запускается только в начале
+команды, где всё живое достижимо из стеков, областей и констант: код на C никогда не держит объект через эту точку,
+поэтому ничего не может быть удалено у него из-под ног. `KING_GC_STRESS=1` заставляет собирать мусор на каждой
+команде — для тестов. Перенесён питоновский вихрь Мерсенна (начальное зерно, `random()`, `choice`, `randint` с
+неограниченными целыми), поэтому программы с зерном печатают те же числа. Ctrl+C и закрытая труба ведут себя как у
+эталона. Доказательства: 20 из 21 эталонного теста ядра и 63 из 64 тестов ошибок проходят через
+`queen test --engine king/build/king` (остальным нужны планы или «может, ты имел в виду»); а
+`king/tests/diff_run.py` сравнил ~15 000 запусков — все тесты и примеры, которые можно выполнить, тысячи
+сгенерированных программ, мутанты настоящих, написанные руками программы на краевые случаи — на gcc с ASan+UBSan,
+gcc -O2 и clang -O3, со сборкой мусора на каждой команде и без: **0 различий**. Нарочно оставлено на веху 4:
+«может, ты имел в виду…» (difflib), советы королевы, последние тексты в коде. На веху 5: планы, правила, классы,
+файлы — такие программы `king` отклоняет с кодом 2, а не выполняет наполовину. На маленьких замерах примерно в
+10–30 раз быстрее эталона. Известные ограничения: очень глубокая вложенность в `==` (эталон упирается в предел
+рекурсии Python на глубине, которая зависит от его собственных кадров); невалидный UTF-8, введённый в `спроси`.
