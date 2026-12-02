@@ -111,11 +111,11 @@ static char **test_env(void)
     for (size_t i = 0; i < n; i++) {
         const char *v = environ[i];
         if (!strncmp(v, "LC_", 3) || !strncmp(v, "QUEEN_", 6) || !strncmp(v, "LANG=", 5)
-            || !strncmp(v, "NO_COLOR=", 9) || !strncmp(v, "PYTHONIOENCODING=", 17)
+            || !strncmp(v, "NO_COLOR=", 9) || !strncmp(v, "PYTHONIOENCODING=", 17) || !strncmp(v, "TZ=", 3)
             || !strncmp(v, "PYTHONDONTWRITEBYTECODE=", 24)) continue;
         env[k++] = (char *)v;
     }
-    const char *pinned[] = {"LANG=C", "LC_ALL=C", "NO_COLOR=1", "QUEEN_SEED=42", "PYTHONIOENCODING=utf-8",
+    const char *pinned[] = {"LANG=C", "LC_ALL=C", "NO_COLOR=1", "QUEEN_SEED=42", "TZ=UTC", "PYTHONIOENCODING=utf-8",
                             "PYTHONDONTWRITEBYTECODE=1"};
     for (size_t i = 0; i < sizeof pinned / sizeof *pinned; i++) env[k++] = (char *)pinned[i];
     env[k] = NULL;

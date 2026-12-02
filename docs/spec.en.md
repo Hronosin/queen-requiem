@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 1.0 — 👑 (implementation: `queen` 1.0.0, KING v1) · Decisions log: [decisions.md](decisions.md)
+**Version:** 1.1 — 👑 (implementation: `queen` 1.1.0, KING v1) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -907,6 +907,10 @@ from `0`, like indices (§6.8).
 | `angle(dx, dy)` | `угол` | two numbers | which way an arrow from `(0, 0)` to `(dx, dy)` points, in radians (`atan2`; `(0, 0)` gives `0`) |
 | `degrees(x)` / `in_degrees(x)` | `градусы` / `в_градусах` | number | degrees turned into radians / radians into degrees |
 | `pi` | `пи` | — | the number π (a value, not a function) |
+| `now()` | `сейчас` | — | seconds since the program started, a fraction (a steady clock: for games and timing) |
+| `time()` / `time(y, m, d[, h, min, s])` | `время` | — / whole numbers | seconds since 1970-01-01 UTC, a fraction / that local moment, a whole number. A moment that doesn't exist (31 February) is an error (`bad_date`) |
+| `date()` / `date(seconds)` | `дата` | — / number | the local moment as a dictionary: year, month, day, hour, minute, second, weekday (Monday `1` … Sunday `7`); the keys are in the program language (§4.5): `date()["year"]`, `дата()["год"]` |
+| `format_time(seconds)` | `как_время` | number | `"m:ss"`, or `"h:mm:ss"` from an hour on — for timers (whole seconds, rounded down) |
 
 **Degrees: `°`.** Angles are radians — the functions' own language. A value followed by `°` (U+00B0) is in
 degrees: `sin(90°)`. A number written with `°` is turned into radians once, before the program runs — it costs
@@ -988,7 +992,7 @@ with `:` starts a block that ends with an empty line.
 `queen test [folder|file]` (default: `tests` in the current folder) runs every `name.qn` under it as a separate process and compares everything it printed
 (output and errors, in order) plus its exit code with `name.out`. `name.in` is fed as keyboard input,
 `name.args` replaces the command-line arguments (`{file}` stands for the test file). The environment is
-pinned (no colours, `C` locale, `QUEEN_SEED=42` for `random`) so results don't depend on the machine.
+pinned (no colours, `C` locale, `QUEEN_SEED=42` for `random`, `TZ=UTC` for `date`) so results don't depend on the machine.
 `queen test --update` rewrites `.out` files; it is used only after reading the diff and agreeing that the
 new output is correct. `queen test --engine PATH` runs the same tests with another engine — e.g. `prototype/queen`, the Python
 prototype — so one set of golden files is the ruler for every engine.

@@ -1352,6 +1352,114 @@ static Value f_log(VM *vm, Value *a, int argc, const Node *at, const char *fn)
     return v_float(lx / lb);
 }
 
+
+/* ====================================================================== Weathergirl 1.1: time
+ * now()  — seconds since the program started (a steady clock: for games and timing);
+ * time() — seconds since 1970 (to keep in files, to compare days); time(y, m, d[, h, min, s]) — that moment;
+ * date() / date(seconds) — the parts of a moment, local time, keys in the program language;
+ * format_time(seconds) — "1:02:05" for timers. */
+
+static struct timespec g_started;
+
+static Value f_now(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)vm; (void)a; (void)argc; (void)at; (void)fn;
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return v_float((double)(t.tv_sec - g_started.tv_sec) + (double)(t.tv_nsec - g_started.tv_nsec) / 1e9);
+}
+
+static _Noreturn void bad_date(VM *vm, const Node *at, const char *fn, const int64_t *p, int n)
+{
+    char when[96];
+    if (n <= 3) snprintf(when, sizeof when, "%04lld-%02lld-%02lld", (long long)p[0], (long long)p[1], (long long)p[2]);
+    else snprintf(when, sizeof when, "%04lld-%02lld-%02lld %02lld:%02lld:%02lld", (long long)p[0], (long long)p[1],
+                  (long long)p[2], (long long)p[3], (long long)p[4], (long long)p[5]);
+    rt_begin(vm, "bad_date", at);
+    rt_param_cstr(vm, "fn", fn);
+    rt_param_cstr(vm, "when", when);
+    rt_throw(vm);
+}
+
+static Value f_time(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    if (argc == 0) {
+        struct timespec t;
+        clock_gettime(CLOCK_REALTIME, &t);
+        return v_float((double)t.tv_sec + (double)t.tv_nsec / 1e9);
+    }
+    if (argc < 3) {
+        rt_begin(vm, "time_args", at);
+        rt_param_cstr(vm, "fn", fn);
+        rt_throw(vm);
+    }
+    int64_t p[6] = {0, 1, 1, 0, 0, 0};
+    for (int i = 0; i < argc; i++) {
+        want(vm, at, fn, i + 1, a[i], a[i].tag == V_INT, "number", NULL);
+        p[i] = a[i].as.i;
+    }
+    static const int64_t LIMIT[6][2] = {{1, 9999}, {1, 12}, {1, 31}, {0, 23}, {0, 59}, {0, 59}};
+    for (int i = 0; i < 6; i++)
+        if (p[i] < LIMIT[i][0] || p[i] > LIMIT[i][1]) bad_date(vm, at, fn, p, argc);
+    struct tm tm = {0};
+    tm.tm_year = (int)p[0] - 1900;
+    tm.tm_mon = (int)p[1] - 1;
+    tm.tm_mday = (int)p[2];
+    tm.tm_hour = (int)p[3];
+    tm.tm_min = (int)p[4];
+    tm.tm_sec = (int)p[5];
+    tm.tm_isdst = -1;
+    time_t t = mktime(&tm);
+    /* mktime quietly moves 31 February to March: a date that moved didn't exist */
+    if (tm.tm_year != (int)p[0] - 1900 || tm.tm_mon != (int)p[1] - 1 || tm.tm_mday != (int)p[2])
+        bad_date(vm, at, fn, p, argc);
+    return v_int((int64_t)t);
+}
+
+static Value f_date(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    time_t t;
+    if (argc == 0) t = time(NULL);
+    else {
+        want(vm, at, fn, 1, a[0], is_num(a[0]), "number", NULL);
+        double d;
+        if (!num_to_double(a[0], &d) || !isfinite(d) || fabs(d) > 2.5e11) {     /* about ±8000 years */
+            rt_begin(vm, "date_range", at);
+            rt_param_cstr(vm, "fn", fn);
+            rt_param_val(vm, "x", a[0], false);
+            rt_throw(vm);
+        }
+        t = (time_t)floor(d);
+    }
+    struct tm tm;
+    if (!localtime_r(&t, &tm)) fail(vm, "number_too_big", at);
+    Value r = dict_new(vm);
+    struct { const char *key; int v; } parts[] = {
+        {"date_year", tm.tm_year + 1900}, {"date_month", tm.tm_mon + 1}, {"date_day", tm.tm_mday},
+        {"date_hour", tm.tm_hour}, {"date_minute", tm.tm_min}, {"date_second", tm.tm_sec},
+        {"date_weekday", tm.tm_wday == 0 ? 7 : tm.tm_wday}};                    /* Monday 1 … Sunday 7 */
+    for (size_t i = 0; i < sizeof parts / sizeof *parts; i++) {
+        const char *k = catalog_get("ui", parts[i].key, g_display);
+        dict_set(vm, AS_DICT(r), text_new(vm, k, strlen(k)), v_int(parts[i].v));
+    }
+    return r;
+}
+
+/* format_time(seconds): "m:ss", or "h:mm:ss" from an hour on; whole seconds, rounded down */
+static Value f_format_time(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    double d = num_arg(vm, a, 1, at, fn);
+    bool neg = d < 0;
+    double s = floor(fabs(d));
+    if (s > 9e15) fail(vm, "number_too_big", at);
+    long long total = (long long)s, h = total / 3600, m = total / 60 % 60, sec = total % 60;
+    char buf[64];
+    if (h) snprintf(buf, sizeof buf, "%s%lld:%02lld:%02lld", neg ? "-" : "", h, m, sec);
+    else snprintf(buf, sizeof buf, "%s%lld:%02lld", neg && total ? "-" : "", m, sec);
+    return text_new(vm, buf, strlen(buf));
+}
+
 /* module `files`: files.c */
 Value f_read(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 Value f_lines(VM *vm, Value *a, int argc, const Node *at, const char *fn);
@@ -1386,6 +1494,8 @@ const BuiltinDef WEATHERGIRL[] = {
     {"log", f_log, 1, 2, NULL}, {"sin", f_sin, 1, 1, NULL}, {"cos", f_cos, 1, 1, NULL},
     {"tan", f_tan, 1, 1, NULL}, {"angle", f_angle, 2, 2, NULL}, {"degrees", f_degrees, 1, 1, NULL},
     {"in_degrees", f_in_degrees, 1, 1, NULL},
+    {"now", f_now, 0, 0, NULL}, {"time", f_time, 0, 6, NULL}, {"date", f_date, 0, 1, NULL},
+    {"format_time", f_format_time, 1, 1, NULL},
 };
 #define FIRST_1_1 "upper"     /* the first function of Weathergirl 1.1 in the table above */
 const int WEATHERGIRL_COUNT = (int)(sizeof WEATHERGIRL / sizeof WEATHERGIRL[0]);
@@ -1405,6 +1515,7 @@ static int level_count(void)
 void weathergirl_install(VM *vm, Scope *s, const char *module)
 {
     int count = level_count();
+    if (!module) clock_gettime(CLOCK_MONOTONIC, &g_started);   /* now() counts from here */
     if (!module && count == WEATHERGIRL_COUNT) {              /* constants (1.1): pi */
         scope_set(vm, s, sym_intern(vm, "pi", 2), v_float(QUEEN_PI));
         for (size_t k = 0; k < maps_alias_count(); k++) {

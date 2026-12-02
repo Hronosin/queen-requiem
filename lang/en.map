@@ -97,6 +97,11 @@ angle = angle
 degrees = degrees
 in_degrees = in_degrees
 pi = pi
+# Weathergirl 1.1: time
+now = now
+time = time
+date = date
+format_time = format_time
 
 # --- module files (use files) ---
 read = read

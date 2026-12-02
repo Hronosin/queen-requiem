@@ -1,0 +1,10 @@
+# Weathergirl 1.1: time — the tester pins TZ=UTC, so dates are the same on every machine
+let start = now()
+wait(0.05)
+say now() - start >= 0.05, now() >= 0, time() > 1700000000
+let d = date(0)
+say d
+say date(time(2026, 12, 31, 23, 59, 59))
+say date(time(2024, 2, 29))["weekday"], time(1970, 1, 1), time(2026, 1, 1) - time(2025, 1, 1)
+say format_time(3725), format_time(65.9), format_time(5), format_time(-5), format_time(90000)
+say type(date()), length(keys(date()))

@@ -16,10 +16,10 @@ The anti–Gold Experience Requiem: you **always** reach the truth of why you di
 
 | Name | What it is | Status |
 |---|---|---|
-| **Queen Requiem** | the language | **v1.0** 👑 |
+| **Queen Requiem** | the language | **v1.1** 👑 |
 | **KING** | the engine that runs your code | **v1**: bytecode VM in C ✅ — the `queen` command |
 | **QR Prototype** | KING v0, the Python tree-walker that designed the language | 🫡 retired with honours, [prototype/](prototype/README.md) |
-| **Weathergirl** | the standard library | core ✅, `files` ✅, `window`/`sound` later |
+| **Weathergirl** | the standard library | 1.1: core ✅ (text, sequences, math, time), `files` ✅, `window`/`sound` later |
 | **identity** | the magnifying glass: shows what any value is made of | ✅ |
 | **VMOON** | Virtual Machine Of Ordered Nodes — the bytecode VM inside KING v1 (*Very Much Overengineered, Obviously Not*) | ✅ |
 | **Episode X** | the garbage collector of KING v1: generational mark-and-sweep (D-029) | 🌗 stage 1: mark-and-sweep ✅ |
@@ -143,8 +143,21 @@ let goblin = Unit("goblin", 40)   # no init? values fill the fields in order
 
 Inherit more than 3 levels deep and the Queen gives advice (🤔, never an error; `--quiet` hides it).
 
-Built-in functions (Weathergirl): `length`, `split`, `join`, `number`, `text`, `random`, `push`,
-`remove`, `range`, `round`, `min`, `max`, `sum`, `type`, `wait`, `keys`, `values`, `get` — see [§12 of the spec](docs/spec.en.md#12-weathergirl-standard-library).
+### Weathergirl, the standard library (no `use` needed)
+
+A text and a list are both sequences: where it makes sense, one function takes either, and gives back a
+**new** value — only `push`, `remove` and `insert` change their list. Full list: [§12 of the spec](docs/spec.en.md#12-weathergirl-standard-library).
+
+```
+length, split, join, number, text, type, keys, values, get, range, min, max, sum, round, random, wait
+upper("Straße")              # "STRASSE"        lower, trim, replace, starts, ends, find, count
+pad("Rem", 8), pad_left(42, 5)                  # columns
+sort(party, by_hp)           # a new list; by_hp is your function   reverse, shuffle, unique, copy
+part("requiem", 0, 2)        # "req" — both ends included, like range;   insert(list, 0, x)
+sin(30°), cos(pi)            # 0.5, -1 — radians, ° for degrees      tan, angle(dx, dy), in_degrees
+abs, sign, sqrt(16) → 4, floor, ceil, clamp(x, 0, 100), log(8, 2) → 3, pi
+now(), time(), date(), format_time(3725) → "1:02:05"
+```
 
 ## Files
 
@@ -161,7 +174,7 @@ program, wherever you launch it from. See `examples/12_save_game.qn` (run it a f
 ## Tests
 
 ```bash
-./queen test                 # 👑 200/200 passed
+./queen test                 # 👑 222/222 passed
 ./queen test tests/plans     # one folder (or one file)
 make test                    # everything: also sanitizers and the differential tests (needs Python 3)
 ```

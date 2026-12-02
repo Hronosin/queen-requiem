@@ -111,6 +111,9 @@ sqrt_negative = {fn} has no answer for {x}: no number times itself is negative.
 clamp_order = {fn}: the lower bound {lo} is above the upper bound {hi}.
 log_domain = {fn} only works on numbers above 0, not {x}.
 log_base = {fn}: the base must be above 0 and not 1, not {base}.
+bad_date = {fn}: there's no such moment as {when}.
+time_args = {fn} takes nothing (now), or a year, a month and a day (and maybe hours, minutes, seconds).
+date_range = {fn} works with moments within about 8000 years of 1970, not {x}.
 save_cycle = {where} contains itself, so the file would never end.
 save_too_deep = {where} has lists or dictionaries nested deeper than {max} levels — a file keeps at most {max}.
 file_failed = Couldn't work with '{path}': {reason}.
@@ -135,6 +138,7 @@ out_of_memory = Out of memory: the value got far too huge.
 internal = This isn't your fault, it's a bug inside QUEEN itself: {msg}
 
 [hint]
+bad_date = Months go 1–12, days as the calendar has them (29 February only in a leap year), hours 0–23, minutes and seconds 0–59.
 tan_infinite = The line is vertical there. If you want a direction, angle(dx, dy) has no such hole.
 clamp_order = Swap them: clamp(x, lower, upper).
 insert_range = Places go from 0 (the start) to {n} (the end); -1 is the end too.
@@ -209,6 +213,13 @@ move_unknown_name = Move {n} of plan '{plan}' failed because there's no '{name}'
 deep_inheritance = Class {cls} inherits {depth} levels deep ({chain}). Allowed, but painful to read. Consider putting what you need into a field (composition) instead of another parent.
 
 [ui]
+date_year = year
+date_month = month
+date_day = day
+date_hour = hour
+date_minute = minute
+date_second = second
+date_weekday = weekday
 error = 💀 Error
 line = line
 autopsy = 🔬 Autopsy — what was in memory at the moment of death:

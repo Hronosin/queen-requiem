@@ -12,7 +12,7 @@
 #include "unicode.h"
 #include "vm.h"
 
-#define QUEEN_VERSION "1.0.0"   /* the language version (the prototype says the same) */
+#define QUEEN_VERSION "1.1.0"   /* the language version (the prototype stays at 1.0.0) */
 
 
 /* Under AddressSanitizer a huge malloc must fail like it does in a normal build (QUEEN reports

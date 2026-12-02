@@ -1036,3 +1036,27 @@ becomes something you *write*. Two ways to get there, to decide later:
 - Эталонные тесты: `weathergirl/math`, `math_ru`, `math_no_mentor` (то же без заметки), ошибки
   `err_tan_infinite`, `err_sqrt_negative`, `err_degrees_text`.
 
+### D-052 — Weathergirl 1.1, part 4: time; Queen Requiem 1.1 · Weathergirl 1.1, часть 4: время; Queen Requiem 1.1 (2026-12-02)
+
+**EN.** `now()` (seconds since the start, a steady clock), `time()` (seconds since 1970) and `time(y, m, d[, h,
+min, s])` (that local moment; one that doesn't exist — 29 February 2027 — is an error, `mktime` isn't allowed to
+quietly move it), `date()` / `date(seconds)` (a dictionary, keys in the program language — Hronosin's choice — with
+the weekday Monday 1 … Sunday 7), `format_time(seconds)` (`"1:02:05"`). `queen test` now pins `TZ=UTC` too, so a
+golden test with dates gives the same output everywhere. Spec §12.1, §13.1; golden tests `weathergirl/time`,
+`time_ru`, `err_bad_date`.
+With that, the standard library planned with Hronosin (D-048) is in: text, sequences, math, time — 35 new names (34 functions and `pi`),
+each in English and Russian, all in KING only (the prototype stays 1.0, the differential tests run at
+`QUEEN_LEVEL=1.0`). **The language is 1.1**: everything 1.0 had works the same (the stability rule, spec §1),
+`show` stopped renaming programs' own names (a 1.0 bug, D-048), and there is one new operator, `°`.
+**RU.** `сейчас()` (секунды с запуска, ровные часы), `время()` (секунды с 1970 года) и `время(г, м, д[, ч, мин,
+с])` (этот местный момент; несуществующий — 29 февраля 2027 — ошибка, `mktime` не позволено тихо его сдвинуть),
+`дата()` / `дата(секунды)` (словарь, ключи на языке программы — выбор Hronosin — с днём недели: понедельник 1 …
+воскресенье 7), `как_время(секунды)` (`"1:02:05"`). `queen test` теперь закрепляет и `TZ=UTC`, так что эталонный
+тест с датами выдаёт одно и то же везде. Спека §12.1, §13.1; эталонные тесты `weathergirl/time`, `time_ru`,
+`err_bad_date`.
+На этом стандартная библиотека, запланированная с Hronosin (D-048), на месте: текст, последовательности,
+математика, время — 35 новых имён (34 функции и `пи`), каждое по-английски и по-русски, всё только в KING (прототип остаётся 1.0,
+дифф-тесты идут на `QUEEN_LEVEL=1.0`). **Язык — 1.1**: всё, что было в 1.0, работает так же (правило стабильности,
+спека §1), `show` перестал переименовывать собственные имена программ (баг 1.0, D-048), и появился один новый
+оператор — `°`.
+

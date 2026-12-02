@@ -98,6 +98,11 @@ angle = угол
 degrees = градусы
 in_degrees = в_градусах
 pi = пи
+# Weathergirl 1.1: время
+now = сейчас
+time = время
+date = дата
+format_time = как_время
 
 # --- модуль файлы (используй файлы) ---
 read = прочитай

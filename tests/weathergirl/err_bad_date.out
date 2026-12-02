@@ -1,0 +1,6 @@
+💀 Error — err_bad_date.qn, line 1
+  1 │ let deadline = time(2027, 2, 29)
+                         ^
+  time: there's no such moment as 2027-02-29.
+  💡 Months go 1–12, days as the calendar has them (29 February only in a leap year), hours 0–23, minutes and seconds 0–59.
+[exit 1]
