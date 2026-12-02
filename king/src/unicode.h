@@ -15,5 +15,8 @@ bool u_is_printable(uint32_t cp);   /* str.isprintable() */
 bool u_is_cyrillic(uint32_t cp);    /* the reference's "is this a Russian letter" */
 int u_decimal_value(uint32_t cp);   /* regex \d -> 0..9, otherwise -1 */
 uint32_t u_lower(uint32_t cp);      /* str.lower() for one character, or U_LOWER_MULTI */
+/* full case mapping of one character as UTF-8 (ß -> "SS"), or NULL when it doesn't change */
+const char *u_upper_full(uint32_t cp, size_t *len);
+const char *u_lower_full(uint32_t cp, size_t *len);
 
 #endif

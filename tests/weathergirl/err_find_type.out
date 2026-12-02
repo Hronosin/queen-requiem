@@ -1,0 +1,5 @@
+💀 Error — err_find_type.qn, line 1
+  1 │ say find(42, 4)
+              ^
+  'find': value #1 must be text / list, got number: 42.
+[exit 1]

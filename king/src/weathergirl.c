@@ -633,6 +633,213 @@ static Value f_get(VM *vm, Value *a, int argc, const Node *at, const char *fn)
     return e ? e->val : fallback;
 }
 
+
+/* ====================================================================== Weathergirl 1.1: text
+ * Universal where it makes sense: a text and a list are both sequences, so replace / starts / ends /
+ * find / count take either (a text looks for a piece of text, a list for an item equal to it). Nothing
+ * here changes its argument: each returns a new value. */
+
+static size_t chars_before(const Text *t, size_t byte)      /* character index of a byte offset */
+{
+    size_t n = 0;
+    for (size_t i = 0; i < byte; i++) n += ((unsigned char)t->s[i] & 0xC0) != 0x80;
+    return n;
+}
+
+static Value change_case(VM *vm, Value *a, const Node *at, const char *fn, bool upper)
+{
+    want(vm, at, fn, 1, a[0], is_text(a[0]), "text", NULL);
+    Text *t = AS_TEXT(a[0]);
+    StrBuf *b = &vm->scratch[2];
+    sb_clear(b);
+    for (size_t i = 0; i < t->len;) {
+        uint32_t cp;
+        int k = utf8_decode(t->s + i, t->len - i, &cp);
+        if (k <= 0) k = 1;
+        size_t n;
+        const char *m = upper ? u_upper_full(cp, &n) : u_lower_full(cp, &n);
+        if (m) sb_append(b, m, n);
+        else sb_append(b, t->s + i, (size_t)k);
+        i += (size_t)k;
+    }
+    return text_new(vm, b->data ? b->data : "", b->len);
+}
+
+static Value f_upper(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    return change_case(vm, a, at, fn, true);
+}
+
+static Value f_lower(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    return change_case(vm, a, at, fn, false);
+}
+
+static Value f_trim(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_text(a[0]), "text", NULL);
+    Text *t = AS_TEXT(a[0]);
+    size_t start = 0, end = t->len;
+    uint32_t cp;
+    int k;
+    while (start < end && (k = utf8_decode(t->s + start, end - start, &cp)) > 0 && u_is_space(cp)) start += (size_t)k;
+    while (end > start) {
+        size_t j = end - 1;
+        while (j > start && ((unsigned char)t->s[j] & 0xC0) == 0x80) j--;
+        if (utf8_decode(t->s + j, end - j, &cp) <= 0 || !u_is_space(cp)) break;
+        end = j;
+    }
+    return text_new(vm, t->s + start, end - start);
+}
+
+/* the piece to look for in a text: a text, not empty when `nonempty` */
+static Text *needle(VM *vm, Value *a, int n, const Node *at, const char *fn, bool nonempty)
+{
+    want(vm, at, fn, n, a[n - 1], is_text(a[n - 1]), "text", NULL);
+    Text *x = AS_TEXT(a[n - 1]);
+    if (nonempty && !x->len) {
+        rt_begin(vm, "empty_needle", at);
+        rt_param_cstr(vm, "fn", fn);
+        rt_throw(vm);
+    }
+    return x;
+}
+
+static Value f_replace(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_text(a[0]) || is_list(a[0]), "text", "list");
+    if (is_list(a[0])) {
+        List *l = AS_LIST(a[0]);
+        Value r = list_new(vm, l->len);
+        for (size_t i = 0; i < l->len; i++)
+            list_push(vm, AS_LIST(r), deep_eq(vm, l->items[i], a[1]) ? a[2] : l->items[i]);
+        return r;
+    }
+    Text *t = AS_TEXT(a[0]), *old = needle(vm, a, 2, at, fn, true);
+    want(vm, at, fn, 3, a[2], is_text(a[2]), "text", NULL);
+    Text *new = AS_TEXT(a[2]);
+    StrBuf *b = &vm->scratch[2];
+    sb_clear(b);
+    size_t i = 0;
+    while (i < t->len) {
+        if (i + old->len <= t->len && memcmp(t->s + i, old->s, old->len) == 0) {
+            sb_append(b, new->s, new->len);
+            i += old->len;
+        } else sb_append(b, t->s + i++, 1);
+    }
+    return text_new(vm, b->data ? b->data : "", b->len);
+}
+
+static Value starts_ends(VM *vm, Value *a, const Node *at, const char *fn, bool at_end)
+{
+    want(vm, at, fn, 1, a[0], is_text(a[0]) || is_list(a[0]), "text", "list");
+    if (is_text(a[0])) {
+        Text *t = AS_TEXT(a[0]), *x = needle(vm, a, 2, at, fn, false);
+        if (x->len > t->len) return v_bool(false);
+        return v_bool(memcmp(t->s + (at_end ? t->len - x->len : 0), x->s, x->len) == 0);
+    }
+    want(vm, at, fn, 2, a[1], is_list(a[1]), "list", NULL);
+    List *l = AS_LIST(a[0]), *x = AS_LIST(a[1]);
+    if (x->len > l->len) return v_bool(false);
+    size_t off = at_end ? l->len - x->len : 0;
+    for (size_t i = 0; i < x->len; i++)
+        if (!deep_eq(vm, l->items[off + i], x->items[i])) return v_bool(false);
+    return v_bool(true);
+}
+
+static Value f_starts(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    return starts_ends(vm, a, at, fn, false);
+}
+
+static Value f_ends(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    return starts_ends(vm, a, at, fn, true);
+}
+
+static Value f_find(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_text(a[0]) || is_list(a[0]), "text", "list");
+    if (is_list(a[0])) {
+        List *l = AS_LIST(a[0]);
+        for (size_t i = 0; i < l->len; i++)
+            if (deep_eq(vm, l->items[i], a[1])) return v_int((int64_t)i);
+        return v_nothing();
+    }
+    Text *t = AS_TEXT(a[0]), *x = needle(vm, a, 2, at, fn, false);
+    for (size_t i = 0; i + x->len <= t->len; i++)
+        if (memcmp(t->s + i, x->s, x->len) == 0 && ((unsigned char)t->s[i] & 0xC0) != 0x80)
+            return v_int((int64_t)chars_before(t, i));
+    return v_nothing();
+}
+
+static Value f_count(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_text(a[0]) || is_list(a[0]), "text", "list");
+    int64_t n = 0;
+    if (is_list(a[0])) {
+        List *l = AS_LIST(a[0]);
+        for (size_t i = 0; i < l->len; i++) n += deep_eq(vm, l->items[i], a[1]);
+        return v_int(n);
+    }
+    Text *t = AS_TEXT(a[0]), *x = needle(vm, a, 2, at, fn, true);
+    for (size_t i = 0; i + x->len <= t->len;) {
+        if (memcmp(t->s + i, x->s, x->len) == 0) { n++; i += x->len; }
+        else i++;
+    }
+    return v_int(n);
+}
+
+/* pad(x, width) / pad_left(x, width): x shown as text (§10), spaces added up to `width` characters */
+static Value pad(VM *vm, Value *a, const Node *at, const char *fn, bool left)
+{
+    want(vm, at, fn, 2, a[1], is_int(a[1]), "number", NULL);
+    StrBuf buf, rbuf, *b = &buf, *r = &rbuf;
+    sb_init(b);
+    sb_init(r);
+    if (is_text(a[0])) sb_append(b, AS_TEXT(a[0])->s, AS_TEXT(a[0])->len);
+    else fmt_value(vm, b, a[0], false);
+    size_t have = 0;
+    for (size_t i = 0; i < b->len; i++) have += ((unsigned char)b->data[i] & 0xC0) != 0x80;
+    int64_t w = a[1].tag == V_INT ? a[1].as.i : 0;
+    if (a[1].tag != V_INT || w > 1000000) {
+        sb_free(b);
+        sb_free(r);
+        rt_begin(vm, "pad_too_wide", at);
+        rt_param_cstr(vm, "fn", fn);
+        rt_param_val(vm, "n", a[1], false);
+        rt_throw(vm);
+    }
+    size_t add = w > 0 && (size_t)w > have ? (size_t)w - have : 0;
+    if (!left) sb_append(r, b->data ? b->data : "", b->len);
+    for (size_t i = 0; i < add; i++) sb_append_char(r, ' ');
+    if (left) sb_append(r, b->data ? b->data : "", b->len);
+    Value v = text_new(vm, r->data ? r->data : "", r->len);
+    sb_free(b);
+    sb_free(r);
+    return v;
+}
+
+static Value f_pad(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    return pad(vm, a, at, fn, false);
+}
+
+static Value f_pad_left(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    return pad(vm, a, at, fn, true);
+}
+
 /* module `files`: files.c */
 Value f_read(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 Value f_lines(VM *vm, Value *a, int argc, const Node *at, const char *fn);
@@ -654,14 +861,31 @@ const BuiltinDef WEATHERGIRL[] = {
     {"write", f_write, 2, 2, "files"}, {"append", f_append, 2, 2, "files"},
     {"exists", f_exists, 1, 1, "files"}, {"delete", f_delete, 1, 1, "files"},
     {"save", f_save, 2, 2, "files"}, {"load", f_load, 1, 2, "files"},
+    /* ---- Weathergirl 1.1: hidden when QUEEN_LEVEL=1.0 (the differential tests against the prototype) */
+    {"upper", f_upper, 1, 1, NULL}, {"lower", f_lower, 1, 1, NULL}, {"trim", f_trim, 1, 1, NULL},
+    {"replace", f_replace, 3, 3, NULL}, {"starts", f_starts, 2, 2, NULL}, {"ends", f_ends, 2, 2, NULL},
+    {"find", f_find, 2, 2, NULL}, {"count", f_count, 2, 2, NULL},
+    {"pad", f_pad, 2, 2, NULL}, {"pad_left", f_pad_left, 2, 2, NULL},
 };
+#define FIRST_1_1 "upper"     /* the first function of Weathergirl 1.1 in the table above */
 const int WEATHERGIRL_COUNT = (int)(sizeof WEATHERGIRL / sizeof WEATHERGIRL[0]);
 
 static bool same_module(const char *a, const char *b) { return a == b || (a && b && !strcmp(a, b)); }
 
+/* QUEEN_LEVEL=1.0: only what Weathergirl had in 1.0 */
+static int level_count(void)
+{
+    const char *lv = getenv("QUEEN_LEVEL");
+    if (!lv || strcmp(lv, "1.0")) return WEATHERGIRL_COUNT;
+    for (int i = 0; i < WEATHERGIRL_COUNT; i++)
+        if (!strcmp(WEATHERGIRL[i].name, FIRST_1_1)) return i;
+    return WEATHERGIRL_COUNT;
+}
+
 void weathergirl_install(VM *vm, Scope *s, const char *module)
 {
-    for (int i = 0; i < WEATHERGIRL_COUNT; i++) {
+    int count = level_count();
+    for (int i = 0; i < count; i++) {
         if (!same_module(WEATHERGIRL[i].module, module)) continue;
         Builtin *b = (Builtin *)vm_new_obj(vm, O_BUILTIN, sizeof(Builtin));
         b->id = i;

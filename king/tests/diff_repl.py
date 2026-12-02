@@ -21,7 +21,8 @@ import diff_run  # noqa: E402
 ROOT = diff_run.ROOT
 ENV = {k: v for k, v in os.environ.items() if k not in ("QUEEN_LANG", "LC_ALL", "LC_MESSAGES", "LANG",
                                                          "QUEEN_NO_MENTOR", "QUEEN_QUIET", "KING_GC_STRESS")}
-ENV.update(PYTHONIOENCODING="utf-8", NO_COLOR="1", QUEEN_SEED="42")
+ENV.update(PYTHONIOENCODING="utf-8", NO_COLOR="1", QUEEN_SEED="42",
+           QUEEN_LEVEL="1.0")      # the prototype is frozen at 1.0: compare what 1.0 has
 
 
 def session(r):

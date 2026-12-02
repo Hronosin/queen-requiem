@@ -1,0 +1,13 @@
+# Weathergirl 1.1: text — and lists, where it makes sense
+say upper("Queen Requiem"), lower("SHOUT"), upper("straße"), lower("İSTANBUL")
+say "[" + trim("   \t  royal guard \n ") + "]"
+say replace("ha-ha-ha", "ha", "ho"), replace("aaaa", "aa", "b"), replace([1, 2, 1.0, "1"], 1, 0)
+say starts("queen.qn", "queen"), ends("queen.qn", ".qn"), starts("q", "queen")
+say starts([1, 2, 3], [1, 2]), ends([1, 2, 3], [2]), starts([1], [])
+say find("hello, world", "world"), find("hello", "z"), find("hello", ""), find([5, 7, 7], 7), find([], 1)
+say count("bla-bla-bla", "bla"), count("aaaa", "aa"), count([1, 1.0, "1", [1]], 1)
+for row in [["name", "hp"], ["Subaru", 1], ["Emilia", 100]]:
+    say pad(row[0], 8) + "|" + pad_left(row[1], 4)
+say "[" + pad("long text", 3) + "]", "[" + pad("x", -5) + "]"
+let words = split("the queen the king the requiem")
+say count(words, "the"), find(words, "king"), replace(words, "the", "a")

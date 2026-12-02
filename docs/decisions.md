@@ -883,3 +883,42 @@ but a **wrapper** over their functions, so that QUEEN knows exactly what you're 
   игры — знаменитые «статтеры от шейдеров», поэтому переспециализация — в фоне, с кешем, а шейдер подменяется
   только когда новая версия готова.
 
+### D-048 — Weathergirl 1.1, part 1: text (and lists); how post-1.0 work is tested · Weathergirl 1.1, часть 1: текст (и списки); как проверяется то, что после 1.0 (2026-12-02)
+
+**EN.** The standard library grows in KING only (Hronosin: the prototype stays frozen). Decisions taken with
+Hronosin for the whole of 1.1: functions are **universal** — a text and a list are both sequences, so one
+function takes either where it makes sense; nothing returns a changed argument except the commands that say
+so (`push`, `remove`, `insert`) — `sort`, `reverse`, `shuffle` give a new value; `part(x, a, b)` includes `b`,
+like `range`; `date()` keys are in the program language, like `type()`; angles: see the math part.
+Part 1, text: `upper`/`lower` (Unicode's full mapping, generated from Python's tables like the rest of
+`unicode_tables.c`), `trim`, `replace`, `starts`/`ends`, `find`, `count`, `pad`/`pad_left` — with Russian
+names, errors `empty_needle`, `pad_too_wide`. Spec §12.1.
+- **Old programs keep working:** `let count = 0` or `func find(...)` already shadowed Weathergirl in 1.0;
+  a golden test (`weathergirl/shadow_names`) keeps it so.
+- **`show` translated a program's own names** when a Weathergirl function was spelled the same — with the new
+  common words (`count`, `сколько`) that would rename variables and break programs (two golden tests caught
+  it). Now names the program makes itself are never translated (spec §4.6); the constructor still is.
+- **Testing after 1.0.** `QUEEN_LEVEL=1.0` makes KING show only what Weathergirl had in 1.0; the
+  differential tests set it, so "did you mean" hints still match the prototype. The prototype reads the shared
+  `lang/` files but keeps the frozen list of its own functions. A test folder with a `.since` file (here
+  `tests/weathergirl`) tests what came after 1.0: KING runs it, the prototype skips it and says so.
+**RU.** Стандартная библиотека растёт только в KING (Hronosin: прототип остаётся замороженным). Решения,
+принятые с Hronosin на всю 1.1: функции **универсальные** — текст и список оба последовательности, поэтому одна
+функция берёт любой из них, где это имеет смысл; аргумент меняют только команды, которые так и говорят (`добавь`,
+`убери`, `вставь`), а `отсортируй`, `переверни`, `перемешай` дают новое значение; `часть(x, a, b)` включает `b`,
+как `диапазон`; ключи `дата()` — на языке программы, как у `тип()`; углы — см. часть про математику.
+Часть 1, текст: `большими`/`маленькими` (полное отображение Юникода, сгенерированное из таблиц Python, как и
+остальное в `unicode_tables.c`), `обрежь`, `замени`, `начинается`/`заканчивается`, `найди`, `посчитай`,
+`дополни`/`дополни_слева` — с английскими именами, ошибки `empty_needle`, `pad_too_wide`. Спека §12.1.
+- **Старые программы работают:** `запомни сколько = 0` или `функция найди(...)` и в 1.0 перекрывали Weathergirl;
+  это держит эталонный тест (`weathergirl/shadow_names`).
+- **`show` переводил собственные имена программы**, если так же пишется функция Weathergirl — с новыми частыми
+  словами (`count`, `сколько`) это переименовывало бы переменные и ломало программы (поймали два эталонных
+  теста). Теперь имена, которые программа заводит сама, не переводятся никогда (спека §4.6); конструктор —
+  переводится.
+- **Проверка после 1.0.** `QUEEN_LEVEL=1.0` заставляет KING показывать только то, что было в Weathergirl 1.0;
+  дифф-тесты его ставят, поэтому подсказки «может, ты имел в виду» по-прежнему совпадают с прототипом. Прототип
+  читает общие файлы `lang/`, но держит замороженный список своих функций. Папка тестов с файлом `.since`
+  (здесь `tests/weathergirl`) проверяет то, что появилось после 1.0: KING её гоняет, прототип пропускает и
+  говорит об этом.
+

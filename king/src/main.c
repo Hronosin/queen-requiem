@@ -194,6 +194,43 @@ static int run(const char *path, int flag_lang)
 
 /* ====================================================================== queen show (translate.py) */
 
+/* names the program makes itself (let, parameters, loop variables, functions, methods, classes, fields,
+ * plans, tactics): `show` leaves them alone even when a Weathergirl function has the same name */
+typedef struct { Str *data; size_t len, cap; } Names;
+
+static void own_names(const Node *n, Names *out)
+{
+    if (!n) return;
+    switch (n->kind) {
+    case N_FUNC: {                                  /* init / создать is QUEEN's word, not the program's */
+        const char *c = maps_alias_canon(n->s1.s, n->s1.n);
+        if (!c || strcmp(c, "init")) VEC_PUSH(*out, n->s1);
+        break;
+    }
+    case N_LET: case N_CLASS: case N_FIELD: case N_PLAN: case N_TACTIC:
+        VEC_PUSH(*out, n->s1);
+        break;
+    case N_FOR:
+        VEC_PUSH(*out, n->s1);
+        if (n->has_s2) VEC_PUSH(*out, n->s2);
+        break;
+    default: break;
+    }
+    for (size_t i = 0; i < n->params.len; i++) VEC_PUSH(*out, n->params.data[i]);
+    own_names(n->n1, out);
+    own_names(n->n2, out);
+    own_names(n->n3, out);
+    for (size_t i = 0; i < n->l1.len; i++) own_names(n->l1.data[i], out);
+    for (size_t i = 0; i < n->l2.len; i++) own_names(n->l2.data[i], out);
+}
+
+static bool is_own(const Names *own, Str s)
+{
+    for (size_t i = 0; i < own->len; i++)
+        if (own->data[i].n == s.n && !memcmp(own->data[i].s, s.s, s.n)) return true;
+    return false;
+}
+
 static int show(const char *path, const char *to)
 {
     size_t n;
@@ -208,6 +245,16 @@ static int show(const char *path, const char *to)
     int status = 0;
     if (setjmp(ctx.jmp) == 0) {
         lex(&ctx, src, n, &toks);
+        Names own = {0};
+        {                                          /* a program that doesn't parse: every name is fair game */
+            FrontCtx pctx;
+            memcpy(&pctx, &ctx, sizeof pctx);
+            TokenList copy = toks;
+            if (setjmp(pctx.jmp) == 0) {
+                NodeList body = parse_program(&pctx, &copy);
+                for (size_t i = 0; i < body.len; i++) own_names(body.data[i], &own);
+            } else own.len = 0;
+        }
         /* where each line starts, to turn (line, column in characters) into a byte position */
         size_t nlines = 1;
         for (size_t i = 0; i < n; i++) nlines += src[i] == '\n';
@@ -230,7 +277,7 @@ static int show(const char *path, const char *to)
                 t += (size_t)nc - 1;
             } else if (tk->kind == T_NAME) {
                 const char *c = maps_alias_canon(tk->value.s, tk->value.n);
-                if (!c) continue;
+                if (!c || is_own(&own, tk->value)) continue;
                 canon[nc++] = c;
             } else continue;
             size_t pos = starts[tk->line - 1];
@@ -250,6 +297,7 @@ static int show(const char *path, const char *to)
         sb_free(&out);
         sb_free(&word);
         free(starts);
+        free(own.data);
     } else {
         bool color = isatty(2) && !(getenv("NO_COLOR") && *getenv("NO_COLOR"));
         StrBuf out;

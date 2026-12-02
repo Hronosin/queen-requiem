@@ -1,0 +1,13 @@
+QUEEN REQUIEM shout STRASSE i̇stanbul
+[royal guard]
+ho-ho-ho bb [0, 2, 0, "1"]
+true true false
+true false true
+7 nothing 0 1 nothing
+3 2 2
+name    |  hp
+Subaru  |   1
+Emilia  | 100
+[long text] [x]
+3 3 ["a", "queen", "a", "king", "a", "requiem"]
+[exit 0]

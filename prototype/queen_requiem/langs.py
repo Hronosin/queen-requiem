@@ -40,6 +40,12 @@ PHRASES = {}
 # builtin alias word -> canonical builtin name
 BUILTIN_ALIASES = {}
 
+# The prototype is frozen at 1.0 (D-046), but lang/ is shared with KING and keeps growing: names that
+# appeared after 1.0 (Weathergirl 1.1: upper, find, count, ...) are not functions here, just names.
+PROTOTYPE_BUILTINS = {"append", "delete", "exists", "get", "init", "join", "keys", "length", "lines", "load",
+                      "max", "min", "number", "push", "random", "range", "read", "remove", "round", "save",
+                      "split", "sum", "text", "type", "values", "wait", "write"}
+
 for _code, _entries in MAPS.items():
     for _canon, _alts in _entries:
         _is_kw = all(c in KEYWORDS for c in _canon)
@@ -49,7 +55,7 @@ for _code, _entries in MAPS.items():
                     PHRASES[_alt][1].add(_code)
                 else:
                     PHRASES[_alt] = (_canon, {_code})
-            elif len(_alt) == 1:
+            elif len(_alt) == 1 and _canon[0] in PROTOTYPE_BUILTINS:
                 BUILTIN_ALIASES[_alt[0]] = _canon[0]
 
 MAX_PHRASE = max(len(p) for p in PHRASES)

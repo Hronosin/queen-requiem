@@ -1,0 +1,8 @@
+# a 1.0 program that already used these words keeps working: its own names win
+let count = 0
+func find(list, x):
+    return "my own find"
+repeat 3 times:
+    count += 1
+say count, find([1], 1)
+say upper("still there")

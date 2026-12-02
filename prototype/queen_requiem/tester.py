@@ -75,12 +75,18 @@ def run_one(qn, engine=None):
 
 
 def find_tests(where):
-    found = []
+    """All tests, and how many were left out: a folder with a `.since` file tests what came after 1.0,
+    and the prototype is frozen at 1.0 (D-046)."""
+    found, later = [], 0
     for dirpath, _, files in os.walk(where):
+        newer = os.path.exists(os.path.join(dirpath, ".since"))
         for f in files:
             if f.endswith(".qn"):
-                found.append(os.path.join(dirpath, f))
-    return sorted(found)
+                if newer:
+                    later += 1
+                else:
+                    found.append(os.path.join(dirpath, f))
+    return sorted(found), later
 
 
 def main(args):
@@ -99,8 +105,8 @@ def main(args):
         return 2
     paths = [a for a in args if not a.startswith("--")]
     where = paths[0] if paths else os.path.join(ROOT, "tests")
-    tests = [where] if where.endswith(".qn") else find_tests(where)
-    if not tests:
+    tests, later = ([where], 0) if where.endswith(".qn") else find_tests(where)
+    if not tests and not later:
         print(f"No tests found in {where}")
         return 1
 
@@ -133,5 +139,6 @@ def main(args):
     total = len(tests)
     print()
     print(f"👑 {passed}/{total} passed" + (f", {len(failed)} failed" if failed else "")
-          + (f", {created} written" if created else ""))
+          + (f", {created} written" if created else "")
+          + (f" ({later} skipped: newer than the prototype's 1.0)" if later else ""))
     return 1 if failed else 0

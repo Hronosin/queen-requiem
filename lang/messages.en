@@ -100,6 +100,8 @@ file_not_text = '{path}' is not a text file (or not UTF-8).
 write_needs_text = '{fn}' writes only text, got {type}: {val}.
 save_bad = Only data can be saved (numbers, text, true/false, nothing, lists, dictionaries), but {where} is {type}.
 save_number_key = In a file dictionary keys become text, but {where} has a number key {key} — after loading it would silently become text.
+empty_needle = {fn} needs something to look for, but got an empty text.
+pad_too_wide = {fn} can make a text at most 1000000 characters wide, not {n}.
 save_cycle = {where} contains itself, so the file would never end.
 save_too_deep = {where} has lists or dictionaries nested deeper than {max} levels — a file keeps at most {max}.
 file_failed = Couldn't work with '{path}': {reason}.
@@ -124,6 +126,7 @@ out_of_memory = Out of memory: the value got far too huge.
 internal = This isn't your fault, it's a bug inside QUEEN itself: {msg}
 
 [hint]
+empty_needle = Give it at least one character to look for.
 unknown_char = If it's meant as text, put it in quotes: "..."
 comment_unclosed = Close it with */ — every /* needs its own */ (comments can be nested).
 comment_stray_end = Remove the extra */ — or, if you meant * and /, put a space between them.

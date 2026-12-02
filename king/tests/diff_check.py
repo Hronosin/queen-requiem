@@ -95,6 +95,8 @@ def main():
     files = []
     for folder in ("tests", "examples"):
         for dirpath, _, names in os.walk(os.path.join(ROOT, folder)):
+            if os.path.exists(os.path.join(dirpath, ".since")):
+                continue                      # newer than 1.0: the prototype doesn't know it
             files += [os.path.join(dirpath, n) for n in sorted(names) if n.endswith(".qn")]
     files.sort()
     rng = random.Random(seed)

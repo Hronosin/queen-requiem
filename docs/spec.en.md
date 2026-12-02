@@ -269,7 +269,9 @@ program.
 
 Because maps are bijective at the level of canonical keywords, an implementation MAY show a
 program in another language by replacing keyword and Weathergirl spellings and leaving all other
-text untouched (`queen show`, §13).
+text untouched (`queen show`, §13). A name the program makes itself — a variable, parameter, loop
+variable, function, method, class, field, plan or tactic — is never translated, even when a Weathergirl
+function has the same spelling (`let count = 0` stays `count`); the constructor `init` is QUEEN's word and is.
 
 ---
 
@@ -873,6 +875,21 @@ number of arguments or an argument of a wrong type is a runtime error.
 | `get(d, key)` / `get(d, key, fallback)` | `возьми` | dictionary, key[, any] | the value, or `fallback` (default `nothing`) if there is no such key |
 | `type(x)` | `тип` | any | the type name as text, in the program language (§4.5) |
 | `wait(s)` | `подожди` | number ≥ 0 | pauses for `s` seconds |
+
+**Since 1.1.** A text and a list are both sequences, so a function that makes sense for both takes either:
+a text looks for a piece of text, a list for an item equal to it (`==`, §6.6). None of these functions
+changes its argument — each returns a new value. Positions count characters (a text) or items (a list)
+from `0`, like indices (§6.8).
+
+| English | Русский | arguments | result |
+|---|---|---|---|
+| `upper(t)` / `lower(t)` | `большими`, `заглавными` / `маленькими`, `строчными` | text | the text in capitals / small letters, character by character with Unicode's full mapping (`"ß"` → `"SS"`) |
+| `trim(t)` | `обрежь` | text | without whitespace at both ends |
+| `replace(x, old, new)` | `замени` | text, text, text / list, any, any | every `old` replaced by `new`, left to right without overlaps; in a list, every item equal to `old`. Looking for an empty text is an error (`empty_needle`) |
+| `starts(x, y)` / `ends(x, y)` | `начинается` / `заканчивается` | text, text / list, list | does `x` begin / end with `y` |
+| `find(x, y)` | `найди` | text, text / list, any | the position of the first `y` in `x`, or `nothing` if there is none (`find(t, "")` is `0`) |
+| `count(x, y)` | `посчитай`, `сколько` | text, text / list, any | how many times `y` is in `x` (in a text, without overlaps; an empty text is an error) |
+| `pad(x, n)` / `pad_left(x, n)` | `дополни` / `дополни_слева` | any, integer | `x` shown as text (§10) with spaces added after / before it up to `n` characters — for columns. A longer text stays as it is; `n` is at most 1 000 000 |
 
 ### §12.2 Modules
 

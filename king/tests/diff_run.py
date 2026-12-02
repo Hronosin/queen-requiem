@@ -27,7 +27,8 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "prototype"))
 
-ENV = {"LANG": "C", "LC_ALL": "C", "NO_COLOR": "1", "QUEEN_SEED": "42"}
+ENV = {"LANG": "C", "LC_ALL": "C", "NO_COLOR": "1", "QUEEN_SEED": "42",
+       "QUEEN_LEVEL": "1.0"}   # the prototype is frozen at 1.0: KING shows only what 1.0 has (D-048)
 os.environ.update(ENV)
 os.environ.pop("QUEEN_LANG", None)
 
@@ -796,6 +797,8 @@ def main():
     corpus = []
     for folder in ("tests", "examples", os.path.join("king", "tests", "programs")):
         for dirpath, _, files in os.walk(os.path.join(ROOT, folder)):
+            if os.path.exists(os.path.join(dirpath, ".since")):
+                continue                      # newer than 1.0: the prototype doesn't know it
             corpus += [os.path.join(dirpath, f) for f in sorted(files) if f.endswith(".qn")]
     with tempfile.TemporaryDirectory(prefix="king-diff-run-") as tmp:
         for path in sorted(corpus):
