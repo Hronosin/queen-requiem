@@ -5,6 +5,9 @@
 
 [msg]
 unknown_char = Unknown character {ch}. It means nothing to me in code.
+comment_unclosed = This comment was opened with '/*' but never closed with '*/'.
+comment_stray_end = '*/' closes a comment, but no comment is open here.
+code_after_comment = Code right after the end of a comment that started on a line above.
 unclosed_string = A text started with a quote but never closed before the end of the line.
 mixed_indent = Spaces and tabs are mixed in this indent. They look the same to you, not to me.
 bad_dedent = This indent doesn't match any level above, so I can't tell which block the line belongs to.
@@ -122,6 +125,9 @@ internal = This isn't your fault, it's a bug inside QUEEN itself: {msg}
 
 [hint]
 unknown_char = If it's meant as text, put it in quotes: "..."
+comment_unclosed = Close it with */ — every /* needs its own */ (comments can be nested).
+comment_stray_end = Remove the extra */ — or, if you meant * and /, put a space between them.
+code_after_comment = Move it to the next line: after a '*/' Queen can't tell how far the line is indented.
 unclosed_string = Add the closing quote {q} at the end of the text.
 mixed_indent = Pick one — 4 spaces is best.
 bad_dedent = Align the line with the start of the block it belongs to.

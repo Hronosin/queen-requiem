@@ -72,7 +72,18 @@ one line. A line may continue onto following lines only while a `(` or `[` is op
 
 ### §2.3 Comments
 
-`#` outside a text literal starts a comment that runs to the end of the line. Comments are ignored.
+Comments are ignored. Outside a text literal (since 1.0):
+- `#` and `//` start a comment that runs to the end of the line — the same thing, two spellings.
+- `/*` starts a block comment that runs to its `*/`: inside a line (`gold = 10 /* start */ + 5`) or over
+  many lines. Block comments **nest**: `/* … /* … */ … */` is one comment, so code that already has block
+  comments can be commented out as a whole. Inside a block comment only `/*` and `*/` mean anything.
+- A line that holds only whitespace and comments is blank (§3.8). A line that starts with a block comment
+  and goes on with code (`/* note */ say 1`) is indented where its comment starts.
+- After a block comment that **started on an earlier line** closes, the rest of that line may hold only
+  comments — unless a `(` or `[` is open — otherwise it's an error `code_after_comment` (the line's indent
+  would be unclear).
+- A `/*` that never closes is an error at the `/*` that opened it (`comment_unclosed`); a `*/` with no open
+  comment is an error (`comment_stray_end`; to multiply and divide write `* /`).
 
 ---
 
@@ -160,7 +171,7 @@ A tab counts as 4 columns, a space as 1. A single indent MUST NOT mix tabs and s
 - An indent larger than the current level opens a block (INDENT).
 - A smaller indent closes blocks (DEDENT) until it equals an enclosing level; if it matches no
   enclosing level, it is a compile-time error.
-- Blank lines and comment-only lines don't affect indentation.
+- Blank lines and lines with nothing but comments don't affect indentation (§2.3).
 
 The recommended indent is 4 spaces.
 

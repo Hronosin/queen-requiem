@@ -1,0 +1,19 @@
+# every way to say "Queen, ignore this": #, // and /* */ (nested, inside a line, over many lines)
+# hash comment
+// slash comment
+/* a block
+   /* nested */
+   still comment */
+let gold = 10 /* inline */ + 5 // tail
+func greet(name):
+    /* indent stays 4 */ say "hi {name}" # tail
+    /*
+    say "commented out"
+    */
+    return "http://x/*y*/"
+say greet("кот"), gold
+let xs = [1, /* two */ 2,
+    /* spans
+    lines */ 3]
+say xs
+say 2 **/* c */ 3

@@ -764,3 +764,32 @@ no dependencies; the terminal's own line editing works.
 по-прежнему зелёное на gcc с ASan+UBSan и clang. Не перенесено: стрелки и история (`readline` в Python) — у
 KING v1 нет зависимостей; работает построчное редактирование самого терминала.
 
+### D-045 — Comments: `#`, `//` and nested `/* */` · Комментарии: `#`, `//` и вложенные `/* */` (2026-12-02)
+
+**EN.** Hronosin's idea: many ways to comment anything out, as in C. Since 1.0: `#` and `//` run to the end
+of the line (the same thing, two spellings — people from Python and from C both feel at home); `/* … */` is a
+block comment inside a line or over many lines, and it **nests**, so code that already holds block comments can
+be commented out whole (the classic C pain). `//` is free in QUEEN (there's no integer-division `//`), and
+`/*`, `*/` never occur in correct code, so nothing changes meaning. Indentation stays honest: a line with
+nothing but comments is blank; `/* note */ say 1` is indented where the comment starts; code right after the
+`*/` of a comment that began on an earlier line is an error (`code_after_comment`: "move it to the next line")
+because its indent would be a guess — inside `(`/`[` it's allowed, indents don't matter there. A `/*` never
+closed and a stray `*/` are errors with hints (`comment_unclosed` points at the `/*`; `comment_stray_end` says
+to write `* /`). Done in both engines before the prototype is frozen, so the differential tests cover it:
+`diff_check.py` mutations now insert comment fragments (`/*`, `*/`, `/* /* */`, `**/`, `*/*`…), `diff_run.py`'s
+generator writes comments of every kind; 12,000 broken programs + 2,700 runs, 0 differences; new golden tests
+`core/comments`, `errors/lex_comment_*`, `errors/lex_code_after_comment`. Spec §2.3.
+**RU.** Идея Hronosin: много способов закомментировать что угодно, как в C. С 1.0: `#` и `//` — до конца
+строки (одно и то же, два написания — уютно и тем, кто из Python, и тем, кто из C); `/* … */` — блочный
+комментарий внутри строки или на много строк, и он **вкладывается**, поэтому код, где уже есть блочные
+комментарии, закомментируется целиком (классическая боль C). `//` в QUEEN свободен (целочисленного деления `//`
+нет), а `/*` и `*/` в правильном коде не встречаются, так что смысл ничего не меняет. Отступы остаются честными:
+строка, где только комментарии, — пустая; у `/* заметка */ скажи 1` отступ там, где начался комментарий; код
+сразу после `*/` комментария, начатого строкой выше, — ошибка (`code_after_comment`: «перенеси на следующую
+строку»), потому что его отступ был бы догадкой — внутри `(`/`[` можно, там отступы не важны. Незакрытый `/*` и
+лишний `*/` — ошибки с подсказками (`comment_unclosed` показывает на `/*`; `comment_stray_end` советует писать
+`* /`). Сделано в обоих движках до заморозки прототипа, чтобы дифф-тесты это покрывали: мутации `diff_check.py`
+вставляют обрывки комментариев (`/*`, `*/`, `/* /* */`, `**/`, `*/*`…), генератор `diff_run.py` пишет
+комментарии всех видов; 12 000 сломанных программ + 2 700 прогонов, 0 различий; новые эталонные тесты
+`core/comments`, `errors/lex_comment_*`, `errors/lex_code_after_comment`. Спека §2.3.
+

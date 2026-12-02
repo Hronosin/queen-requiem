@@ -39,11 +39,49 @@ class LexResult:
         self.counts = counts    # how many keywords of each language were seen
 
 
+def _skip_block(line, i, depth):
+    """Inside a /* … */ comment nested `depth` deep, from i: (where it ends, 0),
+    or (len(line), depth still open) if it goes on to the next line."""
+    n = len(line)
+    while i < n:
+        if line.startswith("/*", i):
+            depth += 1
+            i += 2
+        elif line.startswith("*/", i):
+            depth -= 1
+            i += 2
+            if depth == 0:
+                return i, 0
+        else:
+            i += 1
+    return n, depth
+
+
+def _code_start(line, i, ln):
+    """Skip whitespace and comments (#, //, /* … */) from i.
+    (where the code starts or len(line), the /* … */ left open at the end of the line or None)."""
+    n = len(line)
+    while i < n:
+        if line[i].isspace():
+            i += 1
+        elif line[i] == "#" or line.startswith("//", i):
+            return n, None
+        elif line.startswith("/*", i):
+            k, depth = _skip_block(line, i + 2, 1)
+            if depth:
+                return n, (depth, ln, i + 1)
+            i = k
+        else:
+            return i, None
+    return n, None
+
+
 def lex(source):
     tokens, groups = [], []
     counts = {"en": 0, "ru": 0}
     indent = [0]
     brackets = []           # stack of (char, line, col)
+    block = None            # a /* … */ still open from an earlier line: (depth, line, col)
     offset = 0
 
     for ln, full_line in enumerate(source.split("\n"), 1):
@@ -53,9 +91,20 @@ def lex(source):
         n = len(line)
         i = 0
 
-        if not brackets:
-            stripped = line.strip()
-            if not stripped or stripped.startswith("#"):
+        if block:                                   # inside a comment that started earlier
+            i, depth = _skip_block(line, 0, block[0])
+            if depth:
+                block = (depth, block[1], block[2])
+                continue
+            block = None
+            if not brackets:                        # the rest of the line may only be comments:
+                j, block = _code_start(line, i, ln)     # where would its indent be?
+                if j < n:
+                    raise QueenError("code_after_comment", ln, j + 1, length=n - j)
+                continue
+        elif not brackets:
+            j, block = _code_start(line, 0, ln)
+            if j == n:                              # blank, or nothing but comments
                 continue
             ws = re.match(r"[ \t]*", line).group(0)
             if " " in ws and "\t" in ws:
@@ -78,8 +127,17 @@ def lex(source):
             if c in " \t":
                 i += 1
                 continue
-            if c == "#":
+            if c == "#" or line.startswith("//", i):
                 break
+            if line.startswith("/*", i):
+                k, depth = _skip_block(line, i + 2, 1)
+                if depth:
+                    block = (depth, ln, col)
+                    break
+                i = k
+                continue
+            if line.startswith("*/", i):
+                raise QueenError("comment_stray_end", ln, col, length=2)
 
             # --- text ---
             if c in QUOTES:
@@ -179,6 +237,8 @@ def lex(source):
         if not brackets:
             tokens.append(Token("NEWLINE", None, ln, n + 1))
 
+    if block:
+        raise QueenError("comment_unclosed", block[1], block[2], length=2)
     if brackets:
         o, oline, ocol = brackets[-1]
         raise QueenError("unclosed_bracket", oline, ocol, open=o, close=PAIRS[o])

@@ -125,6 +125,46 @@ static uint32_t pair_of(uint32_t open)
     return open == '(' ? ')' : open == '[' ? ']' : '}';
 }
 
+static bool at2(const Line *L, size_t i, char a, char b)
+{
+    return i + 1 < L->n && L->cp[i] == (uint32_t)a && L->cp[i + 1] == (uint32_t)b;
+}
+
+/* Inside a block comment nested `*depth` deep, from i: where it ends (depth becomes 0),
+ * or L->n with the depth still open if it goes on to the next line. */
+static size_t skip_block(const Line *L, size_t i, int *depth)
+{
+    while (i < L->n) {
+        if (at2(L, i, '/', '*')) { ++*depth; i += 2; }
+        else if (at2(L, i, '*', '/')) {
+            --*depth;
+            i += 2;
+            if (*depth == 0) return i;
+        } else i++;
+    }
+    return L->n;
+}
+
+typedef struct { int depth, line, col; } Block;     /* a block comment still open from an earlier line */
+
+/* Skip whitespace and comments (#, //, block) from i: where the code starts, or L->n.
+ * A block comment left open at the end of the line lands in *open (depth 0: none). */
+static size_t code_start(const Line *L, size_t i, int ln, Block *open)
+{
+    open->depth = 0;
+    while (i < L->n) {
+        if (u_is_space(L->cp[i])) i++;
+        else if (L->cp[i] == '#' || at2(L, i, '/', '/')) return L->n;
+        else if (at2(L, i, '/', '*')) {
+            int depth = 1;
+            size_t k = skip_block(L, i + 2, &depth);
+            if (depth) { *open = (Block){depth, ln, (int)i + 1}; return L->n; }
+            i = k;
+        } else return i;
+    }
+    return L->n;
+}
+
 void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
 {
     memset(out, 0, sizeof *out);
@@ -135,6 +175,7 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
     size_t pos = 0;
     int ln = 0;
     int max_phrase = maps_max_phrase();
+    Block block = {0};
 
     while (pos <= srclen) {
         size_t eol = pos;
@@ -160,10 +201,17 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
         L.off[L.n] = end - pos;
         size_t n = L.n, i = 0;
 
-        if (brackets.len == 0) {
-            size_t first = 0;
-            while (first < n && u_is_space(L.cp[first])) first++;
-            if (first == n || L.cp[first] == '#') { pos = eol + 1; continue; }   /* blank or comment */
+        if (block.depth) {                                   /* inside a comment that started earlier */
+            i = skip_block(&L, 0, &block.depth);
+            if (block.depth) { pos = eol + 1; continue; }
+            if (brackets.len == 0) {                         /* the rest may only be comments: */
+                size_t j = code_start(&L, i, ln, &block);   /* where would its indent be? */
+                if (j < n) raise_error(ctx, "code_after_comment", ln, (int)j + 1, (int)(n - j));
+                pos = eol + 1;
+                continue;
+            }
+        } else if (brackets.len == 0) {
+            if (code_start(&L, 0, ln, &block) == n) { pos = eol + 1; continue; }   /* blank or only comments */
             size_t ws = 0;
             bool sp = false, tab = false;
             int width = 0;
@@ -190,7 +238,15 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
             uint32_t c = L.cp[i];
             int col = (int)i + 1;
             if (c == ' ' || c == '\t') { i++; continue; }
-            if (c == '#') break;
+            if (c == '#' || at2(&L, i, '/', '/')) break;
+            if (at2(&L, i, '/', '*')) {
+                int depth = 1;
+                size_t k = skip_block(&L, i + 2, &depth);
+                if (depth) { block = (Block){depth, ln, col}; break; }
+                i = k;
+                continue;
+            }
+            if (at2(&L, i, '*', '/')) raise_error(ctx, "comment_stray_end", ln, col, 2);
 
             /* --- text --- */
             uint32_t close = closing_quote(c);
@@ -359,6 +415,7 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
         pos = eol + 1;
     }
 
+    if (block.depth) raise_error(ctx, "comment_unclosed", block.line, block.col, 2);
     if (brackets.len) {
         Bracket o = brackets.data[brackets.len - 1];
         char openc[2] = {(char)o.ch, 0};

@@ -150,7 +150,15 @@ class Gen:
         return name
 
     def emit(self, s):
+        r = self.r
+        if r.random() < 0.04:                     # comments of every kind, where they're allowed
+            s = r.choice(["/* note */ ", "/*/* nested */*/ "]) + s
+        if r.random() < 0.05:
+            s += r.choice(["  # why", " // why", " /* why */", " /* a\n" + "    " * self.indent + "   b */"])
         self.lines.append("    " * self.indent + s)
+        if r.random() < 0.02:
+            self.lines.append(r.choice(["/* the whole", "   block, at any indent */", "// back at the left edge",
+                                        "        # far right"]) if r.random() < 0.5 else "/* x */")
 
     def new_name(self):
         self.names += 1

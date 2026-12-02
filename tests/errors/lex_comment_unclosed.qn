@@ -1,0 +1,6 @@
+let gold = 10
+/* the shop is closed for now
+func buy(n):
+    gold -= n
+/* nested */
+say gold
