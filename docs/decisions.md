@@ -851,8 +851,16 @@ but a **wrapper** over their functions, so that QUEEN knows exactly what you're 
   at your mistakes and fits the shaders, the sound, whatever you use, to your code.
 - The order of work: an FFI in KING → the Redo description format → a first, small binding (raylib for
   `use window`) → OpenAL (`use sound`) → OpenGL → Vulkan, the final boss. The QUEEN-side mode needs a real
-  compiler (QUEEN → shaders), so the raw mode comes first. Open question: what "fits" may do silently (things
-  with one right answer: formats, layouts, conversions — with a note) and what must stay an error with a hint.
+  compiler (QUEEN → shaders), so the raw mode comes first. - **"Fits" means: whole-program optimisation across code and shaders**, like LTO for shaders (Hronosin's
+  clarification). The compiler has seen both your code and your shaders, so it marks the shaders with its own
+  service information and specialises them: which inputs are really used, which values never change, which
+  branches never run, what the vertex layout is — and the rest of the code knows exactly what to expect. Then,
+  since KING is a VM + JIT (BRAIN), the running program can specialise them again on what really happens.
+  Parts of this exist elsewhere (Slang's link-time specialisation, Vulkan specialisation constants, Julia's
+  CUDA.jl and Numba compiling GPU kernels for the argument types they meet); doing it for a whole beginner's
+  program, with teacher-style errors, is new. The trap to keep in mind: compiling shaders while a game runs is
+  the famous "shader stutter" — re-specialising must happen in the background, with a cache, swapping a
+  shader only once its new version is ready.
 **RU.** Идея Hronosin, названа в честь песни Konomi Suzuki «Redo». Не тащить OpenGL/Vulkan/OpenAL в стандартную
 библиотеку, а сделать **обёртку** над их функциями, чтобы QUEEN явно понимал, что ты собираешься натворить с тем
 же Vulkan.
@@ -864,7 +872,14 @@ but a **wrapper** over their functions, so that QUEEN knows exactly what you're 
   посмотрит на твои ошибки и подгонит шейдеры, звук, вообще что используешь, под код.
 - Порядок работы: FFI в KING → формат описания Redo → первая небольшая привязка (raylib для `use window`) →
   OpenAL (`use sound`) → OpenGL → Vulkan, финальный босс. Режиму «на QUEEN» нужен настоящий компилятор (QUEEN →
-  шейдеры), поэтому первым идёт режим «как раньше». Открытый вопрос: что «подгонка» может делать молча (то, у
-  чего один правильный ответ: форматы, раскладки, преобразования — с заметкой), а что должно оставаться ошибкой
-  с подсказкой.
+  шейдеры), поэтому первым идёт режим «как раньше». - **«Подгоняет» — это оптимизация всей программы сразу, через код и шейдеры**, как LTO для шейдеров
+  (уточнение Hronosin). Компилятор своими глазами видел и код, и шейдеры, поэтому расставляет в шейдерах свои
+  служебные метки и специализирует их: какие входы реально используются, какие значения не меняются, какие
+  ветки никогда не выполняются, какая раскладка вершин — и остальной код тоже точно знает, чего ожидать. А раз
+  KING — это ВМ + JIT (BRAIN), работающая программа может специализировать их ещё раз по тому, что происходит на
+  самом деле. Кусочки этого есть в других местах (link-time specialization в Slang, specialization constants в
+  Vulkan, CUDA.jl в Julia и Numba, компилирующие GPU-ядра под встреченные типы аргументов); сделать это для всей
+  программы новичка, с учительскими ошибками, — ново. Ловушка, о которой помнить: компиляция шейдеров во время
+  игры — знаменитые «статтеры от шейдеров», поэтому переспециализация — в фоне, с кешем, а шейдер подменяется
+  только когда новая версия готова.
 
