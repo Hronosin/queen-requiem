@@ -1,0 +1,3 @@
+let line = [1, 2, 3]
+let p = pointer to line[0]
+let far = p + 4

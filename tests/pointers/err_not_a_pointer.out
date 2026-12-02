@@ -1,0 +1,8 @@
+💀 Error — err_not_a_pointer.qn, line 2
+  2 │ say *gold
+          ^
+  Only a pointer can be followed (* or .value), and this is number: 100.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     gold = 100
+[exit 1]

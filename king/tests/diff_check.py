@@ -16,7 +16,8 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "prototype"))
 
-ENV = {"LANG": "C", "LC_ALL": "C", "NO_COLOR": "1"}
+ENV = {"LANG": "C", "LC_ALL": "C", "NO_COLOR": "1",
+       "QUEEN_LEVEL": "1.0"}   # the prototype is frozen at 1.0: KING speaks only the language of 1.0 (D-048)
 os.environ.update(ENV)
 os.environ.pop("QUEEN_LANG", None)
 

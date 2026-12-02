@@ -1,0 +1,31 @@
+# pointer to x: a variable, a list item, a dictionary key, an object field — or itself
+let score = 10
+let p = pointer to score
+p.value += 5
+*p += 1
+say score, p.value, *p, p
+func bump(ptr):
+    *ptr = *ptr * 2
+bump(p)
+say score
+let party = ["Subaru", "Emilia", "Rem"]
+let q = pointer to party[0]
+say *q, *(q + 2), (q + 2) - q, type(q)
+q = q + 1
+*q = "Beatrice"
+say party, q
+let hero = {"hp": 3}
+let h = pointer to hero.hp
+h.value -= 1
+let k = pointer to hero["mp"]
+k.value = 9
+say hero, h, k
+class Unit:
+    let hp = 1
+let u = Unit(7)
+let f = pointer to u.hp
+*f += 1
+say u, f, pointer to f.value == f
+let self_ptr = nothing
+self_ptr = pointer to self_ptr
+say self_ptr, *self_ptr == self_ptr, pointer to score == p

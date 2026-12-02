@@ -1,0 +1,2 @@
+let gold = 100
+say *gold

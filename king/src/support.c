@@ -151,6 +151,7 @@ static const char *const KEYWORDS[] = {
     "plan", "move", "resign", "need",
     "when", "tactic", "enable", "disable",
     "class", "self", "super", "is",
+    "pointer",
 };
 
 typedef struct {
@@ -214,6 +215,11 @@ static bool load_map(const char *dir, int lang)
         if (!n || !eq) continue;
         MapEntry e = {0};
         e.ncanon = split_words(line, (size_t)(eq - line), &e.canon);
+        if (g_level_1_0 && e.ncanon == 1 && !strcmp(e.canon[0], "pointer")) {          /* a 1.2 keyword */
+            free(e.canon[0]);
+            free(e.canon);
+            continue;
+        }
         const char *right = eq + 1;
         size_t rn = n - (size_t)(right - line);
         size_t i = 0;
@@ -425,6 +431,7 @@ const char *catalog_get(const char *section, const char *key, int lang)
 int g_lang = LANG_EN;
 int g_display = LANG_EN;
 bool g_no_mentor;
+bool g_level_1_0;
 
 static int lang_index(const char *code2)
 {

@@ -1,0 +1,4 @@
+let party = ["Subaru", "Emilia"]
+let last = pointer to party[1]
+remove(party, "Emilia")
+say *last

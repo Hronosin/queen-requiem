@@ -1,0 +1,3 @@
+let hero = {"hp": 5}
+let p = pointer to hero
+say p.hp

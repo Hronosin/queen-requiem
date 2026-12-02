@@ -459,6 +459,13 @@ static void blacken(VM *vm, Obj *o)
         gray(vm, &b->fn->h); gray(vm, &b->obj->h); gray(vm, &b->owner->h);
         break;
     }
+    case O_POINTER: {
+        Pointer *p = (Pointer *)o;
+        if (p->scope) gray(vm, &p->scope->h);
+        if (p->box) gray(vm, p->box);
+        gc_mark_value(vm, p->key);
+        break;
+    }
     case O_TACTIC: {
         Tactic *t = (Tactic *)o;
         gray(vm, &t->scope->h);
@@ -486,6 +493,7 @@ static size_t obj_size(Obj *o)
                          + (size_t)((ClassV *)o)->nmethods * sizeof(ClassMethod);
     case O_INSTANCE: return sizeof(Instance);
     case O_BOUND: return sizeof(Bound);
+    case O_POINTER: return sizeof(Pointer);
     }
     return 0;
 }

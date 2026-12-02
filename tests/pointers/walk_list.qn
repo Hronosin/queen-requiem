@@ -1,0 +1,20 @@
+# a pointer walks along a list; it may stand one past the end, to compare with
+let hp = [10, 20, 30]
+let start = pointer to hp[0]
+let end = start + length(hp)
+let p = start
+while p != end:
+    *p -= 5
+    p = p + 1
+say hp, end - start, p == end
+func lowest(list):
+    let best = pointer to list[0]
+    let p = best
+    let end = best + length(list)
+    while p != end:
+        if *p < *best:
+            best = p
+        p = p + 1
+    return best
+let weakest = lowest([7, 3, 9])
+say weakest, *weakest

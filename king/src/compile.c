@@ -142,7 +142,9 @@ static void assign(Comp *c, const Node *n)
         return;
     }
     expr(c, tgt->n1);                                          /* the object */
-    if (tgt->kind == N_ATTR) {
+    if (tgt->kind == N_DEREF) {                                /* *p = v: the pointer is the "object" */
+        emit(c, OP_DEREF_CHECK); emit(c, node_ref(c, tgt));
+    } else if (tgt->kind == N_ATTR) {
         /* `self.new = v` inside a method creates the field (D-041) */
         emit(c, OP_SETATTR_CHECK); emit(c, node_ref(c, tgt)); emit(c, plain && tgt->n1->kind == N_SELF);
     } else {
@@ -521,6 +523,24 @@ static void expr(Comp *c, const Node *n)
         expr(c, n->n1);
         emit(c, OP_ATTR); emit(c, node_ref(c, n));
         break;
+    case N_DEREF:
+        expr(c, n->n1);
+        emit(c, OP_DEREF); emit(c, node_ref(c, n));
+        break;
+    case N_POINTER: {
+        const Node *pl = n->n1;
+        if (pl->kind == N_NAME) {
+            emit(c, OP_PTR_VAR); emit(c, sym(c, pl->s1)); emit(c, node_ref(c, pl));
+        } else if (pl->kind == N_INDEX) {
+            expr(c, pl->n1);
+            expr(c, pl->n2);
+            emit(c, OP_PTR_ITEM); emit(c, node_ref(c, pl));
+        } else {
+            expr(c, pl->n1);
+            emit(c, OP_PTR_FIELD); emit(c, node_ref(c, pl));
+        }
+        break;
+    }
     case N_CALL:
         expr(c, n->n1);
         for (size_t i = 0; i < n->l1.len; i++) expr(c, n->l1.data[i]);

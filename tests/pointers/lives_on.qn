@@ -1,0 +1,8 @@
+# nothing dangles: a pointer keeps its place alive after the function that made it has ended
+func make_counter():
+    let count = 0
+    return pointer to count
+let c = make_counter()
+*c += 1
+*c += 1
+say *c, c

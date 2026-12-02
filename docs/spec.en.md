@@ -742,6 +742,32 @@ there.
 
 ---
 
+### §8.18 Pointers (since 1.2)
+
+One kind of pointer, no separate references (D-050). `pointer to PLACE` makes one; a place is a variable,
+a list item, a dictionary key or an object's field (`pointer to score`, `pointer to party[0]`,
+`pointer to hero["hp"]`, `pointer to hero.hp`). Anything else is an error (`pointer_needs_place`).
+
+- `p.value` and `*p` are the same thing: what the pointer points at. Both read and write:
+  `p.value += 1`, `*p = 0`. A pointer has nothing else inside (`p.hp` is an error; `p.value.hp` reaches
+  inside). Following something that isn't a pointer is an error (`not_a_pointer`).
+- A pointer at a variable points at the variable in the scope that owns it — not at a copy of its value —
+  so `func bump(p): *p += 1` changes the caller's variable. Writing through a pointer at a Weathergirl
+  name is an error, like assigning to it.
+- **Nothing dangles.** A pointer keeps its place alive: a pointer at a local variable stays valid after its
+  function has ended. If the place itself goes away — the list got shorter, the key was removed — reading
+  through the pointer is an error that says so (`pointer_item_gone`, `pointer_key_gone`); writing through a
+  pointer at a missing key puts the key back.
+- **Moving.** A pointer at a list item moves along the list: `p + n`, `p - n` (whole numbers). It may stand
+  anywhere from `[0]` to one past the end (to compare with) — farther is an error (`pointer_move_range`).
+  `p - q` is the distance between two pointers into the same list. Other pointers don't move.
+- `p == q` when they point at the same place. A pointer can point at itself (`p = pointer to p`). Text can't
+  be pointed into (it never changes).
+- A pointer is shown as `<pointer → score>`, `<pointer → [2]>`, `<pointer → ["hp"]>`, `<pointer → Hero.hp>`;
+  `type` says `pointer`; `inspect` also shows what's there now. Pointers can't be saved to files.
+- A pointer that came from C (§15) is an address: it can be kept, compared and given back to C, but QUEEN
+  doesn't look inside (`pointer_from_c`).
+
 ## §9 Names and scopes
 
 ### §9.1 Scopes

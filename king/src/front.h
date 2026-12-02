@@ -70,6 +70,7 @@ typedef struct { const char *name; const char *value; size_t len; } Param;  /* v
 extern int g_lang;      /* message language: what the human reads */
 extern int g_display;   /* program language: how the program speaks */
 extern bool g_no_mentor; /* --no-mentor: errors without hints (D-036) */
+extern bool g_level_1_0; /* QUEEN_LEVEL=1.0: only the language of 1.0 — for comparing with the prototype */
 int system_lang(void);  /* QUEEN_LANG, then LC_ALL / LC_MESSAGES / LANG; -1 if none / unsupported */
 
 /* fill(template, params) exactly like the reference: str.format_map with keyword words of the program
@@ -141,7 +142,7 @@ typedef enum {
     N_LET, N_ASSIGN, N_EXPRSTMT, N_IF, N_WHILE, N_FOR, N_REPEAT, N_FUNC, N_RETURN, N_BREAK, N_CONTINUE,
     N_SAY, N_INSPECT, N_USE, N_PLAN, N_MOVE, N_RESIGN, N_NEED, N_WHEN, N_TACTIC, N_SWITCH, N_CLASS, N_FIELD,
     N_NUM, N_STR, N_INTERP, N_NAME, N_CONST, N_LIST, N_DICT, N_BIN, N_LOGIC, N_NOT, N_NEG, N_IN, N_IS,
-    N_INDEX, N_ATTR, N_CALL, N_ASK, N_SELF, N_SUPER, N_DEG, N_KIND_COUNT
+    N_INDEX, N_ATTR, N_CALL, N_ASK, N_SELF, N_SUPER, N_DEG, N_POINTER, N_DEREF, N_KIND_COUNT
 } NodeKind;
 
 typedef struct Node Node;

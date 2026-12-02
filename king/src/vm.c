@@ -553,9 +553,68 @@ static Value repeat_seq(VM *vm, Value seq, Value n, const Node *at)
     return r;
 }
 
+static _Noreturn void pointer_attr(VM *vm, const Node *at)
+{
+    rt_begin(vm, "pointer_attr", at);
+    rt_param(vm, "name", at->s1.s, at->s1.n);
+    rt_param_cstr(vm, "value", catalog_get("ui", "pointer_value", g_display));
+    rt_throw(vm);
+}
+
+/* p + n, p - n: a pointer at a list item moves along it (it may stand one past the end, like in C, to compare
+ * with); p - q: how far apart two pointers into the same list are */
+static Value ptr_arith(VM *vm, BinOp op, Value a, Value b, const Node *at)
+{
+    if (op == B_SUB && is_obj(a, O_POINTER) && is_obj(b, O_POINTER)) {
+        Pointer *x = (Pointer *)a.as.o, *y = (Pointer *)b.as.o;
+        if (x->kind != P_ITEM || y->kind != P_ITEM || x->box != y->box) {
+            rt_begin(vm, "pointer_other_list", at);
+            rt_throw(vm);
+        }
+        return v_int(x->index - y->index);
+    }
+    Value pv = is_obj(a, O_POINTER) ? a : b, n = is_obj(a, O_POINTER) ? b : a;
+    Pointer *p = (Pointer *)pv.as.o;
+    if (op == B_SUB && !is_obj(a, O_POINTER)) {        /* 3 - p means nothing */
+        rt_begin(vm, "type_mix", at);
+        rt_param_cstr(vm, "a_type", type_name(a));
+        rt_param_cstr(vm, "op", "-");
+        rt_param_cstr(vm, "b_type", type_name(b));
+        rt_param_val(vm, "a", a, true);
+        rt_param_val(vm, "b", b, true);
+        rt_throw(vm);
+    }
+    if (p->kind != P_ITEM) {
+        rt_begin(vm, "pointer_move", at);
+        rt_throw(vm);
+    }
+    int64_t k;
+    if (n.tag != V_INT || !int_to_i64(n, &k)) {
+        rt_begin(vm, "pointer_step", at);
+        rt_param_cstr(vm, "type", type_name(n));
+        rt_param_val(vm, "val", n, true);
+        rt_throw(vm);
+    }
+    int64_t len = (int64_t)((List *)p->box)->len;
+    int64_t to = op == B_ADD ? p->index + k : p->index - k;
+    if (to < 0 || to > len) {
+        rt_begin(vm, "pointer_move_range", at);
+        rt_param_long(vm, "i", (long long)to);
+        rt_param_long(vm, "n", (long long)len);
+        rt_param_long(vm, "last", (long long)len - 1);
+        rt_throw(vm);
+    }
+    Pointer *r = ptr_new(vm, P_ITEM);
+    r->box = p->box;
+    r->index = to;
+    return v_obj(r);
+}
+
 static Value binop(VM *vm, BinOp op, Value a, Value b, const Node *at)
 {
     const char *opname = OP_NAMES[op];
+    if ((op == B_ADD || op == B_SUB) && (is_obj(a, O_POINTER) || is_obj(b, O_POINTER)))
+        return ptr_arith(vm, op, a, b, at);
     if (op == B_ADD) {
         if (is_num(a) && is_num(b)) return num_binop(vm, op, a, b, at);
         if (is_text(a) && is_text(b)) {
@@ -1409,6 +1468,11 @@ static int run(VM *vm)
         }
         case OP_ATTR: {
             const Node *at = NODE(p, *ip++);
+            if (is_obj(PEEK(0), O_POINTER)) {                /* p.value */
+                if (!ptr_value_word(at)) pointer_attr(vm, at);
+                PEEK(0) = ptr_read(vm, (Pointer *)PEEK(0).as.o, at);
+                break;
+            }
             if (is_obj(PEEK(0), O_INSTANCE)) {
                 Instance *o = (Instance *)PEEK(0).as.o;
                 int sym = sym_intern(vm, at->s1.s, at->s1.n);
@@ -1460,6 +1524,12 @@ static int run(VM *vm)
             const Node *at = NODE(p, ip[0]);
             bool may_create = ip[1] != 0;
             ip += 2;
+            if (is_obj(PEEK(0), O_POINTER)) {            /* p.value = ... */
+                if (!ptr_value_word(at)) pointer_attr(vm, at);
+                vm->ptr_at = at;
+                push(vm, v_nothing());
+                break;
+            }
             if (is_obj(PEEK(0), O_INSTANCE)) {           /* object.field = ... */
                 Instance *o = (Instance *)PEEK(0).as.o;
                 int sym = sym_intern(vm, at->s1.s, at->s1.n);
@@ -1498,6 +1568,7 @@ static int run(VM *vm)
         }
         case OP_GETITEM_RAW: {
             Value key = PEEK(0), obj = PEEK(1);
+            if (is_obj(obj, O_POINTER)) { push(vm, ptr_read(vm, (Pointer *)obj.as.o, vm->ptr_at)); break; }
             if (is_obj(obj, O_INSTANCE)) {
                 Instance *o = (Instance *)obj.as.o;
                 push(vm, scope_get_local(o->fields, sym_intern(vm, AS_TEXT(key)->s, AS_TEXT(key)->len))->val);
@@ -1508,7 +1579,8 @@ static int run(VM *vm)
         }
         case OP_SETITEM: {
             Value v = PEEK(0), key = PEEK(1), obj = PEEK(2);
-            if (is_obj(obj, O_INSTANCE))
+            if (is_obj(obj, O_POINTER)) ptr_write(vm, (Pointer *)obj.as.o, v, vm->ptr_at);
+            else if (is_obj(obj, O_INSTANCE))
                 scope_set(vm, ((Instance *)obj.as.o)->fields, sym_intern(vm, AS_TEXT(key)->s, AS_TEXT(key)->len), v);
             else if (is_dict(obj)) dict_set(vm, AS_DICT(obj), key, v);
             else {
@@ -1662,6 +1734,95 @@ static int run(VM *vm)
             if (PEEK(0).as.i == 0) { ip = p->code.data + *ip; break; }
             PEEK(0).as.i--;
             ip++;
+            break;
+        }
+        case OP_PTR_VAR: {
+            int sym = ip[0];
+            const Node *at = NODE(p, ip[1]);
+            ip += 2;
+            Scope *owner = NULL;
+            for (Scope *s = f->scope; s && !owner; s = s->parent) if (scope_get_local(s, sym)) owner = s;
+            if (!owner) {
+                rt_begin(vm, "not_found", at);
+                rt_param(vm, "name", at->s1.s, at->s1.n);
+                name_hints(vm, at->s1, false);
+                rt_throw(vm);
+            }
+            Pointer *ptr = ptr_new(vm, P_VAR);
+            ptr->scope = owner;
+            ptr->sym = sym;
+            push(vm, v_obj(ptr));
+            break;
+        }
+        case OP_PTR_ITEM: {
+            const Node *at = NODE(p, *ip++);
+            Value key = PEEK(0), obj = PEEK(1);
+            Pointer *ptr;
+            if (is_dict(obj)) {
+                if (!is_key(key)) {
+                    rt_begin(vm, "bad_key", at);
+                    rt_param_cstr(vm, "type", type_name(key));
+                    rt_param_val(vm, "val", key, true);
+                    rt_throw(vm);
+                }
+                ptr = ptr_new(vm, P_KEY);
+                ptr->box = obj.as.o;
+                ptr->key = key;
+            } else if (is_text(obj)) {
+                rt_begin(vm, "pointer_into_text", at);
+                rt_throw(vm);
+            } else {
+                int64_t i = check_index(vm, obj, key, at);
+                ptr = ptr_new(vm, P_ITEM);
+                ptr->box = obj.as.o;
+                ptr->index = i < 0 ? i + (int64_t)AS_LIST(obj)->len : i;
+            }
+            vm->sp -= 2;
+            push(vm, v_obj(ptr));
+            break;
+        }
+        case OP_PTR_FIELD: {
+            const Node *at = NODE(p, *ip++);
+            Value obj = PEEK(0);
+            if (is_obj(obj, O_POINTER) && ptr_value_word(at)) break;     /* pointer to p.value is p */
+            Pointer *ptr;
+            if (is_obj(obj, O_INSTANCE)) {
+                Instance *o = (Instance *)obj.as.o;
+                int sym = sym_intern(vm, at->s1.s, at->s1.n);
+                if (!scope_get_local(o->fields, sym)) {
+                    rt_begin(vm, "no_member", at);
+                    rt_param(vm, "name", at->s1.s, at->s1.n);
+                    rt_param_cstr(vm, "cls", o->cls->cname);
+                    member_hints(vm, at->s1, o);
+                    rt_throw(vm);
+                }
+                ptr = ptr_new(vm, P_FIELD);
+                ptr->scope = o->fields;
+                ptr->sym = sym;
+                ptr->box = obj.as.o;
+            } else {
+                Value d = need_dict(vm, obj, at);
+                Value key = text_new(vm, at->s1.s, at->s1.n);
+                if (!dict_find(vm, AS_DICT(d), key)) key_missing(vm, key, AS_DICT(d), at);
+                ptr = ptr_new(vm, P_KEY);
+                ptr->box = d.as.o;
+                ptr->key = key;
+            }
+            vm->sp--;
+            push(vm, v_obj(ptr));
+            break;
+        }
+        case OP_DEREF: case OP_DEREF_CHECK: {
+            const Node *at = NODE(p, *ip++);
+            Value v = PEEK(0);
+            if (!is_obj(v, O_POINTER)) {
+                rt_begin(vm, "not_a_pointer", at);
+                rt_param_cstr(vm, "type", type_name(v));
+                rt_param_val(vm, "val", v, true);
+                rt_throw(vm);
+            }
+            if (op == OP_DEREF) PEEK(0) = ptr_read(vm, (Pointer *)v.as.o, at);
+            else { vm->ptr_at = at; push(vm, v_nothing()); }
             break;
         }
         case OP_DEGREES: {

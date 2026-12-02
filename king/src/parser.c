@@ -493,13 +493,15 @@ static Node *simple_statement(Parser *p)
 {
     size_t start = p->pos;
     Token *tok = peek(p, 0);
-    if (tok->kind == T_NAME || is_kw(p, "self", 0)) {          /* possible assignment target */
-        Node *target = postfix(p);
+    bool deref = is_op(p, "*", 0) && !g_level_1_0;
+    if (tok->kind == T_NAME || is_kw(p, "self", 0) || deref) {              /* possible assignment target */
+        Node *target = deref ? unary(p) : postfix(p);
         Token *op = peek(p, 0);
         if (op->kind == T_OP && (str_eq(op->value, "=") || str_eq(op->value, "+=") || str_eq(op->value, "-=") ||
                                  str_eq(op->value, "*=") || str_eq(op->value, "/="))) {
             next(p);
-            if (target->kind != N_NAME && target->kind != N_INDEX && target->kind != N_ATTR) fail(p, "bad_target", tok);
+            if (target->kind != N_NAME && target->kind != N_INDEX && target->kind != N_ATTR && target->kind != N_DEREF)
+                fail(p, "bad_target", tok);
             Node *n = node(p, N_ASSIGN, tok);
             n->n1 = target;
             n->s1 = op->value;
@@ -636,6 +638,19 @@ static Node *unary(Parser *p)
         Token *t = next(p);
         Node *n = node(p, N_NEG, t);
         n->n1 = unary(p);
+        return n;
+    }
+    if (is_op(p, "*", 0) && !g_level_1_0) {             /* *p — what the pointer points at (D-050) */
+        Token *t = next(p);
+        Node *n = node(p, N_DEREF, t);
+        n->n1 = unary(p);
+        return n;
+    }
+    if (is_kw(p, "pointer", 0)) {                       /* pointer to x: a variable, an item or a field */
+        Token *t = next(p);
+        Node *n = node(p, N_POINTER, t);
+        n->n1 = postfix(p);
+        if (n->n1->kind != N_NAME && n->n1->kind != N_INDEX && n->n1->kind != N_ATTR) fail(p, "pointer_needs_place", t);
         return n;
     }
     return power(p);

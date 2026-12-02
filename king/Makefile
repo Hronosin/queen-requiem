@@ -13,7 +13,7 @@ HDR      = src/base.h src/bigint.h src/numfmt.h
 FRONT    = src/unicode_tables.c src/support.c src/lexer.c src/parser.c src/astdump.c src/main.c
 FRONTH   = src/front.h src/unicode.h
 VMOON    = src/value.c src/num.c src/display.c src/compile.c src/vm.c src/weathergirl.c src/files.c src/difflib.c \
-           src/tester.c
+           src/tester.c src/pointer.c
 LANGS    = ../lang/en.map ../lang/ru.map ../lang/messages.en ../lang/messages.ru
 RELEASE  = -O2 -DNDEBUG
 VMOONH   = src/vm.h

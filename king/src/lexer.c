@@ -375,7 +375,7 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
             }
 
             /* --- ° after a value: degrees (Weathergirl 1.1) --- */
-            if (c == 0xB0) {
+            if (c == 0xB0 && !g_level_1_0) {
                 push(ctx, out, T_OP, str_cstr("°"), ln, col, slice(ctx, &L, i, i + 1), 1);
                 i++;
                 continue;

@@ -445,6 +445,7 @@ static int repl(const char *lang_flag, int flag_lang)
 
 int main(int argc, char **argv)
 {
+    g_level_1_0 = getenv("QUEEN_LEVEL") && !strcmp(getenv("QUEEN_LEVEL"), "1.0");
     const char *lang_dir = getenv("QUEEN_LANG_DIR");      /* else: the lang/ built into the binary */
     if (lang_dir && !*lang_dir) lang_dir = NULL;
     if (!maps_load(lang_dir) || !catalog_load(lang_dir)) return 1;

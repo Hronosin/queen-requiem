@@ -1060,3 +1060,32 @@ each in English and Russian, all in KING only (the prototype stays 1.0, the diff
 спека §1), `show` перестал переименовывать собственные имена программ (баг 1.0, D-048), и появился один новый
 оператор — `°`.
 
+### D-053 — Pointers, the additive way (1.2) · Указатели, добавочный путь (1.2) (2026-12-02)
+
+**EN.** D-050's additive path, chosen with Hronosin together with calling C libraries — "they're tied
+together": C functions give results through pointers and hand pointers back. Syntax (Hronosin's choices):
+`pointer to x` / `указатель на x`; `p.value` / `у.значение` **and** `*p` — both. One pointer object, five kinds
+inside: a variable (the owning scope + the name), a list item (list + position), a dictionary key, an object's
+field, and — for the next step — an address from C. Writing goes through the same opcodes as `obj.x = …` and
+`a[i] = …` (the pointer stands in for the object), so `+=` and friends work on `*p` and `p.value` for free.
+Decisions made on the way: a pointer at a variable points at the variable, not at its value (so a function can
+change its caller's variable); nothing dangles (the pointer keeps its place alive — a pointer at a local outlives
+its function); a vanished item or key is an error that names it; only item pointers move, one past the end
+allowed like in C; text can't be pointed into; `p.hp` doesn't reach through (`p.value.hp` does), because a silent
+`->` would hide which thing you're touching. `inspect` shows what's there now. Spec §8.18 (EN/RU); golden tests in
+`tests/pointers` (a `.since` folder: KING only). `QUEEN_LEVEL=1.0` now also hides the new syntax (`pointer to`, unary `*`,
+`°`), so the differential tests on broken programs keep comparing like with like.
+**RU.** Добавочный путь из D-050, выбран с Hronosin вместе с вызовом C-библиотек — «это взаимосвязанные
+задачи»: C-функции отдают результаты через указатели и возвращают указатели. Синтаксис (выбор Hronosin):
+`указатель на x` / `pointer to x`; `у.значение` / `p.value` **и** `*у` — оба. Один объект-указатель, внутри
+пять видов: переменная (область-владелец + имя), элемент списка (список + место), ключ словаря, поле объекта и —
+для следующего шага — адрес из C. Запись идёт через те же опкоды, что и `obj.x = …` и `a[i] = …` (указатель
+встаёт на место объекта), поэтому `+=` и компания работают с `*у` и `у.значение` бесплатно. Решения по дороге:
+указатель на переменную указывает на саму переменную, а не на значение (так функция может поменять переменную
+вызывающего); ничего не повисает (указатель держит своё место живым — указатель на локальную переменную
+переживает свою функцию); исчезнувший элемент или ключ — ошибка, которая его называет; двигаются только указатели
+на элементы, на одно за концом можно, как в C; внутрь текста указывать нельзя; `у.хп` не проходит насквозь
+(`у.значение.хп` — проходит), потому что молчаливый `->` прятал бы, чего именно ты касаешься. `лупа` показывает,
+что там сейчас. Спека §8.18 (EN/RU); эталонные тесты в `tests/pointers` (папка с `.since`: только KING). `QUEEN_LEVEL=1.0` теперь прячет и новый синтаксис (`указатель на`, унарную `*`, `°`),
+поэтому дифф-тесты на сломанных программах по-прежнему сравнивают одинаковое.
+

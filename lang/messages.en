@@ -114,6 +114,17 @@ log_base = {fn}: the base must be above 0 and not 1, not {base}.
 bad_date = {fn}: there's no such moment as {when}.
 time_args = {fn} takes nothing (now), or a year, a month and a day (and maybe hours, minutes, seconds).
 date_range = {fn} works with moments within about 8000 years of 1970, not {x}.
+pointer_needs_place = A pointer needs a place to point at: a variable, an item or a field.
+not_a_pointer = Only a pointer can be followed (* or .value), and this is {type}: {val}.
+pointer_attr = A pointer has just one thing inside: .{value}, what it points at — not .{name}.
+pointer_item_gone = The item this pointer looks at is gone: it points at [{i}], and the list's length is {n} now.
+pointer_key_gone = The key {key} this pointer looks at isn't in the dictionary anymore.
+pointer_from_c = This pointer came from C: QUEEN doesn't know what's at that address.
+pointer_into_text = Text never changes, so a pointer can't point inside one.
+pointer_move = Only a pointer at a list item can move with + and -.
+pointer_step = A pointer moves by whole numbers of items, not by {type}: {val}.
+pointer_move_range = That moves the pointer to [{i}], outside the list (its length is {n}).
+pointer_other_list = These pointers look at different places, not into one list: the distance between them means nothing.
 save_cycle = {where} contains itself, so the file would never end.
 save_too_deep = {where} has lists or dictionaries nested deeper than {max} levels — a file keeps at most {max}.
 file_failed = Couldn't work with '{path}': {reason}.
@@ -138,6 +149,12 @@ out_of_memory = Out of memory: the value got far too huge.
 internal = This isn't your fault, it's a bug inside QUEEN itself: {msg}
 
 [hint]
+pointer_needs_place = Like pointer to score, pointer to party[0] or pointer to hero.hp.
+pointer_attr = To reach inside what it points at: p.value.{name}.
+pointer_item_gone = Something removed items from the list after the pointer was made.
+pointer_key_gone = Writing through the pointer puts the key back: p.value = …
+pointer_from_c = Give it back to C as it is, or describe what's there in the library block.
+pointer_move_range = A pointer may stand from [0] to [{n}] — one past the end, to compare with; there's something to read only up to [{last}].
 bad_date = Months go 1–12, days as the calendar has them (29 February only in a leap year), hours 0–23, minutes and seconds 0–59.
 tan_infinite = The line is vertical there. If you want a direction, angle(dx, dy) has no such hole.
 clamp_order = Swap them: clamp(x, lower, upper).
@@ -213,6 +230,7 @@ move_unknown_name = Move {n} of plan '{plan}' failed because there's no '{name}'
 deep_inheritance = Class {cls} inherits {depth} levels deep ({chain}). Allowed, but painful to read. Consider putting what you need into a field (composition) instead of another parent.
 
 [ui]
+pointer_value = value
 date_year = year
 date_month = month
 date_day = day
@@ -253,6 +271,7 @@ repl_hello = 👑 Queen Requiem. Type commands. Quit with 'exit' or Ctrl+D.
 repl_block =    A block (after ':') ends with an empty line.
 usage = 👑 Queen Requiem v{v} — KING v1 engine, Weathergirl stdlib\n\n  queen                       interactive mode (try commands one by one)\n  queen file.qn               run a program\n  queen run file.qn           same thing\n  queen show file.qn --to ru  show a program in another language (en / ru)\n  queen check file.qn [--ast] only parse the program (don't run it); --ast prints the tree\n  queen test [dir|file]       run the tests (--update rewrites expected output;\n                              --engine PATH runs them with another engine, e.g. prototype/queen)\n  queen version               version\n\n  --lang en|ru                language of error messages (default: the system language)\n  --quiet                     hide the Queen's advice notes\n  --no-mentor                 no hints and no advice, just the errors (also --i-dont-need-a-mentor)\n
 [type]
+pointer = pointer
 number = number
 text = text
 bool = boolean
@@ -266,6 +285,9 @@ class = class
 object = object
 
 [inspect]
+pointer_there = there now: {value}
+pointer_gone = what it pointed at is gone
+pointer_c = an address from C — QUEEN doesn't look inside
 title = 🔍 inspect: {v}
 nothing = nothing — emptiness. Not zero, not empty text: the absence of a value.
 bool = type: {type}. Inside it's just {bit} — one bit of meaning in a whole byte.

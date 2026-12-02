@@ -27,6 +27,7 @@ const char *type_key(Value v)
     case O_TACTIC: return "tactic";
     case O_CLASS: return "class";
     case O_INSTANCE: return "object";
+    case O_POINTER: return "pointer";
     default: return "func";
     }
 }
@@ -158,6 +159,9 @@ static void fmt_rec(VM *vm, StrBuf *out, Value v, bool nested, int depth, const 
         sb_append(out, ((ClassV *)v.as.o)->name.s, ((ClassV *)v.as.o)->name.n);
         sb_append_char(out, '>');
         return;
+    case O_POINTER:
+        ptr_fmt(vm, out, (Pointer *)v.as.o);
+        return;
     case O_BOUND: {
         Bound *b = (Bound *)v.as.o;
         sb_append_char(out, '<');
@@ -278,6 +282,7 @@ static bool eq_rec(VM *vm, Value a, Value b, const Pair *seen, int depth)
     }
     switch ((ObjType)a.as.o->type) {
     case O_BIG: return num_eq(a, b);
+    case O_POINTER: return ptr_same(vm, (Pointer *)a.as.o, (Pointer *)b.as.o);
     case O_TEXT:
         if (b.tag != V_OBJ) return false;
         return AS_TEXT(a)->len == AS_TEXT(b)->len && memcmp(AS_TEXT(a)->s, AS_TEXT(b)->s, AS_TEXT(a)->len) == 0;
@@ -575,6 +580,14 @@ void inspect_value(VM *vm, StrBuf *out, Value v)
         visible_methods(vm, &val[0], c);
         if (!val[0].len) sb_append_cstr(&val[0], "—");
         LINE("methods", "list");
+    } else if (is_obj(v, O_POINTER)) {
+        Pointer *ptr = (Pointer *)v.as.o;
+        Value there;
+        if (ptr->kind == P_C) LINE0("pointer_c");
+        else if (ptr_peek(vm, ptr, &there)) {
+            fmt_value(vm, &val[0], there, true);
+            LINE("pointer_there", "value");
+        } else LINE0("pointer_gone");
     } else if (is_obj(v, O_BOUND)) {
         Bound *b = (Bound *)v.as.o;
         sb_append(&val[0], b->owner->name.s, b->owner->name.n);

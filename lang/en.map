@@ -44,6 +44,8 @@ class = class
 self = self
 super = super
 is = is
+# pointers (1.2, D-050)
+pointer = pointer to
 
 # --- Weathergirl (built-in functions) ---
 length = length | len

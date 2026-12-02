@@ -1,0 +1,8 @@
+16 16 16 <pointer → score>
+32
+Subaru Rem 2 pointer
+["Subaru", "Beatrice", "Rem"] <pointer → [1]>
+{"hp": 2, "mp": 9} <pointer → ["hp"]> <pointer → ["mp"]>
+Unit{hp: 8} <pointer → Unit.hp> true
+<pointer → self_ptr> true true
+[exit 0]

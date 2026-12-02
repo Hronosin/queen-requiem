@@ -39,7 +39,7 @@ typedef struct {
 } Value;
 
 typedef enum { O_BIG, O_TEXT, O_LIST, O_DICT, O_SCOPE, O_FUNC, O_BUILTIN, O_ITER, O_GAME, O_TACTIC, O_WATCHER,
-              O_CLASS, O_INSTANCE, O_BOUND } ObjType;
+              O_CLASS, O_INSTANCE, O_BOUND, O_POINTER } ObjType;
 
 struct Obj {
     Obj *next;          /* every managed object is on one list (Episode X sweeps it) */
@@ -103,7 +103,20 @@ typedef struct ClassV {
     int nmethods;
 } ClassV;
 typedef struct Instance { Obj h; ClassV *cls; Scope *fields; } Instance;   /* fields: a parentless scope, in order */
-typedef struct { Obj h; Func *fn; Instance *obj; ClassV *owner; } Bound;     /* id indexes the Weathergirl table */
+typedef struct { Obj h; Func *fn; Instance *obj; ClassV *owner; } Bound;
+/* a pointer (D-050): at a place in QUEEN — a variable, a list item, a dictionary key, an object's field — or at
+ * an address that came from C. A QUEEN place stays alive as long as the pointer does: nothing dangles. */
+typedef enum { P_VAR, P_ITEM, P_KEY, P_FIELD, P_C } PtrKind;
+typedef struct {
+    Obj h;
+    PtrKind kind;
+    Scope *scope;           /* P_VAR, P_FIELD: whose variable / the object's fields */
+    int sym;                /* P_VAR, P_FIELD */
+    Obj *box;               /* P_ITEM: the list; P_KEY: the dictionary; P_FIELD: the object */
+    int64_t index;          /* P_ITEM */
+    Value key;              /* P_KEY */
+    void *addr;             /* P_C */
+} Pointer;     /* id indexes the Weathergirl table */
 
 typedef enum { IT_LIST, IT_TEXT, IT_DICT } IterMode;
 typedef struct {
@@ -210,6 +223,11 @@ typedef enum {
     OP_REPEAT_PREP,     /* node            [count] -> [counter] */
     OP_REPEAT_NEXT,     /* target */
     OP_DEGREES,         /* node            [deg] -> [rad], with the sysadmin's note */
+    OP_PTR_VAR,         /* sym node        -> [pointer at the variable, in the scope that owns it] */
+    OP_PTR_ITEM,        /* node            [obj key] -> [pointer at the item / key] */
+    OP_PTR_FIELD,       /* node            [obj] -> [pointer at the field / key] */
+    OP_DEREF,           /* node            [pointer] -> [what it points at] */
+    OP_DEREF_CHECK,     /* node            [pointer] -> [pointer marker], for *p = v (then GETITEM_RAW / SETITEM) */
     OP_HALT,
     /* plans and rules (milestone 5) */
     OP_EXPR_POP,        /*                 [v] -> []           an expression statement: remembers v (move advice) */
@@ -341,6 +359,7 @@ typedef struct VM {
     const char *filename;
     const char *base_dir;
     bool repl;              /* interactive mode: expression commands show their value */
+    const Node *ptr_at;     /* where the pointer being written was written: for errors in OP_SETITEM */
     size_t stop_frames;     /* vm_call: a return that leaves this many frames ends the nested run (0: none) */
     bool started;           /* vm_begin done: builtins and the main scope exist */
 
@@ -457,6 +476,14 @@ bool vm_begin(VM *vm);
 /* calls a QUEEN value (function, method, class, builtin) from C — e.g. sort's key — and gives its result.
  * `args` must not point into the VM stack. An error flies out like any other. */
 Value vm_call(VM *vm, Value fn, const Value *args, int argc, const Node *at);
+/* pointer.c */
+Pointer *ptr_new(VM *vm, PtrKind kind);
+Value ptr_read(VM *vm, Pointer *p, const Node *at);
+void ptr_write(VM *vm, Pointer *p, Value v, const Node *at);
+bool ptr_same(VM *vm, const Pointer *a, const Pointer *b);
+bool ptr_peek(VM *vm, const Pointer *p, Value *out);
+void ptr_fmt(VM *vm, StrBuf *out, const Pointer *p);
+bool ptr_value_word(const Node *attr);          /* `.value` / `.значение` */
 Value wg_radians(VM *vm, Value deg, const Node *at);   /* degrees -> radians while running (weathergirl.c) */
 int vm_order(Value a, Value b, bool *ok);   /* <0, 0, >0 like `<` (§6.6); *ok false: they can't be compared */
 void vm_root(VM *vm, Value v);          /* keeps a value alive for Episode X while a builtin calls QUEEN code */
