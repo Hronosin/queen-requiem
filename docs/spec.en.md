@@ -577,7 +577,8 @@ use module
 ```
 
 Switches on a Weathergirl module (§12.2): its functions become available from this point on (in the
-Weathergirl scope, so everywhere). Modules already in the core are a no-op. An unknown or
+Weathergirl scope of this file, so everywhere in it — every file has its own, §8.19). `as module use files`
+is the same (since 1.2). Modules already in the core are a no-op. An unknown or
 not-yet-implemented module is a runtime error. Using a module's function before `use` is an
 unknown-name error whose hint names the module to switch on.
 
@@ -767,6 +768,49 @@ a list item, a dictionary key or an object's field (`pointer to score`, `pointer
   `type` says `pointer`; `inspect` also shows what's there now. Pointers can't be saved to files.
 - A pointer that came from C (§15) is an address: it can be kept, compared and given back to C, but QUEEN
   doesn't look inside (`pointer_from_c`).
+- **Calling a pointer calls what it points at**: `let spawn = pointer to enemies.spawn` then `spawn("orc")`.
+  No new level appears — a pointer at a pointer at a function still just calls the function, and the call
+  follows the variable as it changes. A pointer at an object's method (`pointer to hero.hit`) calls it on
+  that object and reads as the bound method; it can't be written through (`assign_method`). A pointer that
+  leads back to itself has nothing to call (`pointer_loop`).
+
+### §8.19 Bringing files in: `as file use` (since 1.2)
+
+```
+as file use "enemies.qn"                 # its names: enemies.spawn, enemies.count
+as file use "enemies.qn" named foes      # the same names, under foes
+as module use files                      # the same as `use files`
+```
+
+A program can be several files. `as KIND use "NAME"` says what is brought in and from where, so nothing is
+guessed and nothing is fetched behind the program's back: the file is already there (put by hand or by a
+fetch). The kinds are `file`, `module` (a Weathergirl module, §8.11) and `library` (a C library, §15).
+Russian: `как файл используй "враги.qn" под именем враги`.
+
+- **Where.** The name is a path in quotes, plain text (no `{…}`). A relative path starts at the folder of
+  the file that has the line — not the folder of the main program, not the folder it was launched from.
+- **The name it goes by.** Without `named`, the file's name without its folder and extension: `"parts/
+  enemies.qn"` → `enemies`. If that isn't a name a program can have (`my-enemies`), it is an error
+  (`use_bad_name`) that suggests `named`. The name is made in the current scope, like `let`.
+- **Once.** The file's commands run the first time any file brings it in, in a scope of its own (§9.1);
+  every later `as file use` of the same file — by any path, under any name — gives the same file without
+  running it again. A file that broke while running stays broken (`use_file_failed`); files run only once.
+- **Its names** are the ones it makes at its top level (`let`, `func`, `class`): `enemies.spawn(…)`,
+  `enemies.count`. They are live — `enemies.count` is the variable itself, and functions of the file change
+  it. A name can be changed from outside (`enemies.count = 0`) but not created (`file_no_name`); a name it
+  doesn't have is the same error, with a "did you mean". `pointer to enemies.spawn` points at the variable.
+- **Its own Weathergirl.** Every file has its own Weathergirl scope: `use files` in one file doesn't switch
+  `files` on in another. A file says itself what it uses.
+- **Circles** — a file that, through other files, brings in itself (or the main program) — are an error
+  (`use_circular`) that shows the circle: `a.qn → b.qn → a.qn`.
+- **Errors in another file** show that file's name and line: `Error — parts/enemies.qn, line 7`. The path to
+  death says where each step was called from when it isn't the main program: `deep (called on line 4,
+  parts/a.qn)`; a file being brought in is a step too: `parts/a.qn (brought in on line 2)`. A mistake in the
+  text of a file brought in is reported like one in the main program, with how it was brought in:
+  `📥 brought in: main.qn → parts/broken.qn`; a plan can't catch it.
+- A missing file (`use_file_missing`), a folder (`use_file_folder`) and a file that isn't UTF-8
+  (`use_file_not_utf8`) are runtime errors at the `use` line. A file is shown as `<file parts/enemies.qn>`;
+  `type` says `file`; `inspect` lists its names. A module gets no name of its own (`use_module_named`).
 
 ## §9 Names and scopes
 
@@ -774,8 +818,9 @@ a list item, a dictionary key or an object's field (`pointer to score`, `pointer
 
 There are three kinds of scopes:
 
-1. the **Weathergirl scope**, containing the built-in functions (§12);
-2. the **main scope** of the program, whose parent is the Weathergirl scope;
+1. the **Weathergirl scope**, containing the built-in functions (§12) — one for each file of the program;
+2. the **main scope** of the program, whose parent is the Weathergirl scope — and a **file scope** for each
+   file brought in with `as file use` (§8.19), whose parent is that file's Weathergirl scope;
 3. a **function scope** for each call, whose parent is the scope where the function was defined.
 
 Blocks (`if`, loops) do **not** create scopes.
@@ -960,8 +1005,9 @@ then `sort(party, by_hp)` — or a Weathergirl function: `sort(words, length)`.
 ### §12.3 Module `files`
 
 Available after `use files` (`используй файлы`). Paths are texts. A **relative path starts at the folder
-of the running program** (not the folder it was launched from); in interactive mode, at the current
-folder. All files are read and written as UTF-8 text.
+of the file the line is in** — for one file, the running program's folder (not the folder it was launched
+from); in a file brought in with `as file use`, that file's folder (since 1.2); in interactive mode, the
+current folder. All files are read and written as UTF-8 text.
 
 | English | Русский | arguments | result |
 |---|---|---|---|
@@ -1021,7 +1067,8 @@ with `:` starts a block that ends with an empty line.
 pinned (no colours, `C` locale, `QUEEN_SEED=42` for `random`, `TZ=UTC` for `date`) so results don't depend on the machine.
 `queen test --update` rewrites `.out` files; it is used only after reading the diff and agreeing that the
 new output is correct. `queen test --engine PATH` runs the same tests with another engine — e.g. `prototype/queen`, the Python
-prototype — so one set of golden files is the ruler for every engine.
+prototype — so one set of golden files is the ruler for every engine. A folder named `parts` holds files
+the tests bring in (`as file use`): it is copied into every test's sandbox with the test and never run as tests.
 
 ---
 
@@ -1074,7 +1121,9 @@ target      = ( NAME | "self" ) { call_suffix | index_suffix | attr_suffix } ;  
 return_stmt = "return" [ expression ] ;
 say_stmt    = "say" [ expression { "," expression } ] ;
 inspect_stmt= "inspect" expression ;
-use_stmt    = "use" NAME ;
+use_stmt    = "use" NAME
+            | "as" "module" "use" NAME
+            | "as" ( "file" | "library" ) "use" STRING [ "named" NAME ] ;   (* 1.2: one phrase each, §4 *)
 
 expression  = or_expr ;
 or_expr     = and_expr { "or" and_expr } ;

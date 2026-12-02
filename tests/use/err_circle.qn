@@ -1,0 +1,2 @@
+say "first"
+as file use "parts/circle_a.qn"

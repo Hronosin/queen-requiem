@@ -1,0 +1,3 @@
+func ok():
+    return 1
+let x = [1, 2

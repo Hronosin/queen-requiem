@@ -147,6 +147,21 @@ number_too_big = The result is too big (or undefined) for a fractional number �
 pow_fraction = A negative number can't be raised to a fractional power: ({a}) ** {b} has no ordinary answer.
 out_of_memory = Out of memory: the value got far too huge.
 internal = This isn't your fault, it's a bug inside QUEEN itself: {msg}
+# bringing files in (1.2, D-054)
+use_kind_unknown = '{kind}' isn't something a program can bring in. It can: {kinds}.
+use_needs_text = After '{kw}' comes the name of the file, in quotes.
+use_text_plain = The name of a file is plain text — nothing in {{…}} inside it.
+use_module_named = A module gets no name of its own: its functions simply join the file that uses it.
+named_needs_name = After '{kw}' comes the name the file will go by.
+library_not_ready = C libraries ('{name}') aren't in this build yet — they arrive later in 1.2.
+use_file_missing = There's no file '{path}'.
+use_file_folder = '{path}' is a folder, not a file.
+use_file_not_utf8 = The file '{path}' isn't UTF-8 text.
+use_bad_name = A file called '{path}' can't go by '{stem}': that isn't a name a program can use.
+use_circular = These files use each other in a circle: {circle}.
+use_file_failed = The file '{path}' already broke the first time it ran, and files run only once.
+file_no_name = The file {path} has no '{name}'.
+pointer_loop = This pointer leads back to itself: there's nothing at its end to call.
 
 [hint]
 pointer_needs_place = Like pointer to score, pointer to party[0] or pointer to hero.hp.
@@ -222,6 +237,18 @@ text_join = To glue a number to text: {TXT}(x), or inside the text: "score: {{x}
 list_bool = For a list, usually check: {LEN}(x) > 0
 index_empty = It's completely empty.
 range_hint = For numbers in a row use {RANGE}(from, to).
+use_needs_text = For example: {kw} "enemies.qn"
+use_text_plain = Write the name as it is, e.g. "enemies.qn".
+use_module_named = Take away '{kw} …' and call its functions by their own names.
+named_needs_name = For example: {USE_FILE} "enemies.qn" {kw} foes
+use_file_missing = Put the file there (by hand or by fetching it), or fix the name. A path starts at the folder of the file that brings it in.
+use_file_folder = Name a .qn file inside it.
+use_file_not_utf8 = Save it as UTF-8 in your editor.
+use_bad_name = Give it a name: {USE_FILE} "{path}" {NAMED} something
+use_circular = Move what both of them need into a third file, and let each of them bring in that one.
+use_file_failed = Fix the mistake that was reported the first time.
+file_no_name = A file's names are the ones it makes at its top level: {LET}, {FUNC}, class.
+pointer_loop = Point it at a function itself, not at a pointer that leads back here.
 
 [note]
 degrees_cost = Turned degrees into radians while running: a couple of CPU cycles, and an old sysadmin from the 70s is furious. Radians are free — and a number written with ° (like 90°) is turned once, before the program runs.
@@ -270,6 +297,9 @@ value_root = value
 repl_hello = 👑 Queen Requiem. Type commands. Quit with 'exit' or Ctrl+D.
 repl_block =    A block (after ':') ends with an empty line.
 usage = 👑 Queen Requiem v{v} — KING v1 engine, Weathergirl stdlib\n\n  queen                       interactive mode (try commands one by one)\n  queen file.qn               run a program\n  queen run file.qn           same thing\n  queen show file.qn --to ru  show a program in another language (en / ru)\n  queen check file.qn [--ast] only parse the program (don't run it); --ast prints the tree\n  queen test [dir|file]       run the tests (--update rewrites expected output;\n                              --engine PATH runs them with another engine, e.g. prototype/queen)\n  queen version               version\n\n  --lang en|ru                language of error messages (default: the system language)\n  --quiet                     hide the Queen's advice notes\n  --no-mentor                 no hints and no advice, just the errors (also --i-dont-need-a-mentor)\n
+brought_in = 📥 brought in: {chain}
+used_on_line = brought in on line
+
 [type]
 pointer = pointer
 number = number
@@ -283,6 +313,7 @@ game = game
 tactic = tactic
 class = class
 object = object
+file = file
 
 [inspect]
 pointer_there = there now: {value}
@@ -320,3 +351,4 @@ bound = method {owner}.{name}, bound to {obj}
 func = your function '{name}', parameters: {params}, commands inside: {n}
 no_params = none
 builtin = built-in function from Weathergirl
+module = file {name} — its names: {list}

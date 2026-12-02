@@ -1,0 +1,3 @@
+// no `use files` here
+func get():
+    return read("x.txt")

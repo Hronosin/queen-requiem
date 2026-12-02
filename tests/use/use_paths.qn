@@ -1,0 +1,8 @@
+// files bring in files: every path starts at the folder of the file that says it
+as file use "parts/more/tools.qn"
+as file use "parts/enemies.qn"
+
+say tools.note()
+say tools.both()
+say enemies.count
+say tools.enemies = enemies                  # one file, however it was reached

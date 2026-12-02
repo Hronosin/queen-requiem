@@ -1,0 +1,12 @@
+going in
+💀 Error — parts/b.qn, line 2
+  2 │     return items[5]
+                      ^
+  There's no item [5] — the number of items is 2.
+  💡 Numbering starts at 0: first is [0], last is [1].
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     items = [1, 2]
+     deep = <function deep(items)>
+  📜 Path to death: main program → helper (called on line 4) → deep (called on line 4, parts/a.qn)
+[exit 1]

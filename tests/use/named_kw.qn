@@ -1,0 +1,3 @@
+// `named` is a word of the language now; the file's name can be anything a name can be
+as file use "parts/enemies.qn" named for_each_enemy
+say for_each_enemy.spawn("imp")

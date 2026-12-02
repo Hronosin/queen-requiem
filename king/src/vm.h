@@ -39,7 +39,7 @@ typedef struct {
 } Value;
 
 typedef enum { O_BIG, O_TEXT, O_LIST, O_DICT, O_SCOPE, O_FUNC, O_BUILTIN, O_ITER, O_GAME, O_TACTIC, O_WATCHER,
-              O_CLASS, O_INSTANCE, O_BOUND, O_POINTER } ObjType;
+              O_CLASS, O_INSTANCE, O_BOUND, O_POINTER, O_MODULE } ObjType;
 
 struct Obj {
     Obj *next;          /* every managed object is on one list (Episode X sweeps it) */
@@ -117,6 +117,22 @@ typedef struct {
     Value key;              /* P_KEY */
     void *addr;             /* P_C */
 } Pointer;     /* id indexes the Weathergirl table */
+/* a file brought in with `as file use` (D-054): its names live in its own scope; enemies.spawn reads them */
+typedef struct { Obj h; Scope *scope; int file; } Module;
+
+/* the source files of a program: 0 is the main program, the rest came with `as file use` */
+enum { FILE_LOADING = 1, FILE_DONE, FILE_FAILED };
+typedef struct {
+    char *name;             /* as errors show it: the path from the main program's folder */
+    char *real;             /* realpath: one file reached two ways is still one file (NULL: the REPL) */
+    char *dir;              /* its folder: its relative paths start here */
+    const char *src;        /* its text */
+    size_t len;
+    bool owned;             /* src and the tree belong to this table (not to main.c) */
+    Arena arena;            /* its tree */
+    Value module;           /* the Module once it runs; nothing before */
+    int state;
+} SrcFile;
 
 typedef enum { IT_LIST, IT_TEXT, IT_DICT } IterMode;
 typedef struct {
@@ -318,6 +334,8 @@ typedef struct {
     uint8_t hidden;         /* not a step on the path to death: HIDDEN_COND (a rule's condition, its own scope in
                                the autopsy) or HIDDEN_FIELD (a field default: the caller's scope in the autopsy) */
     struct Instance *ctor;  /* running `init`: the call gives this object, not init's value */
+    int call_file;          /* the file call_line is in */
+    bool is_file;           /* a file brought in with `as file use`, running its commands once */
 } Frame;
 enum { VISIBLE = 0, HIDDEN_COND = 1, HIDDEN_FIELD = 2 };
 
@@ -353,11 +371,9 @@ typedef struct VM {
     StrBuf scratch[4];      /* temporary text owned by the VM (never leaks on a longjmp) */
     const Node *oom_node;   /* where an out-of-memory error is reported, if inside an operator */
 
-    /* the program */
-    const char *src;
-    size_t src_len;
-    const char *filename;
-    const char *base_dir;
+    /* the program: its files (vm_main_file sets the first) */
+    struct { SrcFile *data; size_t len, cap; } files;
+    struct { int *data; size_t len, cap; } loading;          /* files running their commands, in order */
     bool repl;              /* interactive mode: expression commands show their value */
     const Node *ptr_at;     /* where the pointer being written was written: for errors in OP_SETITEM */
     size_t stop_frames;     /* vm_call: a return that leaves this many frames ends the nested run (0: none) */
@@ -473,6 +489,10 @@ Proto *compile_program(VM *vm, const NodeList *body);
 /* Runs a parsed program; prints the error report itself. Returns the exit status (0 / 1). */
 int vm_run(VM *vm, const NodeList *body);        /* vm_begin + vm_exec */
 bool vm_begin(VM *vm);
+/* the main program's file (file 0): its name in errors, its text (borrowed, may change in the REPL),
+ * its folder, its real path (NULL: nothing can `use` it back) */
+void vm_main_file(VM *vm, const char *name, const char *src, size_t len, const char *dir, const char *real);
+const char *vm_file_dir(VM *vm, int file);           /* where a file's relative paths start */
 /* calls a QUEEN value (function, method, class, builtin) from C — e.g. sort's key — and gives its result.
  * `args` must not point into the VM stack. An error flies out like any other. */
 Value vm_call(VM *vm, Value fn, const Value *args, int argc, const Node *at);
@@ -505,6 +525,8 @@ void weathergirl_install(VM *vm, Scope *s, const char *module);
 void weathergirl_seed(VM *vm);
 const char *module_canonical(const char *name, size_t n);   /* NULL if unknown */
 bool module_ready(const char *canon);
+char *files_join(const char *dir, const char *rel);   /* normpath(join(dir, rel)), malloc'd */
+char *files_dirname(const char *path);                /* posixpath.dirname, malloc'd */
 char *files_base_dir(const char *program);   /* os.path.dirname(os.path.abspath(program)), malloc'd */
 void module_list(int lang, StrBuf *out);
 const char *module_of_name(const char *name, size_t n);     /* for hints: which module has it */

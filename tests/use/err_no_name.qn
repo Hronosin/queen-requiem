@@ -1,0 +1,2 @@
+as file use "parts/enemies.qn"
+say enemies.spwan("bat")

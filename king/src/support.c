@@ -1,5 +1,7 @@
 /* Arena, text helpers, language maps, message catalog, fill(), errors and their rendering.
  * Mirrors queen_requiem/{langs,catalog,errors}.py. */
+#define _POSIX_C_SOURCE 200809L
+#include <sys/stat.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -151,8 +153,16 @@ static const char *const KEYWORDS[] = {
     "plan", "move", "resign", "need",
     "when", "tactic", "enable", "disable",
     "class", "self", "super", "is",
-    "pointer",
+    "pointer", "use_file", "use_module", "use_library", "named",
 };
+
+/* keywords that came after 1.0: QUEEN_LEVEL=1.0 doesn't know them (the prototype's language) */
+static bool newer_than_1_0(const char *w)
+{
+    static const char *const NEWER[] = {"pointer", "use_file", "use_module", "use_library", "named"};
+    for (size_t i = 0; i < sizeof NEWER / sizeof NEWER[0]; i++) if (!strcmp(NEWER[i], w)) return true;
+    return false;
+}
 
 typedef struct {
     char **canon;            /* canonical words */
@@ -215,7 +225,7 @@ static bool load_map(const char *dir, int lang)
         if (!n || !eq) continue;
         MapEntry e = {0};
         e.ncanon = split_words(line, (size_t)(eq - line), &e.canon);
-        if (g_level_1_0 && e.ncanon == 1 && !strcmp(e.canon[0], "pointer")) {          /* a 1.2 keyword */
+        if (g_level_1_0 && e.ncanon == 1 && newer_than_1_0(e.canon[0])) {          /* a 1.2 keyword */
             free(e.canon[0]);
             free(e.canon);
             continue;
@@ -468,6 +478,7 @@ static const char *const KEYWORD_PARAMS[][2] = {
     {"LEN", "length"}, {"PLAN", "plan"}, {"MOVE", "move"}, {"ELSE", "else"}, {"NEED", "need"}, {"BREAK", "break"},
     {"WHEN", "when"}, {"GET", "get"}, {"FUNC", "func"}, {"AND", "and"}, {"EXISTS", "exists"},
     {"SAVE", "save"}, {"INIT", "init"}, {"SELF", "self"}, {"IS", "is"},
+    {"USE_FILE", "use_file"}, {"NAMED", "named"}, {"POINTER", "pointer"},
 };
 
 static const char *lookup_param(const char *name, size_t n, const Param *params, int nparams, size_t *len)
@@ -535,6 +546,7 @@ void err_param_int(FrontCtx *ctx, const char *name, long value)
 _Noreturn void raise_error(FrontCtx *ctx, const char *key, int line, int col, int length)
 {
     ctx->err.key = key;
+    ctx->err.file = ctx->file;
     ctx->err.line = line;
     ctx->err.col = col;
     ctx->err.length = length < 1 ? 1 : length;
@@ -629,4 +641,44 @@ void render_error(StrBuf *out, const QError *e, const char *src, size_t n, const
     }
     if (e->tail) sb_append_cstr(out, e->tail);
     sb_free(&line);
+}
+
+/* ====================================================================== reading a source file */
+
+char *source_load(const char *path, size_t *len_out, int *why)
+{
+    struct stat st;
+    if (stat(path, &st) == 0 && S_ISDIR(st.st_mode)) { *why = SRC_FOLDER; return NULL; }
+    FILE *f = fopen(path, "rb");
+    if (!f) { *why = SRC_MISSING; return NULL; }
+    StrBuf raw;
+    sb_init(&raw);
+    char buf[8192];
+    size_t k;
+    while ((k = fread(buf, 1, sizeof buf, f)) > 0) sb_append(&raw, buf, k);
+    fclose(f);
+    if (!utf8_valid(raw.data ? raw.data : "", raw.len)) {
+        sb_free(&raw);
+        *why = SRC_NOT_UTF8;
+        return NULL;
+    }
+    StrBuf out;                                              /* universal newlines */
+    sb_init(&out);
+    sb_reserve(&out, raw.len);
+    for (size_t i = 0; i < raw.len; i++) {
+        char c = raw.data[i];
+        if (c == '\r') { sb_append_char(&out, '\n'); if (i + 1 < raw.len && raw.data[i + 1] == '\n') i++; }
+        else sb_append_char(&out, c);
+    }
+    sb_free(&raw);
+    size_t skip = 0;                                         /* BOMs */
+    while (out.len - skip >= 3 && memcmp(out.data + skip, "\xEF\xBB\xBF", 3) == 0) skip += 3;
+    char *src = malloc(out.len - skip + 1);
+    if (!src) { fputs("💀 out of memory\n", stderr); exit(1); }
+    memcpy(src, sb_cstr(&out) + skip, out.len - skip);
+    src[out.len - skip] = '\0';
+    *len_out = out.len - skip;
+    sb_free(&out);
+    *why = SRC_OK;
+    return src;
 }

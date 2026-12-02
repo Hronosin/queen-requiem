@@ -1,0 +1,6 @@
+💀 Error — tools.qn, line 3
+  3 │ as file use "../enemies.qn"
+      ^^^^^^^^^^^
+  There's no file '../enemies.qn'.
+  💡 Looked here: /tmp/enemies.qn. Put the file there (by hand or by fetching it), or fix the name — a path starts at the folder of the file that brings it in.
+[exit 1]

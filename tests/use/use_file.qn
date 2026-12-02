@@ -1,0 +1,20 @@
+// as file use: another .qn file becomes a name of the program
+as file use "parts/enemies.qn"
+as file use "parts/enemies.qn" named foes     # the same file: it doesn't run twice
+
+say enemies.spawn("goblin")
+say foes.spawn("orc")
+say enemies.count                             # foes and enemies are one file
+say enemies.kinds
+say enemies
+
+let e = enemies.Enemy("rat", 3)
+say e.hit(1)
+
+enemies.count = 100                           # its names can be changed from outside...
+say foes.spawn("troll")
+
+let spawn = pointer to enemies.spawn          # ...and pointed at
+say spawn("bat")
+say spawn
+inspect enemies

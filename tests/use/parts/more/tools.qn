@@ -1,0 +1,9 @@
+// a file's own paths start at its own folder
+as module use files
+as file use "../enemies.qn"
+
+func note():
+    return trim(read("note.txt"))
+
+func both():
+    return enemies.spawn("slime")

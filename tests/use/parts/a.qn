@@ -1,0 +1,4 @@
+as file use "b.qn"
+
+func helper():
+    return b.deep([1, 2])

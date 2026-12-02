@@ -26,6 +26,11 @@ repeat = repeat
 times = times
 inspect = inspect
 use = use
+# bringing things in (1.2, D-054):  as KIND use "NAME" [named X]
+use_file = as file use
+use_module = as module use
+use_library = as library use
+named = named
 
 # --- plans (chess-style tactics) ---
 plan = plan

@@ -1,0 +1,4 @@
+// an error inside another file shows that file's line, and the path shows where each step is
+as file use "parts/a.qn"
+say "going in"
+say a.helper()

@@ -1,0 +1,15 @@
+# a file of enemies: its commands run once, the first time a program brings it in
+say "enemies.qn: ready"
+let count = 0
+let kinds = ["goblin", "orc"]
+
+func spawn(kind):
+    count += 1
+    return kind + " #" + text(count)
+
+class Enemy:
+    name = "nobody"
+    hp = 5
+    func hit(n):
+        self.hp -= n
+        return self.hp

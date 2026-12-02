@@ -1,0 +1,6 @@
+💀 Error — err_folder.qn, line 1
+  1 │ as file use "parts"
+      ^^^^^^^^^^^
+  'parts' is a folder, not a file.
+  💡 Name a .qn file inside it.
+[exit 1]

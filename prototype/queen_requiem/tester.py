@@ -78,7 +78,9 @@ def find_tests(where):
     """All tests, and how many were left out: a folder with a `.since` file tests what came after 1.0,
     and the prototype is frozen at 1.0 (D-046)."""
     found, later = [], 0
-    for dirpath, _, files in os.walk(where):
+    for dirpath, dirs, files in os.walk(where):
+        if "parts" in dirs:        # a test's helper files (KING 1.2: `as file use`), not tests themselves
+            dirs.remove("parts")
         newer = os.path.exists(os.path.join(dirpath, ".since"))
         for f in files:
             if f.endswith(".qn"):

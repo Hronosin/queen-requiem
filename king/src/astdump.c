@@ -84,7 +84,14 @@ static void dump_node(StrBuf *o, const Node *n)
     case N_BREAK: case N_CONTINUE: case N_SELF: break;
     case N_SAY: field(o, "args"); list(o, &n->l1); break;
     case N_INSPECT: field(o, "expr"); dump_node(o, n->n1); break;
-    case N_USE: field(o, "name"); text(o, n->s1); break;
+    case N_USE:
+        if (n->cval != USE_PLAIN) {                  /* 1.2: as KIND use "NAME" [named X] */
+            static const char *const KINDS[] = {"", "file", "module", "library"};
+            field(o, "kind"); sb_append_cstr(o, KINDS[n->cval]);
+        }
+        field(o, "name"); text(o, n->s1);
+        if (n->has_s2) { field(o, "named"); text(o, n->s2); }
+        break;
     case N_PLAN: field(o, "name"); text(o, n->s1); field(o, "moves"); list(o, &n->l1);
         field(o, "fallback"); list(o, &n->l2); break;
     case N_MOVE: field(o, "body"); list(o, &n->l1); break;

@@ -1,0 +1,6 @@
+// a plan can survive a file that breaks — but the file stays broken: files run once
+plan try:
+    move: as file use "parts/fragile.qn"
+    else:
+        say "plan B"
+as file use "parts/fragile.qn"

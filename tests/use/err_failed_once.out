@@ -1,0 +1,11 @@
+fragile.qn starts
+plan B
+💀 Error — err_failed_once.qn, line 6
+  6 │ as file use "parts/fragile.qn"
+      ^^^^^^^^^^^
+  The file 'parts/fragile.qn' already broke the first time it ran, and files run only once.
+  💡 Fix the mistake that was reported the first time.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     try = <game try: ✗ lost>
+[exit 1]

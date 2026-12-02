@@ -1,0 +1,7 @@
+fragile.qn starts
+💀 Error — fragile.qn, line 2
+  2 │ let x = 1 / 0
+                ^
+  Division by zero. Not even the Queen can do that.
+  💡 Check the divisor first: if divisor != 0: ...
+[exit 1]

@@ -1,0 +1,6 @@
+💀 Error — err_module_named.qn, line 1
+  1 │ as module use files named f
+                          ^^^^^
+  A module gets no name of its own: its functions simply join the file that uses it.
+  💡 Take away 'named …' and call its functions by their own names.
+[exit 1]

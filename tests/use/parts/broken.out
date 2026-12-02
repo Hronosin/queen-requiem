@@ -1,0 +1,6 @@
+💀 Error — broken.qn, line 3
+  3 │ let x = [1, 2
+              ^
+  Bracket [ opened here and never closed.
+  💡 Add the closing ].
+[exit 1]

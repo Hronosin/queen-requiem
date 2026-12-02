@@ -1,0 +1,10 @@
+<pointer → p>
+💀 Error — err_pointer_loop.qn, line 4
+  4 │ p()
+       ^
+  This pointer leads back to itself: there's nothing at its end to call.
+  💡 Point it at a function itself, not at a pointer that leads back here.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     p = <pointer → p>
+[exit 1]

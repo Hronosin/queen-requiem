@@ -459,6 +459,7 @@ static void blacken(VM *vm, Obj *o)
         gray(vm, &b->fn->h); gray(vm, &b->obj->h); gray(vm, &b->owner->h);
         break;
     }
+    case O_MODULE: gray(vm, &((Module *)o)->scope->h); break;
     case O_POINTER: {
         Pointer *p = (Pointer *)o;
         if (p->scope) gray(vm, &p->scope->h);
@@ -494,6 +495,7 @@ static size_t obj_size(Obj *o)
     case O_INSTANCE: return sizeof(Instance);
     case O_BOUND: return sizeof(Bound);
     case O_POINTER: return sizeof(Pointer);
+    case O_MODULE: return sizeof(Module);
     }
     return 0;
 }
@@ -526,6 +528,7 @@ void gc_collect(VM *vm)
     }
     if (vm->builtins) gray(vm, &vm->builtins->h);
     if (vm->main) gray(vm, &vm->main->h);
+    for (size_t i = 0; i < vm->files.len; i++) gc_mark_value(vm, vm->files.data[i].module);
     for (size_t p = 0; p < vm->protos.len; p++)
         for (size_t k = 0; k < vm->protos.data[p]->consts.len; k++)
             gc_mark_value(vm, vm->protos.data[p]->consts.data[k]);
@@ -594,6 +597,15 @@ void vm_free(VM *vm)
         free(pr);
     }
     VEC_FREE(vm->protos);
+    for (size_t i = 0; i < vm->files.len; i++) {
+        SrcFile *f = &vm->files.data[i];
+        free(f->name);
+        free(f->real);
+        free(f->dir);
+        if (f->owned) { free((char *)f->src); arena_free(&f->arena); }
+    }
+    VEC_FREE(vm->files);
+    VEC_FREE(vm->loading);
     for (size_t i = 0; i < vm->names.len; i++) free(vm->names.data[i]);
     VEC_FREE(vm->names);
     strmap_free(&vm->symtab);

@@ -1,0 +1,6 @@
+💀 Error — err_bad_name.qn, line 1
+  1 │ as file use "parts/two-words.qn"
+      ^^^^^^^^^^^
+  A file called 'parts/two-words.qn' can't go by 'two-words': that isn't a name a program can use.
+  💡 Give it a name: as file use "parts/two-words.qn" named something
+[exit 1]

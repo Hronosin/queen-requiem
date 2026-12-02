@@ -1,7 +1,9 @@
 /* VMOON's main loop, runtime errors and the error report with its autopsy.
  * Ports king.py (statements and expressions) and errors.render (the autopsy part). */
 #define _POSIX_C_SOURCE 200809L
+#define _XOPEN_SOURCE 700          /* realpath */
 #include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <signal.h>
 #include <stdio.h>
@@ -12,6 +14,9 @@
 #include "unicode.h"
 #include "vm.h"
 
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
 #define MAX_DEPTH 400           /* function calls in a row (king.MAX_DEPTH) */
 
 /* ====================================================================== output */
@@ -70,6 +75,7 @@ void rt_begin(VM *vm, const char *key, const Node *where)
 {
     if (where) rt_begin_at(vm, key, where->line, where->col, where->length);
     else rt_begin_at(vm, key, 0, 0, 1);
+    vm->err.file = where ? where->file : 0;
     vm->err_has_scope = true;   /* raised while a statement runs: the autopsy shows its scope */
     vm->err_fatal = false;
 }
@@ -131,10 +137,26 @@ _Noreturn void rt_recursion(VM *vm)
 {
     int line = vm->nframes > 1 ? vm->frames[vm->nframes - 1].call_line : 0;
     rt_begin_at(vm, "too_deep", line, line ? 1 : 0, 1);
+    vm->err.file = vm->nframes > 1 ? vm->frames[vm->nframes - 1].call_file : 0;
     rt_throw(vm);
 }
 
 /* ====================================================================== the autopsy (errors.render) */
+
+static const char *ui(const char *key);
+
+/* " (KEY N)", with the file when it isn't the main program: " (KEY N, parts/enemies.qn)" */
+static void where_tail(VM *vm, StrBuf *b, const char *key, int line, int file)
+{
+    char t[64];
+    snprintf(t, sizeof t, " (%s %d", ui(key), line);
+    sb_append_cstr(b, t);
+    if (file > 0 && (size_t)file < vm->files.len) {
+        sb_append_cstr(b, ", ");
+        sb_append_cstr(b, vm->files.data[file].name);
+    }
+    sb_append_char(b, ')');
+}
 
 static void colored(StrBuf *out, const char *code, const char *s, size_t n, bool on)
 {
@@ -221,11 +243,9 @@ static void render_autopsy(VM *vm, StrBuf *out, bool color)
             if (vm->frames[i].hidden) continue;
             sb_clear(&v);
             sb_append_cstr(&v, sym_name(vm, vm->frames[i].label_sym));
-            if (vm->frames[i].call_line) {
-                char tail[64];
-                snprintf(tail, sizeof tail, " (%s %d)", ui("from_line"), vm->frames[i].call_line);
-                sb_append_cstr(&v, tail);
-            }
+            if (vm->frames[i].call_line)
+                where_tail(vm, &v, vm->frames[i].is_file ? "used_on_line" : "from_line", vm->frames[i].call_line,
+                           vm->frames[i].call_file);
             if (nsteps && steps[nsteps - 1].label.len == v.len && memcmp(steps[nsteps - 1].label.data, v.data, v.len) == 0) {
                 steps[nsteps - 1].count++;
             } else {
@@ -281,7 +301,8 @@ static void report(VM *vm)
     vm->err.tail = tail.len ? sb_cstr(&tail) : NULL;
     StrBuf out;
     sb_init(&out);
-    render_error(&out, &vm->err, vm->src, vm->src_len, vm->filename, color);
+    const SrcFile *sf = (size_t)vm->err.file < vm->files.len ? &vm->files.data[vm->err.file] : NULL;
+    render_error(&out, &vm->err, sf ? sf->src : "", sf ? sf->len : 0, sf ? sf->name : "?", color);
     fwrite(out.data, 1, out.len, stderr);
     fputc('\n', stderr);
     fflush(stderr);
@@ -761,8 +782,18 @@ static void read_line(VM *vm, StrBuf *out)
     vm_check_interrupt(vm);
 }
 
+static void use_file(VM *vm, const Node *at);
+
+/* use files / as module use files: the module's functions join the names of the file the line is in
+ * (every file has its own Weathergirl scope: a file uses what it says it uses, D-054) */
 static void do_use(VM *vm, const Node *at)
 {
+    if (at->cval == USE_FILE) { use_file(vm, at); return; }
+    if (at->cval == USE_LIBRARY) {
+        rt_begin(vm, "library_not_ready", at);
+        rt_param(vm, "name", at->s1.s, at->s1.n);
+        rt_throw(vm);
+    }
     /* node.name.lower(), then the module table */
     StrBuf low;
     sb_init(&low);
@@ -793,7 +824,9 @@ static void do_use(VM *vm, const Node *at)
         rt_param(vm, "name", at->s1.s, at->s1.n);
         rt_throw(vm);
     }
-    weathergirl_install(vm, vm->builtins, mod);
+    Scope *root = frame_scope(vm);
+    while (root->parent) root = root->parent;
+    weathergirl_install(vm, root, mod);
 }
 
 /* ====================================================================== the loop */
@@ -802,6 +835,32 @@ static const Node *NODE(const Proto *p, int32_t i) { return p->nodes.data[i]; }
 
 static void call_value(VM *vm, int argc, const Node *at);
 static void member_hints(VM *vm, Str name, Instance *o);
+
+/* a name a file made (enemies.spawn), or the error that it has no such name */
+static Var *module_var(VM *vm, Module *m, const Node *at)
+{
+    Var *v = scope_get_local(m->scope, sym_intern(vm, at->s1.s, at->s1.n));
+    if (v) return v;
+    rt_begin(vm, "file_no_name", at);
+    rt_param(vm, "name", at->s1.s, at->s1.n);
+    rt_param_cstr(vm, "path", vm->files.data[m->file].name);
+    rt_hints(vm);
+    Str *cands = malloc((m->scope->n ? m->scope->n : 1) * sizeof(Str));
+    if (cands) {
+        for (size_t i = 0; i < m->scope->n; i++) {
+            const char *nm = sym_name(vm, m->scope->vars[i].sym);
+            cands[i] = (Str){nm, strlen(nm)};
+        }
+        long best = close_match(at->s1.s, at->s1.n, cands, m->scope->n, 0.6);
+        if (best >= 0) {
+            rt_hint(vm, "did_you_mean");
+            rt_hint_param(vm, "s", cands[best].s, cands[best].n);
+        }
+        free(cands);
+    }
+    rt_hint(vm, "file_no_name");
+    rt_throw(vm);
+}
 
 static void push_frame(VM *vm, Frame fr)
 {
@@ -917,9 +976,7 @@ static int rule_label(VM *vm, Watcher *w)
     sb_init(&b);
     if (w->tactic) { sb_append(&b, w->tactic->name.s, w->tactic->name.n); sb_append_cstr(&b, ": "); }
     sb_append_cstr(&b, maps_word_for("when", g_lang));
-    char tail[64];
-    snprintf(tail, sizeof tail, " (%s %d)", ui("line"), w->rule->node->line);
-    sb_append_cstr(&b, tail);
+    where_tail(vm, &b, "line", w->rule->node->line, w->rule->node->file);
     int s = sym_intern(vm, b.data, b.len);
     sb_free(&b);
     return s;
@@ -939,7 +996,7 @@ static void check_rules(VM *vm)
             Watcher *w = (Watcher *)AS_LIST(vm->stack[vm->sp - 1])->items[i].as.o;
             if (!watching(vm, w)) continue;       /* switched off by another rule meanwhile */
             const RuleInfo *r = w->rule;
-            push_frame(vm, (Frame){r->p, r->p->code.data + r->cond, w->scope, NULL, vm->sp, -1, 0, HIDDEN_COND, NULL});
+            push_frame(vm, (Frame){r->p, r->p->code.data + r->cond, w->scope, NULL, vm->sp, -1, 0, HIDDEN_COND, NULL, 0, false});
             run(vm);                              /* -> R_COND_END */
             Value v = POP();
             bool now = need_bool(vm, v, r->node->n1);
@@ -948,7 +1005,7 @@ static void check_rules(VM *vm)
                 w->last = true;
                 w->fired++;
                 fired = true;
-                push_frame(vm, (Frame){r->p, r->p->code.data + r->body, w->scope, NULL, vm->sp, rule_label(vm, w), 0, VISIBLE, NULL});
+                push_frame(vm, (Frame){r->p, r->p->code.data + r->body, w->scope, NULL, vm->sp, rule_label(vm, w), 0, VISIBLE, NULL, 0, false});
                 run(vm);                          /* -> R_RULE_END */
                 pop_frame(vm);
             } else {
@@ -1135,11 +1192,8 @@ static Value short_message(VM *vm, int same_line)
     const char *t = catalog_get("msg", key, g_lang);
     if (t) fill(&b, t, vm->err.params, vm->err.nparams);
     else sb_append_cstr(&b, key);
-    if (vm->err.line && vm->err.line != same_line) {
-        char tail[64];
-        snprintf(tail, sizeof tail, " (%s %d)", ui("line"), vm->err.line);
-        sb_append_cstr(&b, tail);
-    }
+    if (vm->err.line && (vm->err.line != same_line || vm->err.file != 0))
+        where_tail(vm, &b, "line", vm->err.line, vm->err.file);
     Value r = text_new(vm, b.data ? b.data : "", b.len);
     sb_free(&b);
     return r;
@@ -1473,6 +1527,10 @@ static int run(VM *vm)
                 PEEK(0) = ptr_read(vm, (Pointer *)PEEK(0).as.o, at);
                 break;
             }
+            if (is_obj(PEEK(0), O_MODULE)) {                 /* enemies.spawn */
+                PEEK(0) = module_var(vm, (Module *)PEEK(0).as.o, at)->val;
+                break;
+            }
             if (is_obj(PEEK(0), O_INSTANCE)) {
                 Instance *o = (Instance *)PEEK(0).as.o;
                 int sym = sym_intern(vm, at->s1.s, at->s1.n);
@@ -1530,6 +1588,11 @@ static int run(VM *vm)
                 push(vm, v_nothing());
                 break;
             }
+            if (is_obj(PEEK(0), O_MODULE)) {             /* enemies.count = ...: only a name the file made */
+                module_var(vm, (Module *)PEEK(0).as.o, at);
+                push(vm, text_new(vm, at->s1.s, at->s1.n));
+                break;
+            }
             if (is_obj(PEEK(0), O_INSTANCE)) {           /* object.field = ... */
                 Instance *o = (Instance *)PEEK(0).as.o;
                 int sym = sym_intern(vm, at->s1.s, at->s1.n);
@@ -1569,9 +1632,9 @@ static int run(VM *vm)
         case OP_GETITEM_RAW: {
             Value key = PEEK(0), obj = PEEK(1);
             if (is_obj(obj, O_POINTER)) { push(vm, ptr_read(vm, (Pointer *)obj.as.o, vm->ptr_at)); break; }
-            if (is_obj(obj, O_INSTANCE)) {
-                Instance *o = (Instance *)obj.as.o;
-                push(vm, scope_get_local(o->fields, sym_intern(vm, AS_TEXT(key)->s, AS_TEXT(key)->len))->val);
+            if (is_obj(obj, O_INSTANCE) || is_obj(obj, O_MODULE)) {
+                Scope *sc = is_obj(obj, O_MODULE) ? ((Module *)obj.as.o)->scope : ((Instance *)obj.as.o)->fields;
+                push(vm, scope_get_local(sc, sym_intern(vm, AS_TEXT(key)->s, AS_TEXT(key)->len))->val);
                 break;
             }
             push(vm, is_dict(obj) ? dict_find(vm, AS_DICT(obj), key)->val : item_at(vm, obj, key.as.i));
@@ -1582,6 +1645,8 @@ static int run(VM *vm)
             if (is_obj(obj, O_POINTER)) ptr_write(vm, (Pointer *)obj.as.o, v, vm->ptr_at);
             else if (is_obj(obj, O_INSTANCE))
                 scope_set(vm, ((Instance *)obj.as.o)->fields, sym_intern(vm, AS_TEXT(key)->s, AS_TEXT(key)->len), v);
+            else if (is_obj(obj, O_MODULE))
+                scope_set(vm, ((Module *)obj.as.o)->scope, sym_intern(vm, AS_TEXT(key)->s, AS_TEXT(key)->len), v);
             else if (is_dict(obj)) dict_set(vm, AS_DICT(obj), key, v);
             else {
                 List *l = AS_LIST(obj);
@@ -1656,7 +1721,13 @@ static int run(VM *vm)
             vm->sp--;
             break;
         }
-        case OP_USE: do_use(vm, NODE(p, *ip++)); break;
+        case OP_USE: {
+            const Node *at = NODE(p, *ip++);
+            f->ip = ip;
+            do_use(vm, at);                          /* a file may run its commands here */
+            RELOAD();
+            break;
+        }
         case OP_FUNC: push(vm, func_new(vm, vm->protos.data[*ip++], f->scope)); break;
         case OP_FOR_PREP: {
             const Node *at = NODE(p, *ip++);
@@ -1786,10 +1857,15 @@ static int run(VM *vm)
             Value obj = PEEK(0);
             if (is_obj(obj, O_POINTER) && ptr_value_word(at)) break;     /* pointer to p.value is p */
             Pointer *ptr;
-            if (is_obj(obj, O_INSTANCE)) {
+            if (is_obj(obj, O_MODULE)) {                     /* pointer to enemies.spawn: its variable */
+                Module *m = (Module *)obj.as.o;
+                ptr = ptr_new(vm, P_VAR);
+                ptr->scope = m->scope;
+                ptr->sym = module_var(vm, m, at)->sym;
+            } else if (is_obj(obj, O_INSTANCE)) {
                 Instance *o = (Instance *)obj.as.o;
                 int sym = sym_intern(vm, at->s1.s, at->s1.n);
-                if (!scope_get_local(o->fields, sym)) {
+                if (!scope_get_local(o->fields, sym) && !find_method(o->cls, sym, NULL)) {
                     rt_begin(vm, "no_member", at);
                     rt_param(vm, "name", at->s1.s, at->s1.n);
                     rt_param_cstr(vm, "cls", o->cls->cname);
@@ -2012,7 +2088,7 @@ static void enter_function(VM *vm, Func *fn, size_t base, int argc, const Node *
     local->self_obj = self;
     local->owner = owner;
     for (int i = 0; i < argc; i++) scope_set(vm, local, p->params[i], vm->stack[base + 1 + (size_t)i]);
-    push_frame(vm, (Frame){p, p->code.data, local, fn, base, label, at->line, VISIBLE, ctor});
+    push_frame(vm, (Frame){p, p->code.data, local, fn, base, label, at->line, VISIBLE, ctor, at->file, false});
     vm->sp = base + 1;                               /* keep the callee on the stack while it runs */
 }
 
@@ -2029,7 +2105,7 @@ static Value field_default(VM *vm, ClassV *cls, const ClassField *f, Scope *abov
 {
     size_t saved_frames = vm->nframes;
     push_frame(vm, (Frame){f->info->p, f->info->p->code.data + f->info->code, above, NULL, vm->sp, -1, 0,
-                           HIDDEN_FIELD, NULL});
+                           HIDDEN_FIELD, NULL, 0, false});
     jmp_buf jb, *outer = vm->jmp;
     vm->jmp = &jb;
     if (setjmp(jb) != 0) {
@@ -2057,13 +2133,226 @@ static Value field_default(VM *vm, ClassV *cls, const ClassField *f, Scope *abov
     return v;
 }
 
+/* ---------------------------------------------------------------- files brought in (as file use, D-054) */
+
+static char *dup_or_die(const char *s)
+{
+    if (!s) return NULL;
+    size_t n = strlen(s);
+    char *r = malloc(n + 1);
+    if (!r) { fputs("💀 out of memory\n", stderr); exit(1); }
+    memcpy(r, s, n + 1);
+    return r;
+}
+
+void vm_main_file(VM *vm, const char *name, const char *src, size_t len, const char *dir, const char *real)
+{
+    if (!vm->files.len) {
+        SrcFile f;
+        memset(&f, 0, sizeof f);
+        f.state = FILE_LOADING;                      /* the main program runs as long as the program does */
+        if (!VEC_PUSH(vm->files, f) || !VEC_PUSH(vm->loading, 0)) { fputs("💀 out of memory\n", stderr); exit(1); }
+    }
+    SrcFile *f = &vm->files.data[0];
+    if (f->name != name) { free(f->name); f->name = dup_or_die(name); }
+    if (f->dir != dir) { free(f->dir); f->dir = dup_or_die(dir); }
+    if (f->real != real) { free(f->real); f->real = dup_or_die(real); }
+    f->src = src;
+    f->len = len;
+}
+
+const char *vm_file_dir(VM *vm, int file)
+{
+    if (file >= 0 && (size_t)file < vm->files.len && vm->files.data[file].dir) return vm->files.data[file].dir;
+    return ".";
+}
+
+/* runs a file's commands once, in a frame of its own (a function of its own: the longjmp below can't clobber
+ * the caller's variables). A file that breaks stays broken: files run once. */
+static void run_file(VM *vm, int idx, Proto *pr, Scope *scope, const Node *at)
+{
+    size_t saved_frames = vm->nframes, saved_sp = vm->sp, saved_stop = vm->stop_frames;
+    push_frame(vm, (Frame){pr, pr->code.data, scope, NULL, vm->sp, sym_intern(vm, vm->files.data[idx].name,
+               strlen(vm->files.data[idx].name)), at->line, VISIBLE, NULL, at->file, true});
+    jmp_buf jb, *outer = vm->jmp;
+    vm->jmp = &jb;
+    if (setjmp(jb) != 0) {
+        vm->jmp = outer;
+        vm->files.data[idx].state = FILE_FAILED;
+        vm->loading.len--;
+        vm->stop_frames = saved_stop;
+        rt_throw(vm);
+    }
+    vm->stop_frames = 0;                             /* a return in here never ends a vm_call outside */
+    run(vm);                                         /* -> R_HALT */
+    vm->jmp = outer;
+    vm->stop_frames = saved_stop;
+    while (vm->nframes > saved_frames) pop_frame(vm);
+    vm->sp = saved_sp;
+    vm->files.data[idx].state = FILE_DONE;
+    vm->loading.len--;
+}
+
+/* the name a file gets when `named` doesn't give one: its name without the folder and the extension */
+static Str file_stem(Str path)
+{
+    size_t b = path.n;
+    while (b && path.s[b - 1] != '/') b--;
+    Str st = {path.s + b, path.n - b};
+    for (size_t i = st.n; i-- > 1;)
+        if (st.s[i] == '.') { st.n = i; break; }
+    return st;
+}
+
+/* the files that are running their commands right now, from `from` on, then `to`: "a.qn → b.qn → a.qn" */
+static void circle_text(VM *vm, StrBuf *out, int to)
+{
+    size_t k = 0;
+    while (k < vm->loading.len && vm->loading.data[k] != to) k++;
+    for (; k < vm->loading.len; k++) {
+        sb_append_cstr(out, vm->files.data[vm->loading.data[k]].name);
+        sb_append_cstr(out, " → ");
+    }
+    sb_append_cstr(out, vm->files.data[to].name);
+}
+
+/* reads a file brought in: a mistake in it is reported like one in the main program, at its own line */
+static NodeList parse_file(VM *vm, int idx)
+{
+    FrontCtx ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.arena = &vm->files.data[idx].arena;
+    ctx.file = idx;
+    TokenList toks;
+    if (setjmp(ctx.jmp) == 0) {
+        lex(&ctx, vm->files.data[idx].src, vm->files.data[idx].len, &toks);
+        return parse_program(&ctx, &toks);
+    }
+    vm->files.data[idx].state = FILE_FAILED;
+    vm->err = ctx.err;
+    StrBuf chain, line;                              /* how the program got to this file */
+    sb_init(&chain);
+    sb_init(&line);
+    for (size_t k = 0; k < vm->loading.len; k++) {
+        sb_append_cstr(&chain, vm->files.data[vm->loading.data[k]].name);
+        sb_append_cstr(&chain, " → ");
+    }
+    sb_append_cstr(&chain, vm->files.data[idx].name);
+    Param pc = {"chain", chain.data, chain.len};
+    sb_append_cstr(&line, "\n  ");
+    fill(&line, ui("brought_in"), &pc, 1);
+    vm->err.details = arena_copy(vm, line.data, line.len);
+    sb_free(&chain);
+    sb_free(&line);
+    vm->err_has_scope = false;
+    vm->err_fatal = true;                            /* a broken file isn't something a plan can try again */
+    rt_throw(vm);
+}
+
+static void use_file(VM *vm, const Node *at)
+{
+    const SrcFile *from = &vm->files.data[at->file];
+    int bind = -1;
+    if (at->has_s2) bind = sym_intern(vm, at->s2.s, at->s2.n);
+    else {
+        Str stem = file_stem(at->s1);
+        if (!is_name_text(stem.s, stem.n)) {
+            rt_begin(vm, "use_bad_name", at);
+            rt_param(vm, "path", at->s1.s, at->s1.n);
+            rt_param(vm, "stem", stem.s, stem.n);
+            rt_throw(vm);
+        }
+        bind = sym_intern(vm, stem.s, stem.n);
+    }
+    if (memchr(at->s1.s, '\0', at->s1.n)) {          /* a path can't hold NUL: no such file */
+        rt_begin(vm, "use_file_missing", at);
+        rt_param(vm, "path", at->s1.s, at->s1.n);
+        rt_param_cstr(vm, "dir", from->dir ? from->dir : ".");
+        rt_throw(vm);
+    }
+    char *written = malloc(at->s1.n + 1);
+    if (!written) vm_oom(vm);
+    memcpy(written, at->s1.s, at->s1.n);
+    written[at->s1.n] = '\0';
+    char *full = files_join(from->dir ? from->dir : ".", written);
+    char *from_folder = files_dirname(from->name);
+    char *shown = files_join(from_folder, written);
+    free(from_folder);
+    free(written);
+    if (!full || !shown) { free(full); free(shown); vm_oom(vm); }
+    char real[PATH_MAX];
+    bool found = realpath(full, real) != NULL;
+    int idx = -1;
+    for (size_t i = 0; found && i < vm->files.len; i++)
+        if (vm->files.data[i].real && !strcmp(vm->files.data[i].real, real)) { idx = (int)i; break; }
+    const char *problem = NULL;
+    if (idx >= 0) {
+        if (vm->files.data[idx].state == FILE_LOADING) problem = "use_circular";
+        else if (vm->files.data[idx].state == FILE_FAILED) problem = "use_file_failed";
+        if (problem) {
+            free(full);
+            StrBuf circle;
+            sb_init(&circle);
+            if (!strcmp(problem, "use_circular")) circle_text(vm, &circle, idx);
+            rt_begin(vm, problem, at);
+            rt_param_cstr(vm, "path", vm->files.data[idx].name);
+            rt_param(vm, "circle", sb_cstr(&circle), circle.len);
+            sb_free(&circle);
+            free(shown);
+            rt_throw(vm);
+        }
+        free(full);
+        free(shown);
+    } else {
+        int why = SRC_MISSING;
+        size_t n = 0;
+        char *src = found ? source_load(real, &n, &why) : NULL;
+        if (!src) {
+            rt_begin(vm, why == SRC_FOLDER ? "use_file_folder" : why == SRC_NOT_UTF8 ? "use_file_not_utf8" : "use_file_missing", at);
+            rt_param_cstr(vm, "path", shown);
+            rt_param_cstr(vm, "full", full);
+            free(full);
+            free(shown);
+            rt_hint(vm, why == SRC_MISSING ? "use_file_missing" : why == SRC_FOLDER ? "use_file_folder" : "use_file_not_utf8");
+            rt_throw(vm);
+        }
+        SrcFile nf;
+        memset(&nf, 0, sizeof nf);
+        nf.name = shown;
+        nf.real = dup_or_die(real);
+        nf.dir = files_base_dir(full);
+        free(full);
+        nf.src = src;
+        nf.len = n;
+        nf.owned = true;
+        nf.state = FILE_LOADING;
+        if (!VEC_PUSH(vm->files, nf)) { free(nf.name); free(nf.real); free(nf.dir); free(src); vm_oom(vm); }
+        idx = (int)vm->files.len - 1;
+
+        NodeList body = parse_file(vm, idx);
+        Proto *pr = compile_program(vm, &body);
+        Scope *wg = scope_new(vm, NULL, vm->sym_builtins);
+        weathergirl_install(vm, wg, NULL);
+        Scope *scope = scope_new(vm, wg, sym_intern(vm, vm->files.data[idx].name, strlen(vm->files.data[idx].name)));
+        Module *m = (Module *)vm_new_obj(vm, O_MODULE, sizeof(Module));
+        m->scope = scope;
+        m->file = idx;
+        vm->files.data[idx].module = v_obj(m);
+        if (!VEC_PUSH(vm->loading, idx)) vm_oom(vm);
+        run_file(vm, idx, pr, scope, at);
+    }
+    scope_set(vm, frame_scope(vm), bind, vm->files.data[idx].module);
+}
+
 /* king.instantiate: defaults for every field (seeing the fields above), then init or the arguments in order */
 /* ---------------------------------------------------------------- calling QUEEN from C */
 
 static void call_value(VM *vm, int argc, const Node *at);
+static Value through_pointers(VM *vm, Value fv, const Node *at);
 Value vm_call(VM *vm, Value fn, const Value *args, int argc, const Node *at)
 {
     size_t frames = vm->nframes;
+    fn = through_pointers(vm, fn, at);
     if (is_obj(fn, O_BUILTIN)) {                /* a Weathergirl function speaks under its own name */
         const BuiltinDef *b = &WEATHERGIRL[((Builtin *)fn.as.o)->id];
         const char *name = maps_word_for(b->name, g_display);
@@ -2143,10 +2432,20 @@ static void instantiate(VM *vm, ClassV *cls, size_t base, int argc, const Node *
     push(vm, v_obj(obj));
 }
 
+/* calling a pointer calls what it points at: no new level appears, the program just repeats that (D-054) */
+static Value through_pointers(VM *vm, Value fv, const Node *at)
+{
+    for (int hops = 0; is_obj(fv, O_POINTER); hops++) {
+        if (hops == 100) { rt_begin(vm, "pointer_loop", at); rt_throw(vm); }
+        fv = ptr_read(vm, (Pointer *)fv.as.o, at);
+    }
+    return fv;
+}
+
 static void call_value(VM *vm, int argc, const Node *at)
 {
     size_t base = vm->sp - (size_t)argc - 1;
-    Value fv = vm->stack[base];
+    Value fv = vm->stack[base] = through_pointers(vm, vm->stack[base], at);
     const char *fname;
     size_t fname_n;
     call_name(at, &fname, &fname_n);
@@ -2250,7 +2549,7 @@ int vm_exec(VM *vm, const NodeList *body)
     if (setjmp(jb) == 0) {
         Proto *main_p = compile_program(vm, body);
         vm->nframes = 1;
-        vm->frames[0] = (Frame){main_p, main_p->code.data, vm->main, NULL, 0, vm->sym_main, 0, VISIBLE, NULL};
+        vm->frames[0] = (Frame){main_p, main_p->code.data, vm->main, NULL, 0, vm->sym_main, 0, VISIBLE, NULL, 0, false};
         vm->depth = 0;
         run(vm);
         out_flush(vm);

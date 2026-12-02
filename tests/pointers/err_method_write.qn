@@ -1,0 +1,6 @@
+class Hero:
+    func hit():
+        return 1
+let h = Hero()
+let p = pointer to h.hit
+*p = 5

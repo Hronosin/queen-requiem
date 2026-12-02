@@ -1,0 +1,10 @@
+💀 Error — circle_a.qn, line 2
+  2 │ as file use "circle_b.qn"
+      ^^^^^^^^^^^
+  These files use each other in a circle: circle_b.qn → circle_a.qn → circle_b.qn.
+  💡 Move what both of them need into a third file, and let each of them bring in that one.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     (memory was empty)
+  📜 Path to death: main program → circle_a.qn (brought in on line 1)
+[exit 1]

@@ -52,6 +52,8 @@ static bool ends_with(const char *s, const char *suffix)
     return n >= k && !strcmp(s + n - k, suffix);
 }
 
+#define PARTS "parts"     /* a test's helper files (brought in with `as file use`): copied with it, not run */
+
 static void find_tests(const char *dir, Paths *out)
 {
     DIR *d = opendir(dir);
@@ -63,8 +65,30 @@ static void find_tests(const char *dir, Paths *out)
         snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
         struct stat st;
         if (stat(path, &st) != 0) continue;
-        if (S_ISDIR(st.st_mode)) find_tests(path, out);
+        if (S_ISDIR(st.st_mode)) { if (strcmp(e->d_name, PARTS)) find_tests(path, out); }   /* parts aren't tests */
         else if (ends_with(e->d_name, ".qn")) paths_push(out, path);
+    }
+    closedir(d);
+}
+
+static bool copy_file(const char *from, const char *to);
+
+/* the files of a folder into another one; its parts/ folder too (with everything inside), never other folders */
+static void copy_folder(const char *from_dir, const char *to_dir, bool all)
+{
+    DIR *d = opendir(from_dir);
+    if (!d) return;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char from[8400], to[8400];
+        snprintf(from, sizeof from, "%s/%s", from_dir, e->d_name);
+        snprintf(to, sizeof to, "%s/%s", to_dir, e->d_name);
+        struct stat st;
+        if (stat(from, &st) != 0) continue;
+        if (S_ISREG(st.st_mode)) copy_file(from, to);
+        else if (S_ISDIR(st.st_mode) && (all || !strcmp(e->d_name, PARTS)) && mkdir(to, 0700) == 0)
+            copy_folder(from, to, true);
     }
     closedir(d);
 }
@@ -155,20 +179,8 @@ static void run_one(const char *engine, const char *qn, StrBuf *out)
     } else argv[argc++] = name;
     argv[argc] = NULL;
 
-    /* the fixtures live next to the test */
-    DIR *d = opendir(folder);
-    if (d) {
-        struct dirent *e;
-        while ((e = readdir(d))) {
-            char from[8400], to[8400];
-            snprintf(from, sizeof from, "%s/%s", folder, e->d_name);
-            struct stat st;
-            if (stat(from, &st) != 0 || !S_ISREG(st.st_mode)) continue;
-            snprintf(to, sizeof to, "%s/%s", sandbox, e->d_name);
-            copy_file(from, to);
-        }
-        closedir(d);
-    }
+    /* the fixtures live next to the test (and the files it brings in, in its parts/ folder) */
+    copy_folder(folder, sandbox, false);
     snprintf(path, sizeof path, "%s.in", base);
     char cwd[4200];
     snprintf(cwd, sizeof cwd, "%s", sandbox);

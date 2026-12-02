@@ -1,6 +1,6 @@
 /* Weathergirl, module `files` (use files) — the reference's weathergirl.py, byte for byte.
  *
- * Relative paths start at the folder of the running program (vm->base_dir), `~` is the home folder.
+ * Relative paths start at the folder of the file the line is in (vm_file_dir), `~` is the home folder.
  * Text is read the way Python reads a text file: strict UTF-8, and "\r\n" / "\r" become "\n".
  * save/load speak JSON exactly like Python's json.dumps(indent=2, ensure_ascii=False) and json.loads,
  * including the line a broken file is reported at (D-043). */
@@ -114,9 +114,37 @@ char *files_base_dir(const char *program)
     return r;
 }
 
+/* posixpath.normpath(posixpath.join(dir, rel)); dir "" = just rel. malloc'd */
+char *files_join(const char *dir, const char *rel)
+{
+    StrBuf joined, norm;
+    sb_init(&joined);
+    sb_init(&norm);
+    if (rel[0] != '/' && dir[0]) {
+        sb_append_cstr(&joined, dir);
+        if (joined.data[joined.len - 1] != '/') sb_append_char(&joined, '/');
+    }
+    sb_append_cstr(&joined, rel);
+    norm_path(sb_cstr(&joined), &norm);
+    char *r = malloc(norm.len + 1);
+    if (r) { memcpy(r, norm.data, norm.len); r[norm.len] = '\0'; }
+    sb_free(&joined);
+    sb_free(&norm);
+    return r;
+}
+
+/* posixpath.dirname, malloc'd */
+char *files_dirname(const char *path)
+{
+    size_t d = dir_len(path, strlen(path));
+    char *r = malloc(d + 1);
+    if (r) { memcpy(r, path, d); r[d] = '\0'; }
+    return r;
+}
+
 /* the path a program gave, made full: BASE_DIR joined with it unless it's absolute.
  * Kept in vm->scratch[2]; the result may contain NULs (then nothing can be found there). */
-static const char *full_path(VM *vm, Text *t, size_t *len)
+static const char *full_path(VM *vm, Text *t, size_t *len, const Node *at)
 {
     StrBuf *out = &vm->scratch[2];
     out->len = 0;
@@ -124,7 +152,7 @@ static const char *full_path(VM *vm, Text *t, size_t *len)
     sb_init(&ex);
     expand_user(t->s, t->len, &ex);
     if (!ex.len || ex.data[0] != '/') {
-        const char *b = vm->base_dir ? vm->base_dir : ".";
+        const char *b = vm_file_dir(vm, at ? at->file : 0);
         size_t bn = strlen(b);
         sb_append(out, b, bn);
         if (bn && b[bn - 1] != '/') sb_append_cstr(out, "/");
@@ -262,7 +290,7 @@ static StrBuf *read_text(VM *vm, Value *a, const Node *at, const char *fn)
 {
     Text *shown = path_arg(vm, a, at, fn);
     size_t full_n;
-    const char *full = full_path(vm, shown, &full_n);
+    const char *full = full_path(vm, shown, &full_n, at);
     FILE *f = open_file(vm, shown, full, full_n, "rb", at);
     StrBuf *buf = &vm->scratch[3];
     buf->len = 0;
@@ -331,7 +359,7 @@ static Value write_text(VM *vm, Value *a, const Node *at, const char *fn, const 
 {
     Text *shown = path_arg(vm, a, at, fn);
     size_t full_n;
-    const char *full = full_path(vm, shown, &full_n);
+    const char *full = full_path(vm, shown, &full_n, at);
     if (!is_text(a[1])) {
         rt_begin(vm, "write_needs_text", at);
         rt_param_cstr(vm, "fn", fn);
@@ -365,7 +393,7 @@ Value f_exists(VM *vm, Value *a, int argc, const Node *at, const char *fn)
     (void)argc;
     Text *shown = path_arg(vm, a, at, fn);
     size_t full_n;
-    const char *full = full_path(vm, shown, &full_n);
+    const char *full = full_path(vm, shown, &full_n, at);
     return v_bool(path_exists(full, full_n));
 }
 
@@ -374,7 +402,7 @@ Value f_delete(VM *vm, Value *a, int argc, const Node *at, const char *fn)
     (void)argc;
     Text *shown = path_arg(vm, a, at, fn);
     size_t full_n;
-    const char *full = full_path(vm, shown, &full_n);
+    const char *full = full_path(vm, shown, &full_n, at);
     if (is_folder(full, full_n)) file_error(vm, "file_is_folder", at, shown, full, full_n, NULL);
     if (has_nul(full, full_n) || unlink(full) != 0) os_error(vm, errno, "file_not_found", at, shown, full, full_n);
     return v_nothing();
@@ -518,7 +546,7 @@ Value f_save(VM *vm, Value *a, int argc, const Node *at, const char *fn)
     to_json(vm, out, a[1], where, NO_ROOT, NULL, 0, at);
     sb_append_cstr(out, "\n");
     size_t full_n;
-    const char *full = full_path(vm, shown, &full_n);
+    const char *full = full_path(vm, shown, &full_n, at);
     FILE *f = open_file(vm, shown, full, full_n, "wb", at);
     bool ok = fwrite(out->data, 1, out->len, f) == out->len;
     int err = errno;
@@ -767,7 +795,7 @@ Value f_load(VM *vm, Value *a, int argc, const Node *at, const char *fn)
     if (argc == 2) {
         Text *shown = path_arg(vm, a, at, fn);
         size_t full_n;
-        const char *full = full_path(vm, shown, &full_n);
+        const char *full = full_path(vm, shown, &full_n, at);
         if (!path_exists(full, full_n)) return a[1];
     }
     StrBuf *t = read_text(vm, a, at, fn);

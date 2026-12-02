@@ -1,0 +1,2 @@
+say "before"
+as file use "parts/broken.qn"

@@ -1,0 +1,5 @@
+💀 Error — err_kind.qn, line 1
+  1 │ as thing use "parts/enemies.qn"
+         ^^^^^
+  'thing' isn't something a program can bring in. It can: as file use, as module use, as library use.
+[exit 1]

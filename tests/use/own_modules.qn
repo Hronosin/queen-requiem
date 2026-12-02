@@ -1,0 +1,5 @@
+// every file says itself what it uses: `use files` up here doesn't reach into another file
+use files
+as file use "parts/reader.qn"
+say exists("own_modules.qn")
+say reader.get()

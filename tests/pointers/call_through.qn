@@ -1,0 +1,28 @@
+// calling a pointer calls what it points at: no new level appears, the program just repeats that
+func greet(name):
+    return "hi, " + name
+
+let g = pointer to greet
+say g("Ann")
+let gg = pointer to g                   # looks like a pointer to a pointer...
+say gg("Bob")                           # ...but the call goes all the way to greet
+
+func loud(name):
+    return "HI, " + upper(name)
+greet = loud                            # the pointer is live: it follows the variable
+say g("Cid")
+
+let size = pointer to length            # Weathergirl functions too
+say size([1, 2, 3])
+
+class Hero:
+    hp = 10
+    func hit(n):
+        self.hp -= n
+        return self.hp
+let h = Hero()
+let strike = pointer to h.hit           # a method: called on that very object
+say strike(3)
+say strike(2)
+say h.hp
+say *strike

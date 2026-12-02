@@ -1,0 +1,10 @@
+💀 Error — err_method_write.qn, line 6
+  6 │ *p = 5
+      ^
+  'hit' is a method of class Hero; it can't be overwritten with a value.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     Hero = <class Hero>
+     h = Hero{}
+     p = <pointer → Hero.hit>
+[exit 1]

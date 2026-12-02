@@ -1089,3 +1089,45 @@ allowed like in C; text can't be pointed into; `p.hp` doesn't reach through (`p.
 что там сейчас. Спека §8.18 (EN/RU); эталонные тесты в `tests/pointers` (папка с `.since`: только KING). `QUEEN_LEVEL=1.0` теперь прячет и новый синтаксис (`указатель на`, унарную `*`, `°`),
 поэтому дифф-тесты на сломанных программах по-прежнему сравнивают одинаковое.
 
+
+### D-054 — `as KIND use`, files as names, calling through pointers (1.2) · `как ВИД используй`, файлы как имена, вызов через указатель (1.2) (2026-12-02)
+
+**EN.** Hronosin's replacement for Python's `import`: one statement for every dependency, and it says *what* it
+brings in so the compiler never guesses — `as file use "enemies.qn" [named foes]`, `as module use files`,
+`as library use "…"` (the C library part is the next step of 1.2). Unlike `import`, nothing is ever fetched
+silently: the file is already there, put by hand or by a fetch. Each `as KIND use` is one phrase in the
+maps (`as file use` / `как файл используй`), so `as`, `file`, `как`, `файл` stay free as names; only `named` /
+`под именем` is new. Choices made with Hronosin: by default the file goes by its name (`enemies.spawn()`),
+`named` gives another; and "reusing a function through a pointer": `let spawn = pointer to enemies.spawn` —
+it looks like a pointer to a pointer, but no new level appears: calling a pointer just repeats what it points
+at (functions, Weathergirl functions, classes, an object's methods). Decisions made on the way, as simple as
+possible: a file runs **once** (later uses give the same file; a file that broke stays broken — no half-run
+re-runs); paths start at the folder of the file that has the line (the files module too); every file has its
+**own Weathergirl scope**, so `use files` in one file can't secretly make another work; names of a file can be
+changed from outside but not created; circles are an error that draws the circle; a mistake in a file's text
+can't be caught by a plan. Under the hood the engine learned that a program has several files: every node and
+error carries its file, errors show that file's line, and the path to death names the file of each step
+(`deep (called on line 4, parts/a.qn)`, `parts/a.qn (brought in on line 2)`). A pointer at a method used to be
+refused with a false "no such method" (a 1.2 bug) — now it works. `queen test` learned `parts/` folders (helper
+files copied along, not run). Spec §8.11, §8.18, §8.19, §9.1, §12.3, §13.1, grammar; golden tests in `tests/use`
+and `tests/pointers`. `QUEEN_LEVEL=1.0` hides all of it.
+**RU.** Замена питоновскому `import` от Hronosin: одна инструкция для любой зависимости, и она говорит, *что*
+подключает, чтобы компилятор не гадал, — `как файл используй "враги.qn" [под именем недруги]`,
+`как модуль используй файлы`, `как библиотеку используй "…"` (часть про библиотеки на C — следующий шаг 1.2). В
+отличие от `import`, ничего никогда не скачивается молча: файл уже лежит на месте — руками или через фетч.
+Каждое `как ВИД используй` — одна фраза в картах (`как файл используй` / `as file use`), поэтому `как`, `файл`,
+`as`, `file` остаются свободными для имён; новое только `под именем` / `named`. Выбор вместе с Hronosin: по
+умолчанию файл зовётся своим именем (`враги.создай()`), `под именем` даёт другое; и «переиспользование функции
+через указатель»: `пусть создай = указатель на враги.создай` — выглядит как указатель на указатель, но нового
+уровня не появляется: вызов указателя просто повторяет то, на что он указывает (функции, функции Weathergirl,
+классы, методы объекта). Решения по дороге, как можно проще: файл запускается **один раз** (дальше — тот же
+файл; сломавшийся так и остаётся сломанным — никаких перезапусков наполовину выполненного); пути считаются от
+папки файла, где стоит строка (и в модуле файлов тоже); у каждого файла **своя область Weathergirl**, так что
+`используй файлы` в одном файле не может тайком заставить работать другой; имена файла можно менять снаружи,
+но не создавать; круги — ошибка, которая рисует круг; ошибку в тексте файла план не ловит. Под капотом движок
+узнал, что программа бывает из нескольких файлов: каждый узел и каждая ошибка знают свой файл, ошибка
+показывает строку из того файла, а путь к смерти называет файл каждого шага (`deep (вызвана на строке 4,
+parts/a.qn)`, `parts/a.qn (подключён на строке 2)`). Указатель на метод раньше отклонялся с ложным «нет такого
+метода» (баг 1.2) — теперь работает. `queen test` научился папкам `parts/` (вспомогательные файлы копируются
+вместе с тестом и не запускаются). Спека §8.11, §8.18, §8.19, §9.1, §12.3, §13.1, грамматика; эталонные тесты в
+`tests/use` и `tests/pointers`. `QUEEN_LEVEL=1.0` всё это прячет.

@@ -31,6 +31,31 @@ static size_t match_word(const Line *L, size_t i)
     return j;
 }
 
+bool is_name_text(const char *s, size_t n)
+{
+    StrBuf low;
+    sb_init(&low);
+    bool ok = n > 0, first = true;
+    for (size_t i = 0; i < n && ok;) {
+        uint32_t cp;
+        int k = utf8_decode(s + i, n - i, &cp);
+        if (k <= 0) { ok = false; break; }
+        ok = first ? is_word_start(cp) : u_is_word(cp);
+        uint32_t lc = u_lower(cp);
+        if (lc == U_LOWER_MULTI) lc = 0xFFFD;
+        char e[4];
+        sb_append(&low, e, (size_t)utf8_encode(lc, e));
+        first = false;
+        i += (size_t)k;
+    }
+    const char *canon[2];
+    int nc;
+    unsigned langs;
+    if (ok && maps_phrase(sb_cstr(&low), low.len, canon, &nc, &langs)) ok = false;    /* a keyword */
+    sb_free(&low);
+    return ok;
+}
+
 /* end of \d[\d_]*(\.\d+)? at i, else 0 */
 static size_t match_number(const Line *L, size_t i)
 {

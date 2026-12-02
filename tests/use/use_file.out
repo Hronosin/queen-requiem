@@ -1,0 +1,13 @@
+enemies.qn: ready
+goblin #1
+orc #2
+2
+["goblin", "orc"]
+<file parts/enemies.qn>
+2
+troll #101
+bat #102
+<pointer → spawn>
+🔍 inspect: <file parts/enemies.qn>
+   file parts/enemies.qn — its names: count, kinds, spawn, Enemy
+[exit 0]

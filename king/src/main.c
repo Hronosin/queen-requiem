@@ -3,6 +3,8 @@
  *     king check file.qn [--ast] [--lang en|ru]          parse only
  * Output and exit codes match `queen` byte for byte (queen_requiem/cli.py + king.run_source / check_source). */
 #define _POSIX_C_SOURCE 200809L   /* readlink, access, isatty */
+#define _XOPEN_SOURCE 700         /* realpath */
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +14,9 @@
 #include "unicode.h"
 #include "vm.h"
 
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
 #define QUEEN_VERSION "1.1.0"   /* the language version (the prototype stays at 1.0.0) */
 
 
@@ -28,42 +33,10 @@ static int lang_from_flag(const char *v) { return v && strcmp(v, "ru") == 0 ? LA
  * (\r\n and \r become \n), then the leading BOMs are stripped. NULL + message on failure. */
 static char *read_source(const char *path, size_t *len_out)
 {
-    FILE *f = fopen(path, "rb");
-    const char *tmpl;
-    if (!f) {
-        tmpl = catalog_get("ui", "cli_file_missing", g_lang);
-        goto fail;
-    }
-    StrBuf raw;
-    sb_init(&raw);
-    char buf[8192];
-    size_t k;
-    while ((k = fread(buf, 1, sizeof buf, f)) > 0) sb_append(&raw, buf, k);
-    fclose(f);
-    if (!utf8_valid(raw.data ? raw.data : "", raw.len)) {
-        sb_free(&raw);
-        tmpl = catalog_get("ui", "cli_file_not_utf8", g_lang);
-        goto fail;
-    }
-    StrBuf out;
-    sb_init(&out);
-    sb_reserve(&out, raw.len);
-    for (size_t i = 0; i < raw.len; i++) {
-        char c = raw.data[i];
-        if (c == '\r') { sb_append_char(&out, '\n'); if (i + 1 < raw.len && raw.data[i + 1] == '\n') i++; }
-        else sb_append_char(&out, c);
-    }
-    sb_free(&raw);
-    size_t skip = 0;
-    while (out.len - skip >= 3 && memcmp(out.data + skip, "\xEF\xBB\xBF", 3) == 0) skip += 3;
-    char *src = malloc(out.len - skip + 1);
-    if (!src) { fputs("💀 out of memory\n", stderr); exit(1); }
-    memcpy(src, sb_cstr(&out) + skip, out.len - skip);
-    src[out.len - skip] = '\0';
-    *len_out = out.len - skip;
-    sb_free(&out);
-    return src;
-fail:;
+    int why;
+    char *src = source_load(path, len_out, &why);
+    if (src) return src;
+    const char *tmpl = catalog_get("ui", why == SRC_NOT_UTF8 ? "cli_file_not_utf8" : "cli_file_missing", g_lang);
     StrBuf msg;
     sb_init(&msg);
     Param p = {"path", path, strlen(path)};
@@ -168,14 +141,12 @@ static int run(const char *path, int flag_lang)
         NodeList body = parse_program(&ctx, &toks);
         VM vm;
         vm_init(&vm);
-        vm.src = src;
-        vm.src_len = n;
-        vm.filename = basename_of(path);
         char *base = files_base_dir(path);
-        vm.base_dir = base;
+        char real[PATH_MAX];
+        vm_main_file(&vm, basename_of(path), src, n, base, realpath(path, real) ? real : NULL);
+        free(base);
         status = vm_run(&vm, &body);
         vm_free(&vm);
-        free(base);
     } else {
         if (!lexed) choose_langs(src, n, NULL, flag_lang, false);
         bool color = isatty(2) && !(getenv("NO_COLOR") && *getenv("NO_COLOR"));
@@ -212,6 +183,9 @@ static void own_names(const Node *n, Names *out)
         break;
     case N_FOR:
         VEC_PUSH(*out, n->s1);
+        if (n->has_s2) VEC_PUSH(*out, n->s2);
+        break;
+    case N_USE:                                     /* as file use "x.qn" named NAME */
         if (n->has_s2) VEC_PUSH(*out, n->s2);
         break;
     default: break;
@@ -372,8 +346,8 @@ static void repl_chunk(VM *vm, char *src, size_t n, int flag_lang, Arenas *arena
         lexed = true;
         choose_langs(src, n, &toks, flag_lang, true);
         NodeList body = parse_program(&ctx, &toks);
-        vm->src = src;
-        vm->src_len = n;
+        vm->files.data[0].src = src;                     /* the chunk is the REPL's file now */
+        vm->files.data[0].len = n;
         vm_exec(vm, &body);
     } else {
         if (!lexed) choose_langs(src, n, NULL, flag_lang, true);
@@ -398,9 +372,8 @@ static int repl(const char *lang_flag, int flag_lang)
     VM vm;
     vm_init(&vm);
     vm.repl = true;
-    vm.filename = "<repl>";
     char cwd[4096];
-    vm.base_dir = getcwd(cwd, sizeof cwd) ? cwd : ".";
+    vm_main_file(&vm, "<repl>", "", 0, getcwd(cwd, sizeof cwd) ? cwd : ".", NULL);
     if (!vm_begin(&vm)) return 1;
     Arenas arenas = {0};
     Texts texts = {0};

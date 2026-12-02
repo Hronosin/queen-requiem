@@ -45,11 +45,25 @@ static _Noreturn void from_c(VM *vm, const Node *at)
     rt_throw(vm);
 }
 
+/* pointer to hero.hit: a method has no variable of its own — reading it gives the method, bound to hero */
+static bool method_there(VM *vm, const Pointer *p, Value *out)
+{
+    if (p->kind != P_FIELD) return false;
+    Instance *o = (Instance *)p->box;
+    ClassV *owner;
+    Func *fn = find_method(o->cls, p->sym, &owner);
+    if (!fn) return false;
+    *out = bound_new(vm, fn, o, owner);
+    return true;
+}
+
 Value ptr_read(VM *vm, Pointer *p, const Node *at)
 {
     switch (p->kind) {
     case P_VAR: case P_FIELD: {
         Var *v = scope_get_local(p->scope, p->sym);
+        Value m;
+        if (!v && method_there(vm, p, &m)) return m;
         return v ? v->val : v_nothing();
     }
     case P_ITEM: {
@@ -75,9 +89,15 @@ void ptr_write(VM *vm, Pointer *p, Value v, const Node *at)
 {
     switch (p->kind) {
     case P_VAR: case P_FIELD:
-        if (p->scope == vm->builtins) {
+        if (p->kind == P_VAR && !p->scope->parent) {            /* a Weathergirl name, in any file */
             rt_begin(vm, "assign_builtin", at);
             rt_param_cstr(vm, "name", sym_name(vm, p->sym));
+            rt_throw(vm);
+        }
+        if (p->kind == P_FIELD && !scope_get_local(p->scope, p->sym)) {   /* a method: code, not a value */
+            rt_begin(vm, "assign_method", at);
+            rt_param_cstr(vm, "name", sym_name(vm, p->sym));
+            rt_param_cstr(vm, "cls", ((Instance *)p->box)->cls->cname);
             rt_throw(vm);
         }
         scope_set(vm, p->scope, p->sym, v);
@@ -102,6 +122,7 @@ bool ptr_peek(VM *vm, const Pointer *p, Value *out)
     switch (p->kind) {
     case P_VAR: case P_FIELD: {
         Var *v = scope_get_local(p->scope, p->sym);
+        if (!v && method_there(vm, p, out)) return true;
         *out = v ? v->val : v_nothing();
         return true;
     }

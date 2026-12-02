@@ -88,6 +88,7 @@ typedef struct {
 typedef struct {
     const char *key;
     int line, col, length;            /* line 0 = no position */
+    int file;                         /* which source file the line is in (0: the main program) */
     Param params[MAX_PARAMS];
     int nparams;
     const char *hint;                 /* explicit hint key (NULL = the default hint for `key`, if any) */
@@ -104,6 +105,7 @@ typedef struct {
     jmp_buf jmp;
     QError err;
     Arena *arena;
+    int file;           /* the file being read: its nodes and errors carry this number */
 } FrontCtx;
 
 _Noreturn void raise_error(FrontCtx *ctx, const char *key, int line, int col, int length);
@@ -134,6 +136,14 @@ typedef struct {
     int counts[LANG_COUNT];   /* keywords seen that only one language spells this way */
 } TokenList;
 
+/* Reads a source file the way QUEEN reads programs: strict UTF-8, universal newlines, BOMs stripped.
+ * Returns a malloc'd, NUL-terminated text, or NULL with *why = SRC_MISSING / SRC_NOT_UTF8 / SRC_FOLDER. */
+enum { SRC_OK, SRC_MISSING, SRC_NOT_UTF8, SRC_FOLDER };
+char *source_load(const char *path, size_t *len, int *why);
+
+/* Could this text be a name in a program? (what the lexer reads as one word, and not a keyword) */
+bool is_name_text(const char *s, size_t n);
+
 /* Lexes a source (already decoded from the file: universal newlines, BOMs stripped). */
 void lex(FrontCtx *ctx, const char *src, size_t n, TokenList *out);
 
@@ -153,6 +163,7 @@ typedef struct { Str *data; size_t len, cap; } StrList;
 struct Node {
     NodeKind kind;
     int line, col, length;
+    int file;               /* which source file (0: the main program; `as file use` brings in others) */
     Str s1, s2;             /* names, operators, texts */
     bool has_s2;            /* s2 is nil when false (For.var2, Class.parent) */
     Node *n1, *n2, *n3;     /* child expressions / statements */
@@ -167,6 +178,9 @@ struct Node {
 
 /* Parses tokens into a program (list of statements). */
 NodeList parse_program(FrontCtx *ctx, TokenList *toks);
+
+/* N_USE: cval says which kind (`use files` is USE_PLAIN) */
+enum { USE_PLAIN, USE_FILE, USE_MODULE, USE_LIBRARY };
 
 /* The canonical text form of a program (astdump.py). */
 void dump_program(StrBuf *out, const NodeList *body);

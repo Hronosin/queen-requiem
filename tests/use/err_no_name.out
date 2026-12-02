@@ -1,0 +1,11 @@
+enemies.qn: ready
+💀 Error — err_no_name.qn, line 2
+  2 │ say enemies.spwan("bat")
+                  ^^^^^
+  The file parts/enemies.qn has no 'spwan'.
+  💡 Did you mean 'spawn'?
+  💡 A file's names are the ones it makes at its top level: let, func, class.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     enemies = <file parts/enemies.qn>
+[exit 1]

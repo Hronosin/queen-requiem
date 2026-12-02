@@ -105,6 +105,7 @@ static Node *node(Parser *p, NodeKind kind, Token *t)
 {
     Node *n = arena_alloc(p->ctx->arena, sizeof *n);
     n->kind = kind;
+    n->file = p->ctx->file;
     n->line = t->line;
     n->col = t->col;
     n->length = t->raw_chars > 1 ? t->raw_chars : 1;
@@ -185,6 +186,8 @@ static Node *when_statement(Parser *p);
 static Node *tactic_statement(Parser *p);
 static Node *plan_statement(Parser *p);
 static Node *simple_statement(Parser *p);
+static Node *use_statement(Parser *p);
+static Node *string_node(Parser *p, Token *tok);
 static NodeList expr_list(Parser *p);
 
 static Node *statement(Parser *p)
@@ -288,13 +291,56 @@ static Node *statement(Parser *p)
             Token *name = expect_name(p, "use_needs_name", "kw", tok->raw);
             n = node(p, N_USE, tok);
             n->s1 = name->value;
+        } else if (str_eq(v, "use_file") || str_eq(v, "use_module") || str_eq(v, "use_library")) {
+            n = use_statement(p);
         } else {
             n = simple_statement(p);
         }
     } else {
+        if (!g_level_1_0 && tok->kind == T_NAME && peek(p, 1)->kind == T_NAME && is_kw(p, "use", 2)) {   /* as WHAT use ... */
+            Token *kind = peek(p, 1);
+            StrBuf kinds;
+            sb_init(&kinds);
+            const char *const ALL[] = {"use_file", "use_module", "use_library"};
+            for (int i = 0; i < 3; i++) {
+                if (i) sb_append_cstr(&kinds, ", ");
+                sb_append_cstr(&kinds, maps_word_for(ALL[i], g_display));
+            }
+            param(p, "kind", kind->raw);
+            err_param(p->ctx, "kinds", sb_cstr(&kinds));
+            sb_free(&kinds);
+            fail(p, "use_kind_unknown", kind);
+        }
         n = simple_statement(p);
     }
     end_statement(p);
+    return n;
+}
+
+/* as file use "enemies.qn" [named foes]  |  as module use files  |  as library use "libm.so.6" [named m] */
+static Node *use_statement(Parser *p)
+{
+    Token *tok = next(p);
+    Node *n = node(p, N_USE, tok);
+    bool module = str_eq(tok->value, "use_module");
+    n->cval = str_eq(tok->value, "use_file") ? USE_FILE : module ? USE_MODULE : USE_LIBRARY;
+    if (module) {
+        n->s1 = expect_name(p, "use_needs_name", "kw", tok->raw)->value;
+    } else {
+        Token *t = peek(p, 0);
+        if (t->kind != T_STR) { param(p, "kw", tok->raw); fail(p, "use_needs_text", t); }
+        next(p);
+        Node *text = string_node(p, t);
+        if (text->kind != N_STR) fail(p, "use_text_plain", t);
+        if (!text->s1.n) { param(p, "kw", tok->raw); fail(p, "use_needs_text", t); }
+        n->s1 = text->s1;
+    }
+    if (is_kw(p, "named", 0)) {
+        Token *nt = next(p);
+        if (module) { param(p, "kw", nt->raw); fail(p, "use_module_named", nt); }
+        n->s2 = expect_name(p, "named_needs_name", "kw", nt->raw)->value;
+        n->has_s2 = true;
+    }
     return n;
 }
 
