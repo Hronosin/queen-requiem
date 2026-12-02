@@ -1,0 +1,2 @@
+let wall = 90°
+say tan(wall)

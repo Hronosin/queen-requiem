@@ -1,0 +1,2 @@
+let angle_text = "45"
+say sin(angle_text°)

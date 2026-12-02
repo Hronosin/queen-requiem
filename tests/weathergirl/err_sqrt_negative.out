@@ -1,0 +1,5 @@
+💀 Error — err_sqrt_negative.qn, line 1
+  1 │ say sqrt(-9)
+              ^
+  sqrt has no answer for -9: no number times itself is negative.
+[exit 1]

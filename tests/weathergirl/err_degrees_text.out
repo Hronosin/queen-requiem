@@ -1,0 +1,8 @@
+💀 Error — err_degrees_text.qn, line 2
+  2 │ say sin(angle_text°)
+                        ^
+  Only a number can be in degrees, not text: "45".
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     angle_text = "45"
+[exit 1]

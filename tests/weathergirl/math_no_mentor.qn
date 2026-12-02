@@ -1,0 +1,13 @@
+# Weathergirl 1.1: math — radians are the functions' own language, 90° is free
+say sin(90°), cos(90°), cos(180°), sin(-90°), tan(45°), sin(pi), cos(pi / 2), sin(30°)
+say angle(1, 1), in_degrees(angle(0, 1)), in_degrees(angle(-1, 0)), in_degrees(pi)
+let a = 60
+say cos(degrees(a)), sin(a°)
+say abs(-5), abs(-2.5), abs(-10 ** 30), sign(-3), sign(0), sign(2.5)
+say sqrt(16), sqrt(2), sqrt(10 ** 30), sqrt(0)
+say floor(2.7), ceil(2.1), floor(-2.5), ceil(-2.5), floor(100000000000000000000.5), floor(7)
+say clamp(15, 0, 10), clamp(-1, 0, 10), clamp(5, 0, 10), clamp(2.5, 0, 1)
+say log(1), log(8, 2), log(1000, 10), log(10 ** 400), log(2.718281828459045), log(9, 3), log(10, 3)
+say pi
+say sin(30°), cos(60°), tan(45°), tan(135°), sin(45°), sin(60°), cos(30°), tan(60°), sin(37°), cos(720°), sin(-30°)
+say sqrt(10 ** 400) == 10 ** 200, sqrt(10 ** 401) > 0

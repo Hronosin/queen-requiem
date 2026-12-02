@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <math.h>
 #include "vm.h"
 
 typedef struct {
@@ -493,6 +494,19 @@ static void expr(Comp *c, const Node *n)
         expr(c, n->n1);
         emit(c, OP_NEG); emit(c, node_ref(c, n));
         break;
+    case N_DEG: {                                       /* 90°: a number written with ° costs nothing */
+        if (n->n1->kind == N_NUM) {
+            Value v = number_const(c, n->n1);
+            double d;
+            if ((v.tag == V_INT || v.tag == V_FLOAT) && num_to_double(v, &d) && isfinite(d)) {
+                emit(c, OP_CONST); emit(c, const_ref(c, v_float(d / 180.0 * QUEEN_PI)));
+                break;
+            }
+        }
+        expr(c, n->n1);                                 /* anything else: converted while running */
+        emit(c, OP_DEGREES); emit(c, node_ref(c, n));
+        break;
+    }
     case N_IN:
         expr(c, n->n1);
         expr(c, n->n2);

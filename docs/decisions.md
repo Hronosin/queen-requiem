@@ -998,3 +998,41 @@ becomes something you *write*. Two ways to get there, to decide later:
   `ничего` — учительская ошибка, а движение указателя по списку (если добавим) проверяет границы. Поэтому в QUEEN
   будет один вид указателя и никаких отдельных ссылок.
 
+### D-051 — Weathergirl 1.1, part 3: math; radians, and `°` for degrees · Weathergirl 1.1, часть 3: математика; радианы и `°` для градусов (2026-12-02)
+
+**EN.** `abs`, `sign`, `sqrt`, `floor`, `ceil`, `clamp`, `log`, `sin`, `cos`, `tan`, `angle`, `degrees`,
+`in_degrees` and the first Weathergirl constant, `pi`. Spec §12.1.
+- **Angles** (Hronosin): radians are the functions' own language; degrees too, but they are "expensive". The
+  honest version of "expensive": a number written with the new postfix `°` (`sin(90°)`) is folded into radians by
+  the compiler — free; a conversion while running (`a°`, `degrees(a)`) is one multiplication, and the Queen says
+  so in a note, once per line, in Hronosin's words: a couple of CPU cycles, and an old sysadmin from the 70s is
+  furious. `--no-mentor` hides it. `°` is U+00B0, a postfix operator on any value (lexer, parser `N_DEG`,
+  `OP_DEGREES`).
+- **Textbook answers.** An angle that is a whole number of degrees, the way QUEEN turns them (`deg / 180 · pi`),
+  gives the textbook value — `sin(30°)` is `0.5`, `cos(90°)` is `0`, `tan(45°)` is `1` — instead of
+  `0.49999999999999994`; `tan` of a right angle is an error with a hint (`angle(dx, dy)` has no such hole). Other
+  angles go to the C library, folded into 0..90°. `pi / 2` written by hand is the same number as `90°`, so it
+  gets the same exactness.
+- **Whole numbers stay whole and unlimited:** `sqrt` of a square gives a whole number of any size (Newton on
+  bigints), of a huge non-square a fraction via the logarithm; `log` of a whole power of a whole base is exact
+  (`log(8, 2)` is `3`); `floor`/`ceil` give whole numbers of any size.
+- Golden tests: `weathergirl/math`, `math_ru`, `math_no_mentor` (the same without the note), errors
+  `err_tan_infinite`, `err_sqrt_negative`, `err_degrees_text`.
+**RU.** `модуль`, `знак`, `корень`, `вниз`, `вверх`, `ограничь`, `логарифм`, `синус`, `косинус`, `тангенс`,
+`угол`, `градусы`, `в_градусах` и первая константа Weathergirl — `пи`. Спека §12.1.
+- **Углы** (Hronosin): радианы — родной язык функций; градусы тоже можно, но они «дорогие». Честная версия
+  «дорогих»: число, записанное с новым постфиксным `°` (`синус(90°)`), компилятор сворачивает в радианы — бесплатно;
+  перевод во время работы (`a°`, `градусы(a)`) — одно умножение, и Королева говорит об этом заметкой, раз на
+  строку, словами Hronosin: пара тактов процессора, и старый сисадмин из 70-х в ярости. `--no-mentor` её прячет.
+  `°` — это U+00B0, постфиксный оператор на любом значении (лексер, парсер `N_DEG`, `OP_DEGREES`).
+- **Ответы из учебника.** Угол в целое число градусов, переведённый так, как это делает QUEEN (`градусы / 180 ·
+  пи`), даёт значение из учебника — `синус(30°)` это `0.5`, `косинус(90°)` — `0`, `тангенс(45°)` — `1` — вместо
+  `0.49999999999999994`; `тангенс` прямого угла — ошибка с подсказкой (у `угол(dx, dy)` такой дыры нет). Остальные
+  углы считает библиотека C, после сворачивания в 0..90°. `пи / 2`, написанное руками, — то же число, что `90°`,
+  поэтому получает ту же точность.
+- **Целые остаются целыми и безграничными:** `корень` из квадрата даёт целое любого размера (Ньютон на больших
+  числах), из огромного не-квадрата — дробь через логарифм; `логарифм` целой степени целого основания — точный
+  (`логарифм(8, 2)` — `3`); `вниз`/`вверх` дают целые любого размера.
+- Эталонные тесты: `weathergirl/math`, `math_ru`, `math_no_mentor` (то же без заметки), ошибки
+  `err_tan_infinite`, `err_sqrt_negative`, `err_degrees_text`.
+

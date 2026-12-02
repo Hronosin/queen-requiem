@@ -898,6 +898,21 @@ from `0`, like indices (§6.8).
 | `insert(list, i, v)` | `вставь` | list, integer, any | **changes the list:** puts `v` so that afterwards `list[i]` is `v`; `i` from `0` to `length(list)`, negative counts from the end (`-1`: at the end). Gives `nothing` |
 | `copy(x)` | `копия`, `скопируй` | any | a deep copy: new lists, dictionaries and objects all the way down; parts that were shared (or contained themselves) are shared the same way in the copy. Texts, numbers and functions never change, so they are not copied |
 
+| `abs(x)` / `sign(x)` | `модуль` / `знак` | number | the size without the sign / `-1`, `0` or `1` |
+| `sqrt(x)` | `корень` | number ≥ 0 | the square root; a whole number that is a square gives a whole number (`sqrt(16)` is `4`, of any size). Negative: an error (`sqrt_negative`) |
+| `floor(x)` / `ceil(x)` | `вниз`, `округли_вниз` / `вверх`, `округли_вверх` | number | the whole number just below / above (whole numbers stay as they are) |
+| `clamp(x, lo, hi)` | `ограничь` | three numbers | `x` kept between `lo` and `hi` (`lo` above `hi` is an error) |
+| `log(x)` / `log(x, base)` | `логарифм` | number > 0 [, base > 0, not 1] | the natural logarithm / the logarithm in `base`; a whole power of a whole base is exact (`log(8, 2)` is `3`) |
+| `sin(x)`, `cos(x)`, `tan(x)` | `синус`, `косинус`, `тангенс` | angle in **radians** | as in mathematics. An angle that is a whole number of degrees, the way QUEEN writes it (`30°`), gives the textbook value: `sin(30°)` is `0.5`, `cos(90°)` is `0`, `tan(45°)` is `1`; `tan` of a right angle is an error (`tan_infinite`) |
+| `angle(dx, dy)` | `угол` | two numbers | which way an arrow from `(0, 0)` to `(dx, dy)` points, in radians (`atan2`; `(0, 0)` gives `0`) |
+| `degrees(x)` / `in_degrees(x)` | `градусы` / `в_градусах` | number | degrees turned into radians / radians into degrees |
+| `pi` | `пи` | — | the number π (a value, not a function) |
+
+**Degrees: `°`.** Angles are radians — the functions' own language. A value followed by `°` (U+00B0) is in
+degrees: `sin(90°)`. A number written with `°` is turned into radians once, before the program runs — it costs
+nothing. Anything turned while the program runs (`a°`, `degrees(a)`) costs a couple of CPU cycles, and the Queen
+says so, once per line, with an old sysadmin's grief (a note, §12.1; `--no-mentor` hides it).
+
 QUEEN has no functions written inside an expression, so a `key` is a function you named: `func by_hp(h): return h.hp`,
 then `sort(party, by_hp)` — or a Weathergirl function: `sort(words, length)`.
 

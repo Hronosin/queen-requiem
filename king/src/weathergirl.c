@@ -1072,6 +1072,286 @@ static Value f_copy(VM *vm, Value *a, int argc, const Node *at, const char *fn)
     return r;
 }
 
+
+/* ====================================================================== Weathergirl 1.1: math
+ * Angles are radians — the functions' own language. 90° (a number written with °) is turned into radians
+ * once, before the program runs; anything turned while running costs a couple of CPU cycles, and an old
+ * sysadmin from the 70s says so (a note, once per line). An exact multiple of a right angle (k·pi/2, as
+ * QUEEN writes it, 90° included) gives the exact answer: cos(90°) is 0, not 6e-17; so do the textbook
+ * angles of a whole number of degrees: sin(30°) is 0.5, tan(45°) is 1. */
+
+static double num_arg(VM *vm, Value *a, int n, const Node *at, const char *fn)
+{
+    want(vm, at, fn, n, a[n - 1], is_num(a[n - 1]), "number", NULL);
+    double d;
+    if (!num_to_double(a[n - 1], &d)) fail(vm, "number_too_big", at);
+    return d;
+}
+
+static Value checked_float(VM *vm, double d, const Node *at)
+{
+    if (isinf(d)) fail(vm, "number_too_big", at);
+    return v_float(d);
+}
+
+Value wg_radians(VM *vm, Value deg, const Node *at)
+{
+    if (!is_num(deg)) {
+        rt_begin(vm, "degrees_need_number", at);
+        rt_param_cstr(vm, "type", type_name(deg));
+        rt_param_val(vm, "val", deg, true);
+        rt_throw(vm);
+    }
+    double d;
+    if (!num_to_double(deg, &d)) fail(vm, "number_too_big", at);
+    vm_note(vm, "degrees_cost", at->line, NULL, 0);
+    return v_float(d / 180.0 * QUEEN_PI);
+}
+
+static Value f_degrees(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc; (void)fn;
+    return wg_radians(vm, a[0], at);
+}
+
+static Value f_in_degrees(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    return checked_float(vm, num_arg(vm, a, 1, at, fn) / QUEEN_PI * 180.0, at);
+}
+
+/* x is a whole number of degrees, the way QUEEN turns them (deg / 180 · pi): then the degrees, 0..359 */
+static bool whole_degrees(double x, long *deg)
+{
+    if (!isfinite(x) || fabs(x) > 1e5) return false;
+    double d = nearbyint(x / QUEEN_PI * 180.0);
+    if (d / 180.0 * QUEEN_PI != x) return false;
+    *deg = (((long)d % 360) + 360) % 360;
+    return true;
+}
+
+/* sin of a whole number of degrees, 0..359: the textbook values exactly, the rest from the angle folded
+ * into 0..90 (smaller angles, smaller rounding) */
+static double sin_degrees(long deg)
+{
+    double sign = deg >= 180 ? -1.0 : 1.0;
+    long r = deg % 180;
+    if (r > 90) r = 180 - r;
+    switch (r) {
+    case 0: return 0.0;
+    case 30: return sign * 0.5;
+    case 45: return sign * 0.70710678118654752440;
+    case 60: return sign * 0.86602540378443864676;
+    case 90: return sign;
+    default: return sign * sin((double)r / 180.0 * QUEEN_PI);
+    }
+}
+
+static Value trig(VM *vm, Value *a, const Node *at, const char *fn, int which)
+{
+    double x = num_arg(vm, a, 1, at, fn);
+    long deg;
+    if (whole_degrees(x, &deg)) {
+        if (which == 0) return v_float(sin_degrees(deg));
+        if (which == 1) return v_float(sin_degrees((deg + 90) % 360));
+        if (deg % 180 == 90) {
+            rt_begin(vm, "tan_infinite", at);
+            rt_param_cstr(vm, "fn", fn);
+            rt_throw(vm);
+        }
+        long r = deg % 180;                       /* tan repeats every 180° */
+        static const struct { long d; double v; } TAN[] = {
+            {0, 0.0}, {30, 0.57735026918962576451}, {45, 1.0}, {60, 1.7320508075688772935},
+            {120, -1.7320508075688772935}, {135, -1.0}, {150, -0.57735026918962576451}};
+        for (size_t i = 0; i < sizeof TAN / sizeof *TAN; i++)
+            if (TAN[i].d == r) return v_float(TAN[i].v);
+        return v_float(sin_degrees(deg) / sin_degrees((deg + 90) % 360));
+    }
+    return v_float(which == 0 ? sin(x) : which == 1 ? cos(x) : tan(x));
+}
+
+static Value f_sin(VM *vm, Value *a, int argc, const Node *at, const char *fn) { (void)argc; return trig(vm, a, at, fn, 0); }
+static Value f_cos(VM *vm, Value *a, int argc, const Node *at, const char *fn) { (void)argc; return trig(vm, a, at, fn, 1); }
+static Value f_tan(VM *vm, Value *a, int argc, const Node *at, const char *fn) { (void)argc; return trig(vm, a, at, fn, 2); }
+
+/* angle(dx, dy): which way an arrow from (0, 0) to (dx, dy) points, in radians (atan2); (0, 0) gives 0 */
+static Value f_angle(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    double dx = num_arg(vm, a, 1, at, fn), dy = num_arg(vm, a, 2, at, fn);
+    return v_float(atan2(dy, dx));
+}
+
+static Value f_abs(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_num(a[0]), "number", NULL);
+    if (a[0].tag == V_FLOAT) return v_float(fabs(a[0].as.f));
+    return int_sign(a[0]) < 0 ? num_binop(vm, B_SUB, v_int(0), a[0], at) : a[0];
+}
+
+static Value f_sign(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_num(a[0]), "number", NULL);
+    if (a[0].tag == V_FLOAT) {
+        double d = a[0].as.f;
+        if (isnan(d)) return a[0];
+        return v_int(d > 0 ? 1 : d < 0 ? -1 : 0);
+    }
+    return v_int(int_sign(a[0]));
+}
+
+/* an integral double as a QUEEN whole number (any size) */
+static Value whole(VM *vm, double d, const Node *at)
+{
+    if (!isfinite(d)) fail(vm, "number_too_big", at);
+    if (fabs(d) < 9.2e18) return v_int((int64_t)d);
+    char buf[400];
+    snprintf(buf, sizeof buf, "%.0f", d);
+    BigInt b;
+    bi_init(&b);
+    bool bad = false;
+    const char *s = buf[0] == '-' ? buf + 1 : buf;
+    if (!bi_from_dec(&b, s, strlen(s), &bad)) { bi_free(&b); vm_oom(vm); }
+    if (buf[0] == '-' && !bi_neg(&b, &b)) { bi_free(&b); vm_oom(vm); }
+    return big_value(vm, &b);
+}
+
+static Value f_floor(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_num(a[0]), "number", NULL);
+    return is_int(a[0]) ? a[0] : whole(vm, floor(a[0].as.f), at);
+}
+
+static Value f_ceil(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_num(a[0]), "number", NULL);
+    return is_int(a[0]) ? a[0] : whole(vm, ceil(a[0].as.f), at);
+}
+
+/* sqrt: a whole number that is a perfect square gives a whole number (sqrt(16) is 4) */
+static double big_log(Value x);
+
+static Value f_sqrt(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_num(a[0]), "number", NULL);
+    Value x = a[0];
+    bool negative = x.tag == V_FLOAT ? x.as.f < 0 : int_sign(x) < 0;
+    if (negative) {
+        rt_begin(vm, "sqrt_negative", at);
+        rt_param_cstr(vm, "fn", fn);
+        rt_param_val(vm, "x", x, false);
+        rt_throw(vm);
+    }
+    if (x.tag == V_INT) {
+        int64_t n = x.as.i;
+        int64_t r = (int64_t)sqrtl((long double)n);
+        while (r > 0 && r > n / r) r--;
+        while ((r + 1) <= n / (r + 1)) r++;
+        if (r * r == n) return v_int(r);
+    }
+    if (is_obj(x, O_BIG)) {                        /* Newton on whole numbers: exact when it's a square */
+        const BigInt *n = AS_BIG(x);
+        StrBuf dec;
+        sb_init(&dec);
+        bi_to_dec(n, &dec);
+        size_t digits = (dec.len + 1) / 2 + 1;     /* a guess above the root: 10^ceil(len/2) */
+        sb_free(&dec);
+        BigInt r, q, m, two, next;
+        bi_init(&r); bi_init(&q); bi_init(&m); bi_init(&two); bi_init(&next);
+        char *ten = malloc(digits + 2);
+        ten[0] = '1';
+        memset(ten + 1, '0', digits);
+        bool bad = false, ok = bi_from_dec(&r, ten, digits + 1, &bad) && bi_set_i64(&two, 2);
+        free(ten);
+        while (ok) {
+            ok = bi_divmod(&q, &m, n, &r) && bi_add(&next, &r, &q) && bi_divmod(&next, &m, &next, &two);
+            if (!ok || bi_cmp(&next, &r) >= 0) break;
+            ok = bi_copy(&r, &next);
+        }
+        bool exact = false;
+        if (ok) { ok = bi_mul(&q, &r, &r); exact = ok && bi_cmp(&q, n) == 0; }
+        Value res = v_nothing();
+        if (exact) { res = big_value(vm, &r); bi_init(&r); }
+        bi_free(&r); bi_free(&q); bi_free(&m); bi_free(&two); bi_free(&next);
+        if (!ok) vm_oom(vm);
+        if (exact) return res;
+        double f;
+        if (!num_to_double(x, &f)) return checked_float(vm, exp(0.5 * big_log(x)), at);   /* beyond a fraction */
+    }
+    double d;
+    if (!num_to_double(x, &d)) fail(vm, "number_too_big", at);
+    return v_float(sqrt(d));
+}
+
+static Value f_clamp(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    for (int i = 0; i < 3; i++) want(vm, at, fn, i + 1, a[i], is_num(a[i]), "number", NULL);
+    bool ok;
+    if (vm_order(a[1], a[2], &ok) > 0) {
+        rt_begin(vm, "clamp_order", at);
+        rt_param_cstr(vm, "fn", fn);
+        rt_param_val(vm, "lo", a[1], false);
+        rt_param_val(vm, "hi", a[2], false);
+        rt_throw(vm);
+    }
+    if (vm_order(a[0], a[1], &ok) < 0) return a[1];
+    if (vm_order(a[0], a[2], &ok) > 0) return a[2];
+    return a[0];
+}
+
+/* log(x) — natural; log(x, base). Whole powers of a whole base are exact: log(8, 2) is 3, not 2.9999… */
+static double big_log(Value x)
+{
+    double d;
+    if (num_to_double(x, &d)) return log(d);
+    StrBuf dec;                                     /* beyond a fraction: first digits and how many there are */
+    sb_init(&dec);
+    bi_to_dec(AS_BIG(x), &dec);
+    char m[24] = {0};
+    m[0] = dec.data[0];
+    m[1] = '.';
+    for (size_t i = 1; i < 17 && i < dec.len; i++) m[i + 1] = dec.data[i];
+    double r = log(strtod(m, NULL)) + (double)(dec.len - 1) * QUEEN_LN10;
+    sb_free(&dec);
+    return r;
+}
+
+static Value f_log(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    want(vm, at, fn, 1, a[0], is_num(a[0]), "number", NULL);
+    bool positive = a[0].tag == V_FLOAT ? a[0].as.f > 0 : int_sign(a[0]) > 0;
+    if (!positive) {
+        rt_begin(vm, "log_domain", at);
+        rt_param_cstr(vm, "fn", fn);
+        rt_param_val(vm, "x", a[0], false);
+        rt_throw(vm);
+    }
+    double lx = a[0].tag == V_FLOAT ? log(a[0].as.f) : big_log(a[0]);
+    if (argc == 1) return v_float(lx);
+    want(vm, at, fn, 2, a[1], is_num(a[1]), "number", NULL);
+    double b = a[1].tag == V_FLOAT ? a[1].as.f : 0;
+    bool bad_base = a[1].tag == V_FLOAT ? !(b > 0) || b == 1.0 : int_sign(a[1]) <= 0 || (a[1].tag == V_INT && a[1].as.i == 1);
+    if (bad_base) {
+        rt_begin(vm, "log_base", at);
+        rt_param_cstr(vm, "fn", fn);
+        rt_param_val(vm, "base", a[1], false);
+        rt_throw(vm);
+    }
+    if (a[0].tag == V_INT && a[1].tag == V_INT && a[1].as.i >= 2) {   /* exact powers stay exact */
+        int64_t x = a[0].as.i, base = a[1].as.i, p = 1, k = 0;
+        while (p < x && p <= INT64_MAX / base) { p *= base; k++; }
+        if (p == x) return v_int(k);
+    }
+    double lb = a[1].tag == V_FLOAT ? log(b) : big_log(a[1]);
+    return v_float(lx / lb);
+}
+
 /* module `files`: files.c */
 Value f_read(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 Value f_lines(VM *vm, Value *a, int argc, const Node *at, const char *fn);
@@ -1101,6 +1381,11 @@ const BuiltinDef WEATHERGIRL[] = {
     {"sort", f_sort, 1, 2, NULL}, {"reverse", f_reverse, 1, 1, NULL}, {"shuffle", f_shuffle, 1, 1, NULL},
     {"unique", f_unique, 1, 1, NULL}, {"insert", f_insert, 3, 3, NULL}, {"part", f_part, 3, 3, NULL},
     {"copy", f_copy, 1, 1, NULL},
+    {"abs", f_abs, 1, 1, NULL}, {"sign", f_sign, 1, 1, NULL}, {"sqrt", f_sqrt, 1, 1, NULL},
+    {"floor", f_floor, 1, 1, NULL}, {"ceil", f_ceil, 1, 1, NULL}, {"clamp", f_clamp, 3, 3, NULL},
+    {"log", f_log, 1, 2, NULL}, {"sin", f_sin, 1, 1, NULL}, {"cos", f_cos, 1, 1, NULL},
+    {"tan", f_tan, 1, 1, NULL}, {"angle", f_angle, 2, 2, NULL}, {"degrees", f_degrees, 1, 1, NULL},
+    {"in_degrees", f_in_degrees, 1, 1, NULL},
 };
 #define FIRST_1_1 "upper"     /* the first function of Weathergirl 1.1 in the table above */
 const int WEATHERGIRL_COUNT = (int)(sizeof WEATHERGIRL / sizeof WEATHERGIRL[0]);
@@ -1120,6 +1405,14 @@ static int level_count(void)
 void weathergirl_install(VM *vm, Scope *s, const char *module)
 {
     int count = level_count();
+    if (!module && count == WEATHERGIRL_COUNT) {              /* constants (1.1): pi */
+        scope_set(vm, s, sym_intern(vm, "pi", 2), v_float(QUEEN_PI));
+        for (size_t k = 0; k < maps_alias_count(); k++) {
+            const char *alias, *canon;
+            maps_alias_at(k, &alias, &canon);
+            if (!strcmp(canon, "pi")) scope_set(vm, s, sym_intern(vm, alias, strlen(alias)), v_float(QUEEN_PI));
+        }
+    }
     for (int i = 0; i < count; i++) {
         if (!same_module(WEATHERGIRL[i].module, module)) continue;
         Builtin *b = (Builtin *)vm_new_obj(vm, O_BUILTIN, sizeof(Builtin));

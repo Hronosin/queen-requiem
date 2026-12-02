@@ -374,6 +374,13 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
                 continue;
             }
 
+            /* --- ° after a value: degrees (Weathergirl 1.1) --- */
+            if (c == 0xB0) {
+                push(ctx, out, T_OP, str_cstr("°"), ln, col, slice(ctx, &L, i, i + 1), 1);
+                i++;
+                continue;
+            }
+
             /* --- operators and brackets --- */
             bool found = false;
             for (size_t o = 0; o < sizeof OPS / sizeof OPS[0]; o++) {

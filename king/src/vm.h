@@ -160,6 +160,8 @@ static inline bool is_dict(Value v) { return is_obj(v, O_DICT); }
 #define AS_TEXT(v) ((Text *)(v).as.o)
 #define AS_LIST(v) ((List *)(v).as.o)
 #define AS_DICT(v) ((Dict *)(v).as.o)
+#define QUEEN_PI 3.141592653589793238462643383279502884   /* C11 has no M_PI */
+#define QUEEN_LN10 2.302585092994045684017991454684364208
 #define AS_BIG(v) (&((BigObj *)(v).as.o)->b)
 
 /* ====================================================================== bytecode */
@@ -207,6 +209,7 @@ typedef enum {
     OP_FOR_NEXT,        /* sym sym2 target (sym2 = -1: one name) */
     OP_REPEAT_PREP,     /* node            [count] -> [counter] */
     OP_REPEAT_NEXT,     /* target */
+    OP_DEGREES,         /* node            [deg] -> [rad], with the sysadmin's note */
     OP_HALT,
     /* plans and rules (milestone 5) */
     OP_EXPR_POP,        /*                 [v] -> []           an expression statement: remembers v (move advice) */
@@ -454,6 +457,7 @@ bool vm_begin(VM *vm);
 /* calls a QUEEN value (function, method, class, builtin) from C — e.g. sort's key — and gives its result.
  * `args` must not point into the VM stack. An error flies out like any other. */
 Value vm_call(VM *vm, Value fn, const Value *args, int argc, const Node *at);
+Value wg_radians(VM *vm, Value deg, const Node *at);   /* degrees -> radians while running (weathergirl.c) */
 int vm_order(Value a, Value b, bool *ok);   /* <0, 0, >0 like `<` (§6.6); *ok false: they can't be compared */
 void vm_root(VM *vm, Value v);          /* keeps a value alive for Episode X while a builtin calls QUEEN code */
 void vm_unroot(VM *vm, size_t n);                            /* builtins, the main scope, signals; false on failure */

@@ -82,6 +82,21 @@ unique = unique
 insert = insert
 part = part
 copy = copy
+# Weathergirl 1.1: math (angles in radians; 90° is degrees)
+abs = abs
+sign = sign
+sqrt = sqrt
+floor = floor
+ceil = ceil
+clamp = clamp
+log = log
+sin = sin
+cos = cos
+tan = tan
+angle = angle
+degrees = degrees
+in_degrees = in_degrees
+pi = pi
 
 # --- module files (use files) ---
 read = read

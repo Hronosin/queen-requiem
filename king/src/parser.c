@@ -671,6 +671,11 @@ static Node *postfix(Parser *p)
             ix->n2 = expression(p);
             expect_close(p, "]");
             n = ix;
+        } else if (is_op(p, "°", 0)) {                  /* 90° — degrees, turned into radians */
+            Token *t = next(p);
+            Node *d = node(p, N_DEG, t);
+            d->n1 = n;
+            n = d;
         } else if (is_op(p, ".", 0)) {
             next(p);
             Token *name = peek(p, 0);

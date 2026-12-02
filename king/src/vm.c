@@ -1664,6 +1664,13 @@ static int run(VM *vm)
             ip++;
             break;
         }
+        case OP_DEGREES: {
+            const Node *at = NODE(p, *ip++);
+            f->ip = ip;
+            Value d = POP();
+            push(vm, wg_radians(vm, d, at));
+            break;
+        }
         case OP_HALT:
             return R_HALT;
         case OP_EXPR_POP:
