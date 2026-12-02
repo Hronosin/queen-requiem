@@ -187,6 +187,7 @@ static Node *tactic_statement(Parser *p);
 static Node *plan_statement(Parser *p);
 static Node *simple_statement(Parser *p);
 static Node *use_statement(Parser *p);
+static void c_block(Parser *p, Node *n, Token *kw);
 static Node *string_node(Parser *p, Token *tok);
 static NodeList expr_list(Parser *p);
 
@@ -293,6 +294,7 @@ static Node *statement(Parser *p)
             n->s1 = name->value;
         } else if (str_eq(v, "use_file") || str_eq(v, "use_module") || str_eq(v, "use_library")) {
             n = use_statement(p);
+            if (n->cval == USE_LIBRARY) return n;                 /* its block ended the statement */
         } else {
             n = simple_statement(p);
         }
@@ -341,7 +343,202 @@ static Node *use_statement(Parser *p)
         n->s2 = expect_name(p, "named_needs_name", "kw", nt->raw)->value;
         n->has_s2 = true;
     }
+    if (n->cval == USE_LIBRARY) c_block(p, n, tok);
     return n;
+}
+
+/* ---------- the C block of `as library use`: prototypes as in a C header (D-055) ---------- */
+
+static bool word_is(Str w, const char *const *list, size_t n)
+{
+    for (size_t i = 0; i < n; i++) if (str_eq(w, list[i])) return true;
+    return false;
+}
+
+static const char *const C_QUALS[] = {"const", "volatile", "restrict", "__restrict", "__restrict__", "extern",
+                                      "static", "inline"};
+static const struct { const char *name; int base; } C_TYPEDEFS[] = {
+    {"int8_t", CT_SCHAR}, {"uint8_t", CT_UCHAR}, {"int16_t", CT_SHORT}, {"uint16_t", CT_USHORT},
+    {"int32_t", CT_INT}, {"uint32_t", CT_UINT}, {"int64_t", CT_LLONG}, {"uint64_t", CT_ULLONG},
+    {"size_t", CT_ULONG}, {"ssize_t", CT_LONG}, {"ptrdiff_t", CT_LONG}, {"intptr_t", CT_LONG},
+    {"uintptr_t", CT_ULONG}, {"intmax_t", CT_LLONG}, {"uintmax_t", CT_ULLONG}, {"off_t", CT_LONG},
+    {"time_t", CT_LONG}, {"wchar_t", CT_INT}, {"char16_t", CT_USHORT}, {"char32_t", CT_UINT},
+    {"bool", CT_BOOL}, {"_Bool", CT_BOOL},
+};
+
+/* a C type: words, then stars. The name after it (of a function or a parameter) is left for the caller. */
+static int c_type(Parser *p, StrBuf *spelled)
+{
+    enum { K_VOID, K_CHAR, K_SHORT, K_INT, K_LONG, K_FLOAT, K_DOUBLE, K_SIGNED, K_UNSIGNED, K_N };
+    static const char *const SPEC[K_N] = {"void", "char", "short", "int", "long", "float", "double", "signed",
+                                          "unsigned"};
+    int count[K_N] = {0};
+    bool specs = false;
+    int named = -1;                                   /* a typedef or struct name instead of the words */
+    Token *named_tok = NULL, *first = peek(p, 0);
+    for (;;) {
+        Token *t = peek(p, 0);
+        if (t->kind != T_NAME) break;
+        Str w = t->raw;
+        if (word_is(w, C_QUALS, sizeof C_QUALS / sizeof C_QUALS[0])) {
+            if (str_eq(w, "const")) sb_append_cstr(spelled, "const ");
+            next(p);
+            continue;
+        }
+        int k = 0;
+        while (k < K_N && !str_eq(w, SPEC[k])) k++;
+        if (k < K_N) {
+            if (named >= 0) break;
+            count[k]++;
+            specs = true;
+        } else {
+            if (specs || named >= 0) break;          /* the name of the function or parameter */
+            named_tok = t;
+            if (str_eq(w, "struct") || str_eq(w, "union") || str_eq(w, "enum")) {
+                named = str_eq(w, "enum") ? CT_INT : CT_OTHER;     /* an enum is an int */
+                sb_append(spelled, w.s, w.n);
+                sb_append_char(spelled, ' ');
+                next(p);
+                t = peek(p, 0);
+                if (t->kind != T_NAME) break;
+                w = t->raw;
+            } else {
+                named = CT_OTHER;
+                for (size_t i = 0; i < sizeof C_TYPEDEFS / sizeof C_TYPEDEFS[0]; i++)
+                    if (str_eq(w, C_TYPEDEFS[i].name)) named = C_TYPEDEFS[i].base;
+            }
+        }
+        sb_append(spelled, w.s, w.n);
+        sb_append_char(spelled, ' ');
+        next(p);
+    }
+    if (!specs && named < 0) {
+        param(p, "got", first->raw);
+        fail(p, "c_type_missing", first);
+    }
+    int base = named;
+    if (base < 0) {
+        bool u = count[K_UNSIGNED] > 0;
+        if (count[K_VOID]) base = CT_VOID;
+        else if (count[K_FLOAT]) base = CT_FLOAT;
+        else if (count[K_DOUBLE]) {
+            if (count[K_LONG]) { param(p, "type", (Str){"long double", 11}); fail(p, "c_type_unsupported", first); }
+            base = CT_DOUBLE;
+        } else if (count[K_CHAR]) base = u ? CT_UCHAR : count[K_SIGNED] ? CT_SCHAR : CT_CHAR;
+        else if (count[K_SHORT]) base = u ? CT_USHORT : CT_SHORT;
+        else if (count[K_LONG] >= 2) base = u ? CT_ULLONG : CT_LLONG;
+        else if (count[K_LONG]) base = u ? CT_ULONG : CT_LONG;
+        else base = u ? CT_UINT : CT_INT;
+    }
+    int stars = 0;
+    while (is_op(p, "*", 0) || is_op(p, "**", 0)) {
+        stars += is_op(p, "**", 0) ? 2 : 1;
+        sb_append_cstr(spelled, is_op(p, "**", 0) ? "**" : "*");
+        next(p);
+        while (peek(p, 0)->kind == T_NAME && word_is(peek(p, 0)->raw, C_QUALS, sizeof C_QUALS / sizeof C_QUALS[0]))
+            next(p);                                  /* char *const p */
+    }
+    while (spelled->len && spelled->data[spelled->len - 1] == ' ') spelled->len--;
+    if (base == CT_OTHER && stars == 0 && named_tok && is_op(p, "(", 0)) {   /* cos(double x): no result type */
+        param(p, "got", named_tok->raw);
+        fail(p, "c_type_missing", named_tok);
+    }
+    if (base == CT_OTHER && stars == 0) {             /* a struct by value, or a typedef C keeps to itself */
+        Token *t = named_tok ? named_tok : first;
+        param(p, "type", (Str){spelled->data, spelled->len});
+        fail(p, "c_type_unknown", t);
+    }
+    return CT_MAKE(base, stars);
+}
+
+static Str spelled_str(Parser *p, StrBuf *b)
+{
+    Str r = str_dup(p->ctx->arena, b->data ? b->data : "", b->len);
+    sb_free(b);
+    return r;
+}
+
+/* double frexp(double x, int *exp);  — one line, the ; at the end is optional */
+static Node *c_decl(Parser *p)
+{
+    Token *first = peek(p, 0);
+    Node *d = node(p, N_CDECL, first);
+    StrBuf sp;
+    sb_init(&sp);
+    d->cval = c_type(p, &sp);
+    d->s2 = spelled_str(p, &sp);
+    Token *name = peek(p, 0);
+    if (name->kind != T_NAME && name->kind != T_KW) { param(p, "got", name->raw); fail(p, "c_needs_name", name); }
+    next(p);
+    d->s1 = name->raw;
+    if (!is_op(p, "(", 0)) { param(p, "name", d->s1); fail(p, "c_needs_parens", peek(p, 0)); }
+    next(p);
+    d->l1.present = true;
+    int ints = 0, floats = 0;
+    if (peek(p, 0)->kind == T_NAME && str_eq(peek(p, 0)->raw, "void") && is_op(p, ")", 1)) next(p);
+    else if (!is_op(p, ")", 0)) for (;;) {
+        Token *pt = peek(p, 0);
+        if (is_op(p, "...", 0)) { param(p, "name", d->s1); fail(p, "c_varargs", pt); }
+        Node *pn = node(p, N_CPARAM, pt);
+        StrBuf ps;
+        sb_init(&ps);
+        pn->cval = c_type(p, &ps);
+        if (is_op(p, "(", 0)) { param(p, "name", d->s1); fail(p, "c_callback", pt); }
+        Token *pname = peek(p, 0);
+        if (pname->kind == T_NAME || pname->kind == T_KW) { pn->s1 = pname->raw; next(p); }
+        else pn->s1 = (Str){"", 0};
+        while (is_op(p, "[", 0)) {                    /* int a[] is int *a */
+            while (!is_op(p, "]", 0) && peek(p, 0)->kind != T_EOF) next(p);
+            next(p);
+            pn->cval += CT_MAKE(0, 1);
+            sb_append_cstr(&ps, "*");
+        }
+        pn->s2 = spelled_str(p, &ps);
+        pn->length = (int)pn->s2.n;
+        if (pn->cval == CT_MAKE(CT_VOID, 0)) { param(p, "name", d->s1); fail(p, "c_void_param", pt); }
+        if (CT_STARS(pn->cval) == 0 && (CT_BASE(pn->cval) == CT_FLOAT || CT_BASE(pn->cval) == CT_DOUBLE)) floats++;
+        else ints++;
+        list_push(p, &d->l1, pn);
+        if (!is_op(p, ",", 0)) break;
+        next(p);
+        if (is_op(p, ")", 0)) { param(p, "got", peek(p, 0)->raw); fail(p, "c_type_missing", peek(p, 0)); }
+    }
+    if (!is_op(p, ")", 0)) { param(p, "got", peek(p, 0)->raw); fail(p, "c_needs_close", peek(p, 0)); }
+    next(p);
+    if (is_op(p, ";", 0)) next(p);
+    if (ints > C_MAX_INTS || floats > C_MAX_FLOATS) {
+        param(p, "name", d->s1);
+        err_param_int(p->ctx, "ints", ints);
+        err_param_int(p->ctx, "floats", floats);
+        fail(p, "c_too_many_args", name);
+    }
+    end_statement(p);
+    return d;
+}
+
+static void c_block(Parser *p, Node *n, Token *kw)
+{
+    if (!is_op(p, ":", 0)) { param(p, "name", n->s1); fail(p, "library_needs_block", peek(p, 0)); }
+    next(p);
+    if (peek(p, 0)->kind != T_NEWLINE) { param(p, "name", n->s1); fail(p, "library_needs_block", peek(p, 0)); }
+    next(p);
+    if (peek(p, 0)->kind != T_INDENT) { param(p, "name", n->s1); fail(p, "library_needs_block", peek(p, 0)); }
+    next(p);
+    (void)kw;
+    n->l1.present = true;
+    while (peek(p, 0)->kind != T_DEDENT && peek(p, 0)->kind != T_EOF) {
+        if (peek(p, 0)->kind == T_NEWLINE) { next(p); continue; }
+        if (peek(p, 0)->kind == T_INDENT) fail(p, "unexpected_indent", peek(p, 0));
+        Node *d = c_decl(p);
+        for (size_t i = 0; i < n->l1.len; i++)
+            if (n->l1.data[i]->s1.n == d->s1.n && !memcmp(n->l1.data[i]->s1.s, d->s1.s, d->s1.n)) {
+                param(p, "name", d->s1);
+                err_param_int(p->ctx, "first", n->l1.data[i]->line);
+                raise_error(p->ctx, "c_twice", d->line, d->col, (int)d->s2.n);
+            }
+        list_push(p, &n->l1, d);
+    }
+    if (peek(p, 0)->kind == T_DEDENT) next(p);
 }
 
 static Node *if_statement(Parser *p)

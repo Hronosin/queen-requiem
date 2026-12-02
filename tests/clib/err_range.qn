@@ -1,0 +1,3 @@
+as library use "libc.so.6" named c:
+    int abs(int n);
+say c.abs(3000000000)

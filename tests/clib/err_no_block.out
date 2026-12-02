@@ -1,0 +1,8 @@
+💀 Error — err_no_block.qn, line 1
+  1 │ as library use "libc.so.6"
+                                ^
+  Under 'libc.so.6' come the C functions the program will call — one prototype a line, in a block, like in a C header.
+  💡 Like this:
+       as library use "libm.so.6" named m:
+           double cos(double x);
+[exit 1]

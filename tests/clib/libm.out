@@ -1,0 +1,14 @@
+1
+1024
+1.4142135381698608
+0.5
+4
+0.75
+3
+3
+1
+<library libm.so.6>
+<function double pow(double x, double y) — C, libm.so.6>
+🔍 inspect: <library libm.so.6>
+   C library libm.so.6 — its functions: cos, pow, sqrtf, frexp, modf, lround
+[exit 0]

@@ -51,7 +51,8 @@ bool is_name_text(const char *s, size_t n)
     const char *canon[2];
     int nc;
     unsigned langs;
-    if (ok && maps_phrase(sb_cstr(&low), low.len, canon, &nc, &langs)) ok = false;    /* a keyword */
+    if (ok && maps_phrase(sb_cstr(&low), low.len, canon, &nc, &langs) && strcmp(canon[0], "named"))
+        ok = false;                                                                   /* a keyword */
     sb_free(&low);
     return ok;
 }
@@ -90,7 +91,7 @@ static Str encode_cps(FrontCtx *ctx, const uint32_t *cps, size_t n)
 
 static void push(FrontCtx *ctx, TokenList *out, TokKind kind, Str value, int line, int col, Str raw, int raw_chars)
 {
-    Token t = {kind, value, false, line, col, raw, raw_chars};
+    Token t = {kind, value, false, line, col, raw, raw_chars, false};
     AVEC_PUSH(ctx->arena, *out, t);
 }
 
@@ -201,6 +202,9 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
     int ln = 0;
     int max_phrase = maps_max_phrase();
     Block block = {0};
+    int cblock = -1;              /* inside the C block of `as library use …:` — its line's indent, else -1 */
+    size_t line_tok = 0;          /* the first token of the current line */
+    int line_width = 0;
 
     while (pos <= srclen) {
         size_t eol = pos;
@@ -257,6 +261,9 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
                     raise_error(ctx, "bad_dedent", ln, 1, ws > 1 ? (int)ws : 1);
             }
             i = ws;
+            if (cblock >= 0 && width <= cblock) cblock = -1;
+            line_tok = out->len;
+            line_width = width;
         }
 
         while (i < n) {
@@ -379,7 +386,14 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
                     const char *canon[2];
                     int nc;
                     unsigned langs;
-                    if (maps_phrase(sb_cstr(&key), key.len, canon, &nc, &langs)) {
+                    bool found = maps_phrase(sb_cstr(&key), key.len, canon, &nc, &langs);
+                    if (found && nc == 1 && !strcmp(canon[0], "named")              /* a keyword only right */
+                        && !(out->len == line_tok + 2 && out->data[line_tok].kind == T_KW   /* after what */
+                             && (str_eq(out->data[line_tok].value, "use_file")              /* as … use */
+                                 || str_eq(out->data[line_tok].value, "use_module")         /* brings in */
+                                 || str_eq(out->data[line_tok].value, "use_library"))))
+                        found = false;                       /* elsewhere `named` stays a name, as in 1.0 */
+                    if (found) {
                         size_t s = ws_[0], e = we_[size - 1];
                         Str raw = slice(ctx, &L, s, e);
                         for (int q = 0; q < nc; q++)
@@ -403,6 +417,15 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
             if (c == 0xB0 && !g_level_1_0) {
                 push(ctx, out, T_OP, str_cstr("°"), ln, col, slice(ctx, &L, i, i + 1), 1);
                 i++;
+                continue;
+            }
+
+            /* --- C prototypes under `as library use …:` may end with ; and mention ... (D-055) --- */
+            if (cblock >= 0 && (c == ';' || starts_with(&L, i, "..."))) {
+                size_t olen = c == ';' ? 1 : 3;
+                Str s = str_cstr(c == ';' ? ";" : "...");
+                push(ctx, out, T_OP, s, ln, col, s, (int)olen);
+                i += olen;
                 continue;
             }
 
@@ -443,7 +466,14 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
             }
         }
 
-        if (brackets.len == 0) push(ctx, out, T_NEWLINE, (Str){"", 0}, ln, (int)n + 1, (Str){"", 0}, 0);
+        if (brackets.len == 0) {
+            if (cblock >= 0)
+                for (size_t k = line_tok; k < out->len; k++) out->data[k].c_code = true;
+            if (out->len > line_tok + 1 && out->data[line_tok].kind == T_KW && str_eq(out->data[line_tok].value, "use_library")
+                && out->data[out->len - 1].kind == T_OP && str_eq(out->data[out->len - 1].value, ":"))
+                cblock = line_width;                         /* the lines under it are C */
+            push(ctx, out, T_NEWLINE, (Str){"", 0}, ln, (int)n + 1, (Str){"", 0}, 0);
+        }
         pos = eol + 1;
     }
 

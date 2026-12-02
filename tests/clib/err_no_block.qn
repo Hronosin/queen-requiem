@@ -1,0 +1,2 @@
+as library use "libc.so.6"
+say 1

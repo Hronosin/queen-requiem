@@ -128,6 +128,7 @@ typedef struct {
     int line, col;      /* col counts characters, 1-based */
     Str raw;            /* as written in the source */
     int raw_chars;      /* length of raw in characters */
+    bool c_code;        /* a C prototype under `as library use …:` — C's words, never translated */
 } Token;
 
 typedef struct {
@@ -152,7 +153,8 @@ typedef enum {
     N_LET, N_ASSIGN, N_EXPRSTMT, N_IF, N_WHILE, N_FOR, N_REPEAT, N_FUNC, N_RETURN, N_BREAK, N_CONTINUE,
     N_SAY, N_INSPECT, N_USE, N_PLAN, N_MOVE, N_RESIGN, N_NEED, N_WHEN, N_TACTIC, N_SWITCH, N_CLASS, N_FIELD,
     N_NUM, N_STR, N_INTERP, N_NAME, N_CONST, N_LIST, N_DICT, N_BIN, N_LOGIC, N_NOT, N_NEG, N_IN, N_IS,
-    N_INDEX, N_ATTR, N_CALL, N_ASK, N_SELF, N_SUPER, N_DEG, N_POINTER, N_DEREF, N_KIND_COUNT
+    N_INDEX, N_ATTR, N_CALL, N_ASK, N_SELF, N_SUPER, N_DEG, N_POINTER, N_DEREF,
+    N_CDECL, N_CPARAM, N_KIND_COUNT
 } NodeKind;
 
 typedef struct Node Node;
@@ -181,6 +183,16 @@ NodeList parse_program(FrontCtx *ctx, TokenList *toks);
 
 /* N_USE: cval says which kind (`use files` is USE_PLAIN) */
 enum { USE_PLAIN, USE_FILE, USE_MODULE, USE_LIBRARY };
+
+/* C types in the block of `as library use` (D-055). N_USE(library).l1 holds N_CDECL: s1 the function's name,
+ * cval its result type, s2 that type as written, l1 the N_CPARAMs (cval type, s1 name or "", s2 as written). */
+enum { CT_VOID, CT_BOOL, CT_CHAR, CT_SCHAR, CT_UCHAR, CT_SHORT, CT_USHORT, CT_INT, CT_UINT, CT_LONG, CT_ULONG,
+       CT_LLONG, CT_ULLONG, CT_FLOAT, CT_DOUBLE, CT_OTHER };   /* CT_OTHER: FILE, struct x… — only behind a * */
+#define CT_BASE(t) ((t) & 0xFF)
+#define CT_STARS(t) ((t) >> 8)
+#define CT_MAKE(base, stars) ((base) | ((stars) << 8))
+#define C_MAX_INTS 6                    /* whole numbers and pointers: registers rdi…r9 / x0…x5 */
+#define C_MAX_FLOATS 8                  /* fractions: xmm0…7 / v0…7 */
 
 /* The canonical text form of a program (astdump.py). */
 void dump_program(StrBuf *out, const NodeList *body);

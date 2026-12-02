@@ -1,0 +1,9 @@
+💀 Error — err_not_finite.qn, line 3
+  3 │ say m.log(0)
+               ^
+  log gave back -∞: QUEEN's numbers are always finite.
+  💡 Check what the function was given: C says so when the math has no finite answer.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     m = <library libm.so.6>
+[exit 1]

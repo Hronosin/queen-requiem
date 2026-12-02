@@ -1,0 +1,3 @@
+as library use "libm.so.6" named m:
+    double log(double x);
+say m.log(0)

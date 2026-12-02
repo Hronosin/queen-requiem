@@ -789,11 +789,7 @@ static void use_file(VM *vm, const Node *at);
 static void do_use(VM *vm, const Node *at)
 {
     if (at->cval == USE_FILE) { use_file(vm, at); return; }
-    if (at->cval == USE_LIBRARY) {
-        rt_begin(vm, "library_not_ready", at);
-        rt_param(vm, "name", at->s1.s, at->s1.n);
-        rt_throw(vm);
-    }
+    if (at->cval == USE_LIBRARY) { clib_use(vm, at); return; }
     /* node.name.lower(), then the module table */
     StrBuf low;
     sb_init(&low);
@@ -841,9 +837,9 @@ static Var *module_var(VM *vm, Module *m, const Node *at)
 {
     Var *v = scope_get_local(m->scope, sym_intern(vm, at->s1.s, at->s1.n));
     if (v) return v;
-    rt_begin(vm, "file_no_name", at);
+    rt_begin(vm, m->lib ? "library_no_name" : "file_no_name", at);
     rt_param(vm, "name", at->s1.s, at->s1.n);
-    rt_param_cstr(vm, "path", vm->files.data[m->file].name);
+    rt_param_cstr(vm, "path", m->lib ? sym_name(vm, m->lib_sym) : vm->files.data[m->file].name);
     rt_hints(vm);
     Str *cands = malloc((m->scope->n ? m->scope->n : 1) * sizeof(Str));
     if (cands) {
@@ -858,7 +854,7 @@ static Var *module_var(VM *vm, Module *m, const Node *at)
         }
         free(cands);
     }
-    rt_hint(vm, "file_no_name");
+    rt_hint(vm, m->lib ? "library_no_name" : "file_no_name");
     rt_throw(vm);
 }
 
@@ -2370,6 +2366,7 @@ Value vm_call(VM *vm, Value fn, const Value *args, int argc, const Node *at)
         for (int i = 0; i < argc && i < 8; i++) copy[i] = args[i];
         return b->fn(vm, copy, argc, at, name);
     }
+    if (is_obj(fn, O_CFUNC)) return clib_call(vm, (CFunc *)fn.as.o, args, argc, at);
     push(vm, fn);
     for (int i = 0; i < argc; i++) push(vm, args[i]);
     call_value(vm, argc, at);
@@ -2466,6 +2463,12 @@ static void call_value(VM *vm, int argc, const Node *at)
         vm->oom_node = at;                           /* MemoryError in a builtin: reported at the call (D-034) */
         Value r = b->fn(vm, &vm->stack[base + 1], argc, at, fn);
         vm->oom_node = saved;
+        vm->sp = base;
+        push(vm, r);
+        return;
+    }
+    if (is_obj(fv, O_CFUNC)) {                       /* a function of a C library (D-055) */
+        Value r = clib_call(vm, (CFunc *)fv.as.o, &vm->stack[base + 1], argc, at);
         vm->sp = base;
         push(vm, r);
         return;

@@ -1,0 +1,25 @@
+// a C library: prototypes straight from the header, the ; at the end is optional
+as library use "libm.so.6" named m:
+    double cos(double x);
+    double pow(double x, double y);
+    float sqrtf(float x)
+    double frexp(double x, int *exp);      /* C writes the exponent through the pointer */
+    double modf(double x, double *iptr);
+    long lround(double x);
+
+say m.cos(0)
+say m.pow(2, 10)
+say m.sqrtf(2)                           # a float: fewer digits than a double
+let e = 0
+say m.frexp(8, pointer to e)
+say e
+let whole = 0
+say m.modf(3.75, pointer to whole)
+say whole
+say m.lround(2.5)
+
+let c = pointer to m.cos                 # calling a pointer calls the C function
+say c(0)
+say m
+say m.pow
+inspect m

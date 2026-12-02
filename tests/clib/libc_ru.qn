@@ -1,0 +1,7 @@
+как библиотеку используй "libc.so.6" под именем си:
+    size_t strlen(const char *s);
+    int abs(int n);
+
+скажи си.strlen("привет")
+скажи си.abs(-7)
+скажи си

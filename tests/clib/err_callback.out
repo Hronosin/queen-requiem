@@ -1,0 +1,6 @@
+💀 Error — err_callback.qn, line 2
+  2 │     void qsort(void *base, size_t n, size_t size, int (*compare)(const void *, const void *));
+                                                        ^^^
+  A function as a parameter of qsort: C calling back into QUEEN isn't possible yet.
+  💡 That comes later. For now call functions that only take values.
+[exit 1]

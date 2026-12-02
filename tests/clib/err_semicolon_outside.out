@@ -1,0 +1,6 @@
+💀 Error — err_semicolon_outside.qn, line 2
+  2 │ let x = 1;
+               ^
+  Unknown character ';'. It means nothing to me in code.
+  💡 If it's meant as text, put it in quotes: "..."
+[exit 1]

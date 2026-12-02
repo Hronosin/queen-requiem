@@ -16,7 +16,7 @@ The anti–Gold Experience Requiem: you **always** reach the truth of why you di
 
 | Name | What it is | Status |
 |---|---|---|
-| **Queen Requiem** | the language | **v1.1** 👑 |
+| **Queen Requiem** | the language | **v1.2** 👑 |
 | **KING** | the engine that runs your code | **v1**: bytecode VM in C ✅ — the `queen` command |
 | **QR Prototype** | KING v0, the Python tree-walker that designed the language | 🫡 retired with honours, [prototype/](prototype/README.md) |
 | **Weathergirl** | the standard library | 1.1: core ✅ (text, sequences, math, time), `files` ✅, `window`/`sound` later |
@@ -171,10 +171,33 @@ save("save.json", game)                      # readable JSON, next to your .qn f
 Also `read`, `lines`, `write`, `append`, `exists`, `delete`. Relative paths start at the folder of your
 program, wherever you launch it from. See `examples/12_save_game.qn` (run it a few times).
 
+## Several files, pointers and C (1.2)
+
+```
+as file use "enemies.qn"                 # another .qn file: enemies.spawn("orc"), enemies.count
+as file use "enemies.qn" named foes      # the same file under another name (it runs once)
+
+let hp = 10
+let p = pointer to hp                    # one kind of pointer, no references
+*p -= 3                                  # or p.value -= 3; hp is 7 now
+let spawn = pointer to enemies.spawn     # calling a pointer calls what it points at
+spawn("goblin")
+
+as library use "libm.so.6" named m:      # a C library: prototypes straight from the header
+    double cos(double x);
+    double frexp(double x, int *exp);
+let e = 0
+say m.cos(0), m.frexp(8, pointer to e), e    # 1 0.5 4 — C wrote into e
+```
+
+Nothing is downloaded behind your back: a file or library is there (by hand or fetched), or it's an
+explained error. If C crashes, QUEEN says which function, from which library, on which line — and stops.
+Details: spec [§8.18](docs/spec.en.md#818-pointers-since-12), [§8.19](docs/spec.en.md#819-bringing-files-in-as-file-use-since-12), [§15](docs/spec.en.md#15-c-libraries-since-12).
+
 ## Tests
 
 ```bash
-./queen test                 # 👑 222/222 passed
+./queen test                 # 👑 277/277 passed
 ./queen test tests/plans     # one folder (or one file)
 make test                    # everything: also sanitizers and the differential tests (needs Python 3)
 ```
@@ -226,6 +249,6 @@ Show the same program in another language:
 7. ~~KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test~~ 👑 **v1.0** — [how](king/README.md) · ~~comments `//`, `/* */`~~ ✅
 8. `use window` — graphics via raylib, mini-games (on the C engine)
 9. Goals (`find … where …`), range promises (`let hp: 0..100`, D-031)
-10. Manual memory with a watching allocator (D-017), a bridge to C libraries
+10. ~~Several files (`as file use`), pointers, C libraries (`as library use`)~~ 👑 **v1.2** · manual memory with a watching allocator (D-017)
 11. QRDK — the Queen Requiem Development Kit (D-037), with `.qro` build orders
 12. BRAIN — JIT. Someday. The Queen is patient.

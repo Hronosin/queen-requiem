@@ -460,6 +460,7 @@ static void blacken(VM *vm, Obj *o)
         break;
     }
     case O_MODULE: gray(vm, &((Module *)o)->scope->h); break;
+    case O_CFUNC: break;                         /* its prototype lives with its file's tree */
     case O_POINTER: {
         Pointer *p = (Pointer *)o;
         if (p->scope) gray(vm, &p->scope->h);
@@ -496,6 +497,7 @@ static size_t obj_size(Obj *o)
     case O_BOUND: return sizeof(Bound);
     case O_POINTER: return sizeof(Pointer);
     case O_MODULE: return sizeof(Module);
+    case O_CFUNC: return sizeof(CFunc);
     }
     return 0;
 }

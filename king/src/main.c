@@ -17,7 +17,7 @@
 #ifndef PATH_MAX
 #define PATH_MAX 4096
 #endif
-#define QUEEN_VERSION "1.1.0"   /* the language version (the prototype stays at 1.0.0) */
+#define QUEEN_VERSION "1.2.0"   /* the language version (the prototype stays at 1.0.0) */
 
 
 /* Under AddressSanitizer a huge malloc must fail like it does in a normal build (QUEEN reports
@@ -188,6 +188,9 @@ static void own_names(const Node *n, Names *out)
     case N_USE:                                     /* as file use "x.qn" named NAME */
         if (n->has_s2) VEC_PUSH(*out, n->s2);
         break;
+    case N_CDECL:                                   /* a C function's name: m.cos stays m.cos */
+        VEC_PUSH(*out, n->s1);
+        break;
     default: break;
     }
     for (size_t i = 0; i < n->params.len; i++) VEC_PUSH(*out, n->params.data[i]);
@@ -251,7 +254,7 @@ static int show(const char *path, const char *to)
                 t += (size_t)nc - 1;
             } else if (tk->kind == T_NAME) {
                 const char *c = maps_alias_canon(tk->value.s, tk->value.n);
-                if (!c || is_own(&own, tk->value)) continue;
+                if (!c || is_own(&own, tk->value) || tk->c_code) continue;
                 canon[nc++] = c;
             } else continue;
             size_t pos = starts[tk->line - 1];

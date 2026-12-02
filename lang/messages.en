@@ -153,7 +153,6 @@ use_needs_text = After '{kw}' comes the name of the file, in quotes.
 use_text_plain = The name of a file is plain text — nothing in {{…}} inside it.
 use_module_named = A module gets no name of its own: its functions simply join the file that uses it.
 named_needs_name = After '{kw}' comes the name the file will go by.
-library_not_ready = C libraries ('{name}') aren't in this build yet — they arrive later in 1.2.
 use_file_missing = There's no file '{path}'.
 use_file_folder = '{path}' is a folder, not a file.
 use_file_not_utf8 = The file '{path}' isn't UTF-8 text.
@@ -162,6 +161,35 @@ use_circular = These files use each other in a circle: {circle}.
 use_file_failed = The file '{path}' already broke the first time it ran, and files run only once.
 file_no_name = The file {path} has no '{name}'.
 pointer_loop = This pointer leads back to itself: there's nothing at its end to call.
+# C libraries (1.2, D-055)
+library_needs_block = Under '{name}' come the C functions the program will call — one prototype a line, in a block, like in a C header.
+c_type_missing = A C type is needed here (like int, double, const char *), not '{got}'.
+c_type_unsupported = QUEEN can't hand C a {type} yet.
+c_type_unknown = I don't know what {type} is in C. Behind a * it would be fine (a pointer to one), but by value I'd have to know its size and insides.
+c_needs_name = The function's name comes after its type, not '{got}'.
+c_needs_parens = After {name} come its parameters in ( ).
+c_needs_close = Expected ',' or ')' between the parameters, not '{got}'.
+c_varargs = {name} takes "...", any number of values: QUEEN can't call such functions.
+c_callback = A function as a parameter of {name}: C calling back into QUEEN isn't possible yet.
+c_void_param = A parameter of {name} can't be just void (void * — a pointer — can).
+c_too_many_args = {name} takes {ints} whole numbers or pointers and {floats} fractions: QUEEN can pass at most 6 and 8.
+c_twice = {name} is already declared on line {first}.
+library_platform = C libraries ('{name}') can be called only on 64-bit x86 and ARM with Linux, BSD or macOS.
+library_not_there = There's no library '{name}'.
+library_missing = The library '{name}' can't be loaded. {why}
+c_no_function = The library {lib} has no function {name}.
+library_no_name = The library {path} has no '{name}' — only what its block declares.
+c_arg_bool = Value {pos} of {fn} ({param}) must be true or false, not {got}.
+c_arg_number = Value {pos} of {fn} ({param}) must be a number, not {got}.
+c_arg_float_range = Value {pos} of {fn} ({param}) is too big for it.
+c_arg_whole = Value {pos} of {fn} ({param}) must be a whole number, not {got}.
+c_arg_range = Value {pos} of {fn} ({param}) must be a whole number from {min} to {max}, not {v}.
+c_arg_text = Value {pos} of {fn} ({param}) must be text (or nothing), not {got}.
+c_arg_out = Value {pos} of {fn} ({param}) must be a pointer at a variable (pointer to x), a pointer from C, or nothing — not {got}.
+c_arg_pointer = Value {pos} of {fn} ({param}) must be a pointer that came from C, or nothing — not {got}.
+c_text_nul = Value {pos} of {fn} ({param}) is text with a zero character inside: C would think it ends there.
+c_not_finite = {fn} gave back {v}: QUEEN's numbers are always finite.
+c_crashed = The C function {fn} from {lib} crashed the program ({signal}).
 
 [hint]
 pointer_needs_place = Like pointer to score, pointer to party[0] or pointer to hero.hp.
@@ -249,12 +277,30 @@ use_circular = Move what both of them need into a third file, and let each of th
 use_file_failed = Fix the mistake that was reported the first time.
 file_no_name = A file's names are the ones it makes at its top level: {LET}, {FUNC}, class.
 pointer_loop = Point it at a function itself, not at a pointer that leads back here.
+library_needs_block = Like this:\n       {USE_LIBRARY} "libm.so.6" {NAMED} m:\n           double cos(double x);
+c_type_missing = Copy the line from the library's header: double cos(double x);
+c_type_unknown = Look up its typedef in the header and write the type it stands for (e.g. unsigned int for GLuint). Structs by value come with Redo.
+c_varargs = Call a fixed version instead, if the library has one (vprintf-like ones take a pointer).
+c_callback = That comes later. For now call functions that only take values.
+c_too_many_args = Split the call in C, or wait for Redo files.
+library_bad_name = Give it a name: {USE_LIBRARY} "{path}" {NAMED} something:
+library_not_there = Put the library there (by hand or by fetching it), or fix the path. A path starts at the folder of the file that brings it in.
+library_missing_name = A library of the system is found by its name: install it (the system's package manager), or write a path to your own copy ("./libs/…").
+library_broken = Check that it's a library built for this system (64-bit, the same OS).
+c_no_function = Check the name against the header — C names are exact, capital letters too.
+library_no_name = Add its prototype to the block under the {USE_LIBRARY} line.
+c_arg_out = pointer to x lets C write into x: C writes, x changes.
+c_arg_pointer = Pointers into C memory come back from C functions: keep what they give you.
+c_text_nul = Cut it at the zero character, or hand C the bytes some other way.
+c_not_finite = Check what the function was given: C says so when the math has no finite answer.
+c_crashed = QUEEN can't look inside C. Check the prototype against the library's header, and what was passed in: nothing where C wants a pointer, or a wrong type in the block, is the usual cause. The program stops: memory C touched can't be trusted.
 
 [note]
 degrees_cost = Turned degrees into radians while running: a couple of CPU cycles, and an old sysadmin from the 70s is furious. Radians are free — and a number written with ° (like 90°) is turned once, before the program runs.
 move_false_ignored = This line gave {F}, but the move went on: {F} by itself doesn't fail a move. To make it fail, put '{NEED}' in front of it.
 move_unknown_name = Move {n} of plan '{plan}' failed because there's no '{name}'. If that's a typo, the move never had a chance.
 deep_inheritance = Class {cls} inherits {depth} levels deep ({chain}). Allowed, but painful to read. Consider putting what you need into a field (composition) instead of another parent.
+system_library_path = {name} is a library of the system: it lives next to the system and is found by its name — as library use "{name}" — not by a path that only works on this machine.
 
 [ui]
 pointer_value = value
@@ -299,6 +345,10 @@ repl_block =    A block (after ':') ends with an empty line.
 usage = 👑 Queen Requiem v{v} — KING v1 engine, Weathergirl stdlib\n\n  queen                       interactive mode (try commands one by one)\n  queen file.qn               run a program\n  queen run file.qn           same thing\n  queen show file.qn --to ru  show a program in another language (en / ru)\n  queen check file.qn [--ast] only parse the program (don't run it); --ast prints the tree\n  queen test [dir|file]       run the tests (--update rewrites expected output;\n                              --engine PATH runs them with another engine, e.g. prototype/queen)\n  queen version               version\n\n  --lang en|ru                language of error messages (default: the system language)\n  --quiet                     hide the Queen's advice notes\n  --no-mentor                 no hints and no advice, just the errors (also --i-dont-need-a-mentor)\n
 brought_in = 📥 brought in: {chain}
 used_on_line = brought in on line
+sig_segv = it touched memory it shouldn't: segmentation fault
+sig_bus = a bus error
+sig_fpe = an arithmetic error, like dividing by zero
+sig_ill = an illegal instruction
 
 [type]
 pointer = pointer
@@ -314,6 +364,7 @@ tactic = tactic
 class = class
 object = object
 file = file
+library = library
 
 [inspect]
 pointer_there = there now: {value}
@@ -352,3 +403,4 @@ func = your function '{name}', parameters: {params}, commands inside: {n}
 no_params = none
 builtin = built-in function from Weathergirl
 module = file {name} — its names: {list}
+library = C library {name} — its functions: {list}

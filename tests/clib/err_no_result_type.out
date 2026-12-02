@@ -1,0 +1,6 @@
+💀 Error — err_no_result_type.qn, line 2
+  2 │     cos(double x);
+          ^^^
+  A C type is needed here (like int, double, const char *), not 'cos'.
+  💡 Copy the line from the library's header: double cos(double x);
+[exit 1]

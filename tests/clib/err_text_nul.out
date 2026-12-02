@@ -1,0 +1,9 @@
+💀 Error — err_text_nul.qn, line 4
+  4 │ say c.strlen(read("nul.txt"))
+                  ^
+  Value 1 of strlen (const char *s) is text with a zero character inside: C would think it ends there.
+  💡 Cut it at the zero character, or hand C the bytes some other way.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     c = <library libc.so.6>
+[exit 1]

@@ -1,0 +1,3 @@
+1.2
+# C libraries: as library use (D-055, since 1.2). The QR Prototype (frozen at 1.0) skips this folder.
+# These tests call glibc (libc.so.6, libm.so.6): they expect Linux on x86-64 or AArch64.

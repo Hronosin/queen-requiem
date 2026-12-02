@@ -1,0 +1,6 @@
+💀 Error — err_varargs.qn, line 2
+  2 │     int printf(const char *format, ...);
+                                         ^^^
+  printf takes "...", any number of values: QUEEN can't call such functions.
+  💡 Call a fixed version instead, if the library has one (vprintf-like ones take a pointer).
+[exit 1]

@@ -1,0 +1,5 @@
+as library use "libc.so.6" named c:
+    size_t strlen(const char *s);
+say "before"
+say c.strlen(nothing)   # C wants a text here
+say "never"

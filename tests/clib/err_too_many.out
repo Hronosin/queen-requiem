@@ -1,0 +1,6 @@
+💀 Error — err_too_many.qn, line 2
+  2 │     int f(int a, int b, int c, int d, int e, int f, int g);
+              ^
+  f takes 7 whole numbers or pointers and 0 fractions: QUEEN can pass at most 6 and 8.
+  💡 Split the call in C, or wait for Redo files.
+[exit 1]

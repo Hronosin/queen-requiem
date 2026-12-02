@@ -1,0 +1,8 @@
+💀 Error — err_whole.qn, line 3
+  3 │ say c.abs(2.5)
+               ^
+  Value 1 of abs (int n) must be a whole number, not 2.5.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     c = <library libc.so.6>
+[exit 1]

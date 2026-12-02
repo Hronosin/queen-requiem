@@ -1,0 +1,10 @@
+before
+💀 Error — err_crash.qn, line 4
+  4 │ say c.strlen(nothing)   # C wants a text here
+                  ^
+  The C function strlen from libc.so.6 crashed the program (it touched memory it shouldn't: segmentation fault).
+  💡 QUEEN can't look inside C. Check the prototype against the library's header, and what was passed in: nothing where C wants a pointer, or a wrong type in the block, is the usual cause. The program stops: memory C touched can't be trusted.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     c = <library libc.so.6>
+[exit 1]

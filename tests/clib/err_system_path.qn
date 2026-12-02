@@ -1,0 +1,3 @@
+// a library of the system is found by name: a path to it gets a reminder
+as library use "./libm.so.6" named m:
+    double cos(double x);

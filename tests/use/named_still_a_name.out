@@ -1,0 +1,5 @@
+3
+enemies.qn: ready
+0
+[0, ["goblin", "orc"]]
+[exit 0]

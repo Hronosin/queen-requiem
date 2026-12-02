@@ -1,0 +1,3 @@
+как библиотеку используй "libc.so.6" под именем си:
+    size_t strlen(const char *s);
+скажи си.strlen(ничего)

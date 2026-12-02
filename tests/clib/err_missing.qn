@@ -1,0 +1,2 @@
+as library use "libnope.so.9":
+    int f(void);

@@ -1,0 +1,6 @@
+// `named` is a keyword only right after the path of an `as … use`: elsewhere it is a name, as it was in 1.0
+let named = 3
+say named
+as file use "parts/enemies.qn" named named
+say named.count
+say [named.count, named.kinds]

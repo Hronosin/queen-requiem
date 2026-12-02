@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 1.1 — 👑 (implementation: `queen` 1.1.0, KING v1) · Decisions log: [decisions.md](decisions.md)
+**Version:** 1.2 — 👑 (implementation: `queen` 1.2.0, KING v1) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -785,7 +785,8 @@ as module use files                      # the same as `use files`
 A program can be several files. `as KIND use "NAME"` says what is brought in and from where, so nothing is
 guessed and nothing is fetched behind the program's back: the file is already there (put by hand or by a
 fetch). The kinds are `file`, `module` (a Weathergirl module, §8.11) and `library` (a C library, §15).
-Russian: `как файл используй "враги.qn" под именем враги`.
+Russian: `как файл используй "враги.qn" под именем враги`. Each `as KIND use` is one phrase (§4), and
+`named` is a keyword only right after the name in such a line — elsewhere it stays a name, as in 1.0.
 
 - **Where.** The name is a path in quotes, plain text (no `{…}`). A relative path starts at the folder of
   the file that has the line — not the folder of the main program, not the folder it was launched from.
@@ -1077,9 +1078,62 @@ the tests bring in (`as file use`): it is copied into every test's sandbox with 
 Goals (`find … where …`); **manual memory** — a block where you allocate, read,
 write and free bytes yourself, with the language tracking every block (who allocated, who freed,
 who touched it after) so out-of-bounds, use-after-free and double free are explained errors and
-leaks are reported when the program ends (see decisions log D-017); files, graphics and sound modules; a bridge to C
-libraries and an `unsafe` (`опасно`) block with manual memory; the bytecode KING VM and the BRAIN
+leaks are reported when the program ends (see decisions log D-017); graphics and sound modules; structs, callbacks
+and Redo files for C libraries (§15), and an `unsafe` (`опасно`) block with manual memory; the bytecode KING VM and the BRAIN
 JIT. Behaviour not described in this document is unspecified.
+
+---
+
+## §15 C libraries (since 1.2)
+
+```
+as library use "libm.so.6" named m:
+    double cos(double x);
+    double frexp(double x, int *exp);      /* the ; is optional */
+
+say m.cos(0)                               # 1
+let e = 0
+say m.frexp(8, pointer to e), e            # 0.5 4 — C wrote into e
+```
+
+`as library use "NAME" [named X]:` (Russian `как библиотеку используй`) loads a C shared library and
+makes the functions listed in its block callable as `X.function(…)`. The block holds **prototypes as in a C
+header** — the program says what it expects, because a library can't tell (until Redo files exist, D-047).
+
+- **Where.** A name without `/` (`"libm.so.6"`, `"libraylib.so"`) is a library of the system, found the
+  system's way. A name with `/` is your own, a path from the folder of the file that has the line
+  (`"./libs/libgame.so"`). A path to a library of the system works but gets the Queen's advice: it is found
+  by name, a path only works on one machine. Nothing is ever downloaded: a missing library is an error
+  (`library_not_there`, `library_missing` with the system's own words).
+- **The name it goes by.** Without `named`: the file name without `lib` and from the first dot on —
+  `libm.so.6` → `m`, `libraylib.so` → `raylib`.
+- **Prototypes.** `RESULT name(TYPE [param], …)`, one per line, `;` optional, C comments allowed; `(void)`
+  and `()` take nothing. Types: `void`, `bool`/`_Bool`, `char`, `signed`/`unsigned char`, `short`, `int`,
+  `long`, `long long` (with `unsigned`), `float`, `double`, `int8_t`…`uint64_t`, `size_t`, `ssize_t`,
+  `intptr_t`, `uintptr_t`, `ptrdiff_t`, `off_t`, `time_t`, `wchar_t`, an `enum` (an `int`), and any type
+  followed by `*` — including names QUEEN doesn't know (`FILE *`, `struct window *`). `const`, `volatile`,
+  `restrict` are ignored; `int a[]` is `int *a`. Not yet: structs and unknown typedefs by value
+  (`c_type_unknown`), `long double`, `...` (`c_varargs`), functions as parameters (`c_callback`), more than
+  6 whole/pointer and 8 fraction parameters (`c_too_many_args`). A name the library doesn't have is an error
+  at its line (`c_no_function`); a name not in the block is `library_no_name`.
+- **Values in.** Whole types take whole numbers within the type's range (`c_arg_range`); `float`/`double`
+  take any number; `bool` takes true or false. `char *` (and `const char *`) takes text — a copy ending in a
+  zero byte (text with a zero character inside is an error) — or `nothing` (NULL). A pointer to a number
+  type (`int *`, `double *`…) takes `pointer to x`: C gets a place holding x's value, and what C writes there
+  goes back into x after the call. Any pointer type takes a pointer that came from C, or `nothing`.
+- **Values out.** Whole numbers (beyond int64 for big `unsigned long`), fractions (an infinite or NaN result
+  is an error, `c_not_finite`), true/false, `nothing` for `void`. `char *` comes back as text (a copy;
+  NULL → `nothing`; bytes that aren't UTF-8 → `�`). Any other pointer comes back as a pointer from C (§8.18),
+  `nothing` for NULL. QUEEN never frees what C gives: a library's own `free` can be declared and called.
+- **Calls.** A C function is shown as `<func double cos(double x) — C, libm.so.6>`; `type` says `func`; it
+  can be pointed at and called through a pointer. The library is `<library libm.so.6>`; `inspect` lists its
+  functions. What the program printed is flushed before C runs.
+- **Crashes.** C can't be checked from QUEEN. If a C function crashes (segmentation fault, bus error,
+  arithmetic error, illegal instruction), the program reports which function, from which library, at which
+  line, with the autopsy, and stops (`c_crashed`) — a plan can't catch it: memory C touched can't be trusted.
+- **Where it works.** 64-bit x86 and ARM with Linux, the BSDs or macOS (`library_platform` elsewhere).
+  Under the hood there is no libffi: on these systems whole numbers/pointers and fractions travel in
+  separate registers, so every function is called with 6 + 8 register arguments (D-055).
 
 ---
 
@@ -1123,7 +1177,9 @@ say_stmt    = "say" [ expression { "," expression } ] ;
 inspect_stmt= "inspect" expression ;
 use_stmt    = "use" NAME
             | "as" "module" "use" NAME
-            | "as" ( "file" | "library" ) "use" STRING [ "named" NAME ] ;   (* 1.2: one phrase each, §4 *)
+            | "as" "file" "use" STRING [ "named" NAME ]
+            | "as" "library" "use" STRING [ "named" NAME ] ":" NEWLINE INDENT
+                  { C_PROTOTYPE [ ";" ] NEWLINE } DEDENT ;     (* 1.2: each "as … use" is one phrase, §4; §15 *)
 
 expression  = or_expr ;
 or_expr     = and_expr { "or" and_expr } ;

@@ -1,0 +1,7 @@
+🤔 The Queen's advice (line 2): libm.so.6 is a library of the system: it lives next to the system and is found by its name — as library use "libm.so.6" — not by a path that only works on this machine.
+💀 Error — err_system_path.qn, line 2
+  2 │ as library use "./libm.so.6" named m:
+      ^^^^^^^^^^^^^^
+  There's no library './libm.so.6'.
+  💡 Put the library there (by hand or by fetching it), or fix the path. A path starts at the folder of the file that brings it in.
+[exit 1]

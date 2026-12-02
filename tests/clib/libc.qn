@@ -1,0 +1,21 @@
+as library use "libc.so.6":            // goes by c: lib…  .so.6 taken off
+    size_t strlen(const char *s);
+    int abs(int n);
+    long labs(long n);
+    char *getenv(const char *name);
+    unsigned long strtoul(const char *s, char **end, int base);
+    int toupper(int c);
+    int atoi(const char *s);
+    void *malloc(size_t size);
+    void free(void *p);
+
+say c.strlen("héllo")                  # bytes: é is two of them in UTF-8
+say c.abs(-5), c.labs(-9000000000)
+say c.getenv("TZ")                     # the tester pins TZ=UTC
+say c.getenv("QUEEN_SURELY_NOT_SET")   # NULL comes back as nothing
+say c.strtoul("18446744073709551615", nothing, 10)
+say c.toupper(97)                      # 97 is a, 65 is A
+say c.atoi("  42 apples")
+let block = c.malloc(16)
+say type(block)
+c.free(block)

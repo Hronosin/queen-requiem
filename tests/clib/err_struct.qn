@@ -1,0 +1,2 @@
+as library use "libraylib.so" named rl:
+    void DrawCircleV(Vector2 center, float radius, Color color);

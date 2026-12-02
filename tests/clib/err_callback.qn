@@ -1,0 +1,2 @@
+as library use "libc.so.6" named c:
+    void qsort(void *base, size_t n, size_t size, int (*compare)(const void *, const void *));

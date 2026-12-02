@@ -1,0 +1,5 @@
+💀 Error — err_twice.qn, line 4
+  4 │     double cos(double y);
+          ^^^^^^
+  cos is already declared on line 2.
+[exit 1]

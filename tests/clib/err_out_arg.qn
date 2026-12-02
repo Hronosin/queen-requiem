@@ -1,0 +1,3 @@
+as library use "libm.so.6" named m:
+    double frexp(double x, int *exp);
+say m.frexp(8, 5)

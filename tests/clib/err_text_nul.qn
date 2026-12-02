@@ -1,0 +1,4 @@
+use files
+as library use "libc.so.6" named c:
+    size_t strlen(const char *s);
+say c.strlen(read("nul.txt"))

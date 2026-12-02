@@ -1,0 +1,4 @@
+as library use "libm.so.6" named m:
+    double cos(double x);
+    double sin(double x);
+    double cos(double y);

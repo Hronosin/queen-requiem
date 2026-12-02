@@ -1,0 +1,6 @@
+💀 Error — err_not_there.qn, line 2
+  2 │ as library use "./libs/libgame.so":
+      ^^^^^^^^^^^^^^
+  There's no library './libs/libgame.so'.
+  💡 Put the library there (by hand or by fetching it), or fix the path. A path starts at the folder of the file that brings it in.
+[exit 1]

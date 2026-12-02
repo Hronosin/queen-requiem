@@ -28,7 +28,7 @@ const char *type_key(Value v)
     case O_CLASS: return "class";
     case O_INSTANCE: return "object";
     case O_POINTER: return "pointer";
-    case O_MODULE: return "file";
+    case O_MODULE: return ((const Module *)v.as.o)->lib ? "library" : "file";
     default: return "func";
     }
 }
@@ -163,13 +163,39 @@ static void fmt_rec(VM *vm, StrBuf *out, Value v, bool nested, int depth, const 
     case O_POINTER:
         ptr_fmt(vm, out, (Pointer *)v.as.o);
         return;
-    case O_MODULE:
+    case O_MODULE: {
+        const Module *m = (const Module *)v.as.o;
         sb_append_char(out, '<');
-        sb_append_cstr(out, catalog_get("type", "file", g_display));
+        sb_append_cstr(out, catalog_get("type", m->lib ? "library" : "file", g_display));
         sb_append_char(out, ' ');
-        sb_append_cstr(out, vm->files.data[((Module *)v.as.o)->file].name);
+        sb_append_cstr(out, m->lib ? sym_name(vm, m->lib_sym) : vm->files.data[m->file].name);
         sb_append_char(out, '>');
         return;
+    }
+    case O_CFUNC: {                                  /* <func double cos(double x) — C, libm.so.6> */
+        const CFunc *f = (const CFunc *)v.as.o;
+        const Node *d = f->decl;
+        sb_append_char(out, '<');
+        sb_append_cstr(out, catalog_get("type", "func", g_display));
+        sb_append_char(out, ' ');
+        sb_append(out, d->s2.s, d->s2.n);
+        if (d->s2.n && d->s2.s[d->s2.n - 1] != '*') sb_append_char(out, ' ');
+        sb_append(out, d->s1.s, d->s1.n);
+        sb_append_char(out, '(');
+        for (size_t i = 0; i < d->l1.len; i++) {
+            const Node *pn = d->l1.data[i];
+            if (i) sb_append_cstr(out, ", ");
+            sb_append(out, pn->s2.s, pn->s2.n);
+            if (pn->s1.n) {
+                if (pn->s2.s[pn->s2.n - 1] != '*') sb_append_char(out, ' ');
+                sb_append(out, pn->s1.s, pn->s1.n);
+            }
+        }
+        sb_append_cstr(out, ") — C, ");
+        sb_append_cstr(out, sym_name(vm, f->lib_sym));
+        sb_append_char(out, '>');
+        return;
+    }
     case O_BOUND: {
         Bound *b = (Bound *)v.as.o;
         sb_append_char(out, '<');
@@ -598,13 +624,14 @@ void inspect_value(VM *vm, StrBuf *out, Value v)
         } else LINE0("pointer_gone");
     } else if (is_obj(v, O_MODULE)) {
         Module *m = (Module *)v.as.o;
-        sb_append_cstr(&val[0], vm->files.data[m->file].name);
+        sb_append_cstr(&val[0], m->lib ? sym_name(vm, m->lib_sym) : vm->files.data[m->file].name);
         for (size_t i = 0; i < m->scope->n; i++) {
             if (i) sb_append_cstr(&val[1], ", ");
             sb_append_cstr(&val[1], sym_name(vm, m->scope->vars[i].sym));
         }
         if (!m->scope->n) sb_append_cstr(&val[1], "—");
-        LINE("module", "name", "list");
+        if (m->lib) LINE("library", "name", "list");
+        else LINE("module", "name", "list");
     } else if (is_obj(v, O_BOUND)) {
         Bound *b = (Bound *)v.as.o;
         sb_append(&val[0], b->owner->name.s, b->owner->name.n);

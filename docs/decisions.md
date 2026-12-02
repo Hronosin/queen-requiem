@@ -1131,3 +1131,50 @@ parts/a.qn)`, `parts/a.qn (подключён на строке 2)`). Указа
 метода» (баг 1.2) — теперь работает. `queen test` научился папкам `parts/` (вспомогательные файлы копируются
 вместе с тестом и не запускаются). Спека §8.11, §8.18, §8.19, §9.1, §12.3, §13.1, грамматика; эталонные тесты в
 `tests/use` и `tests/pointers`. `QUEEN_LEVEL=1.0` всё это прячет.
+
+### D-055 — C libraries: `as library use` with prototypes from the header; language 1.2 · Библиотеки на C: `как библиотеку используй` с прототипами из заголовка; язык 1.2 (2026-12-02)
+
+**EN.** The second half of what Hronosin tied together with pointers. Syntax — his choice of three: the block
+under `as library use "libm.so.6" [named m]:` holds **C prototypes as in the header**, copied line for line
+(`double frexp(double x, int *exp);`, the `;` optional), not a QUEEN-flavoured rewrite: a library can't say
+what it takes, the header can, and the program shouldn't make anyone translate it. The lexer knows it is in
+such a block (`;` and `...` mean something only there — `let x = 1;` is still the old friendly error), and
+`show` never translates C's words. How it calls, without libffi or assembler: on x86-64 and AArch64 System V,
+whole numbers/pointers and fractions go in separate registers, each class counted on its own, so every C
+function is called as `f(i0…i5, d0…d7)` through three pointer types (by the result: whole, double, float);
+a float argument travels as its bits in a double register. Limits that follow honestly: 6 + 8 parameters, no
+structs by value, no `...`, no callbacks — each an error that says so (structs come with Redo, D-047).
+Decisions made on the way: system libraries by name, your own by a path from the file's folder — and a path
+to a system library gets the Queen's advice (the reminder from D-037); nothing is ever downloaded; default
+name `libm.so.6` → `m`; `char *` is text both ways (a copy, NULL ↔ nothing, non-UTF-8 → �); `int *` & co.
+take `pointer to x` — C writes, x changes (the link to D-053); other pointers are pointers from C; QUEEN never
+frees what C gives; results that are ∞/NaN are errors (QUEEN numbers are finite). A crash in C (SIGSEGV, SIGBUS,
+SIGFPE, SIGILL, on its own signal stack) is caught and reported like any error — function, library, line,
+autopsy — and the program stops (a plan can't catch it: C's memory can't be trusted after). Found on the way
+and fixed: `named` had become a reserved word in D-054, which would break a 1.0 program with a variable called
+`named` — against the 1.x stability rule (§1). Now it is a keyword only right after the name in an `as … use`
+line. **Language 1.2**: files as names (D-054), pointers (D-053), C libraries — all KING-only (the prototype
+stays 1.0), all hidden by `QUEEN_LEVEL=1.0`. Spec §15 (new), §8.19, §14, grammar; golden tests `tests/clib`
+(glibc: Linux on x86-64/AArch64).
+**RU.** Вторая половина того, что Hronosin связал с указателями. Синтаксис — его выбор из трёх: в блоке под
+`как библиотеку используй "libm.so.6" [под именем м]:` лежат **прототипы C как в заголовке**, скопированные
+строка в строку (`double frexp(double x, int *exp);`, `;` по желанию), а не пересказ в стиле QUEEN: библиотека не
+может сказать, что принимает, а заголовок может, и программа не должна заставлять его переводить. Лексер знает,
+что он внутри такого блока (`;` и `...` что-то значат только там — `пусть x = 1;` по-прежнему даёт старую дружелюбную
+ошибку), а `show` никогда не переводит слова C. Как идёт вызов без libffi и ассемблера: в x86-64 и AArch64 System V
+целые/указатели и дробные едут в разных регистрах, и каждый класс считается сам по себе, поэтому любая функция C
+зовётся как `f(i0…i5, d0…d7)` через три типа указателя (по результату: целое, double, float); аргумент float едет
+своими битами в регистре double. Честные пределы отсюда: 6 + 8 параметров, никаких структур по значению, `...` и
+обратных вызовов — каждое ошибка, которая так и говорит (структуры придут с Redo, D-047). Решения по дороге:
+системные библиотеки — по имени, свои — путём от папки файла, а путь к системной библиотеке получает совет
+Королевы (то самое напоминание из D-037); ничего никогда не скачивается; имя по умолчанию `libm.so.6` → `m`;
+`char *` — текст в обе стороны (копия, NULL ↔ ничего, не UTF-8 → �); `int *` и компания берут `указатель на x` —
+C пишет, x меняется (связь с D-053); прочие указатели — указатели из C; QUEEN не освобождает то, что дал C; ∞/NaN в
+ответе — ошибка (числа QUEEN конечны). Падение в C (SIGSEGV, SIGBUS, SIGFPE, SIGILL, на своём стеке сигналов)
+ловится и показывается как любая ошибка — функция, библиотека, строка, вскрытие, — и программа останавливается
+(план это не ловит: памяти C после такого верить нельзя). Найдено и исправлено по дороге: в D-054 `named` стал
+зарезервированным словом, и программа 1.0 с переменной `named` сломалась бы — против правила стабильности 1.x
+(§1). Теперь это служебное слово только сразу после имени в строке `as … use`. **Язык — 1.2**: файлы как имена
+(D-054), указатели (D-053), библиотеки на C — всё только в KING (прототип остаётся 1.0), всё прячется под
+`QUEEN_LEVEL=1.0`. Спека §15 (новый), §8.19, §14, грамматика; эталонные тесты `tests/clib` (glibc: Linux на
+x86-64/AArch64).

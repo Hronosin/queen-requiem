@@ -13,7 +13,7 @@ HDR      = src/base.h src/bigint.h src/numfmt.h
 FRONT    = src/unicode_tables.c src/support.c src/lexer.c src/parser.c src/astdump.c src/main.c
 FRONTH   = src/front.h src/unicode.h
 VMOON    = src/value.c src/num.c src/display.c src/compile.c src/vm.c src/weathergirl.c src/files.c src/difflib.c \
-           src/tester.c src/pointer.c
+           src/tester.c src/pointer.c src/clib.c
 LANGS    = ../lang/en.map ../lang/ru.map ../lang/messages.en ../lang/messages.ru
 RELEASE  = -O2 -DNDEBUG
 VMOONH   = src/vm.h
@@ -25,7 +25,7 @@ release: $(BUILD)/release/queen
 
 $(BUILD)/release/queen: $(SRC) $(HDR) $(FRONT) $(FRONTH) $(VMOON) $(VMOONH) $(BUILD)/lang_embed.c | $(BUILD)
 	mkdir -p $(BUILD)/release
-	$(CC) $(WARN) $(RELEASE) -Isrc -o $@ $(SRC) $(FRONT) $(VMOON) $(BUILD)/lang_embed.c -lm
+	$(CC) $(WARN) $(RELEASE) -Isrc -o $@ $(SRC) $(FRONT) $(VMOON) $(BUILD)/lang_embed.c -lm -ldl
 
 $(BUILD)/embed: tools/embed.c | $(BUILD)
 	$(CC) -std=c11 -O1 -o $@ tools/embed.c
@@ -49,16 +49,16 @@ test: $(BUILD)/test_base $(BUILD)/bigcalc $(BUILD)/closematch $(BUILD)/king
 king: $(BUILD)/king
 
 $(BUILD)/king: $(SRC) $(HDR) $(FRONT) $(FRONTH) $(VMOON) $(VMOONH) $(BUILD)/lang_embed.c | $(BUILD)
-	$(CC) $(WARN) $(SAN) -Isrc -o $@ $(SRC) $(FRONT) $(VMOON) $(BUILD)/lang_embed.c -lm
+	$(CC) $(WARN) $(SAN) -Isrc -o $@ $(SRC) $(FRONT) $(VMOON) $(BUILD)/lang_embed.c -lm -ldl
 
 $(BUILD)/test_base: tests/test_base.c $(SRC) $(HDR) | $(BUILD)
-	$(CC) $(WARN) $(SAN) -o $@ tests/test_base.c $(SRC) -lm
+	$(CC) $(WARN) $(SAN) -o $@ tests/test_base.c $(SRC) -lm -ldl
 
 $(BUILD)/bigcalc: tests/bigcalc.c $(SRC) $(HDR) | $(BUILD)
-	$(CC) $(WARN) $(SAN) -o $@ tests/bigcalc.c $(SRC) -lm
+	$(CC) $(WARN) $(SAN) -o $@ tests/bigcalc.c $(SRC) -lm -ldl
 
 $(BUILD)/closematch: tests/closematch.c src/difflib.c src/base.c src/vm.h | $(BUILD)
-	$(CC) $(WARN) $(SAN) -o $@ tests/closematch.c src/difflib.c src/base.c -lm
+	$(CC) $(WARN) $(SAN) -o $@ tests/closematch.c src/difflib.c src/base.c -lm -ldl
 
 $(BUILD):
 	mkdir -p $(BUILD)

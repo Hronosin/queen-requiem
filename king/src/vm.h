@@ -39,7 +39,7 @@ typedef struct {
 } Value;
 
 typedef enum { O_BIG, O_TEXT, O_LIST, O_DICT, O_SCOPE, O_FUNC, O_BUILTIN, O_ITER, O_GAME, O_TACTIC, O_WATCHER,
-              O_CLASS, O_INSTANCE, O_BOUND, O_POINTER, O_MODULE } ObjType;
+              O_CLASS, O_INSTANCE, O_BOUND, O_POINTER, O_MODULE, O_CFUNC } ObjType;
 
 struct Obj {
     Obj *next;          /* every managed object is on one list (Episode X sweeps it) */
@@ -118,7 +118,15 @@ typedef struct {
     void *addr;             /* P_C */
 } Pointer;     /* id indexes the Weathergirl table */
 /* a file brought in with `as file use` (D-054): its names live in its own scope; enemies.spawn reads them */
-typedef struct { Obj h; Scope *scope; int file; } Module;
+typedef struct {
+    Obj h;
+    Scope *scope;
+    int file;               /* the file it is (a file), or the file that brought it in (a library) */
+    bool lib;               /* a C library: `as library use` (D-055) */
+    int lib_sym;            /* the library's name as written */
+} Module;
+/* a function of a C library: its address and its prototype from the block (N_CDECL, lives with its file) */
+typedef struct { Obj h; void *fn; const Node *decl; int lib_sym; } CFunc;
 
 /* the source files of a program: 0 is the main program, the rest came with `as file use` */
 enum { FILE_LOADING = 1, FILE_DONE, FILE_FAILED };
@@ -504,7 +512,10 @@ bool ptr_same(VM *vm, const Pointer *a, const Pointer *b);
 bool ptr_peek(VM *vm, const Pointer *p, Value *out);
 void ptr_fmt(VM *vm, StrBuf *out, const Pointer *p);
 bool ptr_value_word(const Node *attr);          /* `.value` / `.значение` */
-Value wg_radians(VM *vm, Value deg, const Node *at);   /* degrees -> radians while running (weathergirl.c) */
+Value wg_radians(VM *vm, Value deg, const Node *at);
+/* C libraries (clib.c, D-055) */
+void clib_use(VM *vm, const Node *at);                         /* as library use "…" [named x]: + prototypes */
+Value clib_call(VM *vm, CFunc *f, const Value *args, int argc, const Node *at);   /* degrees -> radians while running (weathergirl.c) */
 int vm_order(Value a, Value b, bool *ok);   /* <0, 0, >0 like `<` (§6.6); *ok false: they can't be compared */
 void vm_root(VM *vm, Value v);          /* keeps a value alive for Episode X while a builtin calls QUEEN code */
 void vm_unroot(VM *vm, size_t n);                            /* builtins, the main scope, signals; false on failure */

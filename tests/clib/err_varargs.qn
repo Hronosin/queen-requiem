@@ -1,0 +1,2 @@
+as library use "libc.so.6" named c:
+    int printf(const char *format, ...);
