@@ -13,7 +13,7 @@ KEYWORDS = {
     "class", "self", "super", "is",
 }
 
-LANG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lang")
+LANG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "lang")
 LANG_CODES = ("en", "ru")
 
 

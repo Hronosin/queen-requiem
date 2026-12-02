@@ -1852,6 +1852,40 @@ static bool is_constructor(VM *vm, int sym)
     return !strcmp(name, "init") || (canon && !strcmp(canon, "init"));
 }
 
+/* one field's default, run in a hidden frame over the fields above it (a function of its own, so that
+ * the longjmp below can't clobber the caller's variables) */
+static Value field_default(VM *vm, ClassV *cls, const ClassField *f, Scope *above)
+{
+    size_t saved_frames = vm->nframes;
+    push_frame(vm, (Frame){f->info->p, f->info->p->code.data + f->info->code, above, NULL, vm->sp, -1, 0,
+                           HIDDEN_FIELD, NULL});
+    jmp_buf jb, *outer = vm->jmp;
+    vm->jmp = &jb;
+    if (setjmp(jb) != 0) {
+        vm->jmp = outer;
+        /* a default naming a field below it: say how fields see each other (D-041) */
+        if (!vm->err_fatal && !strcmp(vm->err.key, "not_found")) {
+            for (int k = 0; k < vm->err.nparams; k++) {
+                if (strcmp(vm->err.params[k].name, "name")) continue;
+                int s = sym_intern(vm, vm->err.params[k].value, vm->err.params[k].len);
+                for (int j = 0; j < cls->nfields; j++)
+                    if (cls->fields[j].sym == s) {
+                        vm->err.hints_set = true;
+                        vm->err.nhints = 1;
+                        vm->err.hints[0].key = "field_sees_no_fields";
+                        vm->err.hints[0].nparams = 0;
+                    }
+            }
+        }
+        rt_throw(vm);
+    }
+    run(vm);                                     /* -> R_FIELD_END */
+    vm->jmp = outer;
+    Value v = POP();
+    while (vm->nframes > saved_frames) pop_frame(vm);
+    return v;
+}
+
 /* king.instantiate: defaults for every field (seeing the fields above), then init or the arguments in order */
 static void instantiate(VM *vm, ClassV *cls, size_t base, int argc, const Node *at)
 {
@@ -1861,34 +1895,7 @@ static void instantiate(VM *vm, ClassV *cls, size_t base, int argc, const Node *
         const ClassField *f = &cls->fields[i];
         Scope *above = scope_new(vm, f->scope, cls->name_sym);
         for (size_t k = 0; k < obj->fields->n; k++) scope_set(vm, above, obj->fields->vars[k].sym, obj->fields->vars[k].val);
-        size_t saved_frames = vm->nframes;
-        push_frame(vm, (Frame){f->info->p, f->info->p->code.data + f->info->code, above, NULL, vm->sp, -1, 0,
-                               HIDDEN_FIELD, NULL});
-        jmp_buf jb, *outer = vm->jmp;
-        vm->jmp = &jb;
-        if (setjmp(jb) != 0) {
-            vm->jmp = outer;
-            /* a default naming a field below it: say how fields see each other (D-041) */
-            if (!vm->err_fatal && !strcmp(vm->err.key, "not_found")) {
-                for (int k = 0; k < vm->err.nparams; k++) {
-                    if (strcmp(vm->err.params[k].name, "name")) continue;
-                    int s = sym_intern(vm, vm->err.params[k].value, vm->err.params[k].len);
-                    for (int j = 0; j < cls->nfields; j++)
-                        if (cls->fields[j].sym == s) {
-                            vm->err.hints_set = true;
-                            vm->err.nhints = 1;
-                            vm->err.hints[0].key = "field_sees_no_fields";
-                            vm->err.hints[0].nparams = 0;
-                        }
-                }
-            }
-            rt_throw(vm);
-        }
-        run(vm);                                     /* -> R_FIELD_END */
-        vm->jmp = outer;
-        Value v = POP();
-        while (vm->nframes > saved_frames) pop_frame(vm);
-        scope_set(vm, obj->fields, f->sym, v);
+        scope_set(vm, obj->fields, f->sym, field_default(vm, cls, f, above));
     }
     for (ClassV *c = cls; c; c = c->parent)
         for (int i = 0; i < c->nmethods; i++)

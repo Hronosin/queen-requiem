@@ -8,7 +8,7 @@ from .errors import QueenError
 from .king import Ctx, check_source, make_global_scope, run_source, system_lang
 from .translate import translate
 
-VERSION = "0.9.1"
+VERSION = "1.0.0"
 
 def _read(path):
     try:
@@ -99,7 +99,7 @@ def main(argv):
         from .tester import main as test_main
         return test_main(args[1:])
     if cmd in ("version", "--version", "-v"):
-        print(f"Queen Requiem {VERSION} (KING tree-walker, Weathergirl core)")
+        print(f"Queen Requiem {VERSION} — QR Prototype (KING v0: the Python tree-walker, retired with honours)")
         return 0
     if cmd == "show":
         if len(args) < 2:

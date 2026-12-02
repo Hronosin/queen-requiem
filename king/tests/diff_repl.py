@@ -83,7 +83,7 @@ def main():
             flags = r.choice([[], [], ["--lang", "ru"], ["--lang", "en"], ["--no-mentor"], ["--quiet"]])
             text, _ = session(r)
             results = []
-            for cmd in ([sys.executable, os.path.join(ROOT, "queen")] + flags, [binary] + flags):
+            for cmd in ([sys.executable, os.path.join(ROOT, "prototype", "queen")] + flags, [binary] + flags):
                 box = os.path.join(tmp, f"s{i}-{len(results)}", "p")
                 os.makedirs(box)
                 res = run(cmd, text, box, gc_stress and len(results) == 1)

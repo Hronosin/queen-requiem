@@ -42,7 +42,10 @@ bool str_same(Str a, Str b);
 /* ---------- language maps (lang/<code>.map) ---------- */
 enum { LANG_EN = 0, LANG_RU = 1, LANG_COUNT = 2 };
 extern const char *const LANG_CODES[LANG_COUNT];
-bool maps_load(const char *lang_dir);            /* prints a reason and returns false on failure */
+typedef struct { const char *name; const char *data; size_t len; } EmbeddedFile;
+extern const EmbeddedFile EMBEDDED_LANG[];        /* lang/ inside the binary (build/…/lang_embed.c) */
+bool maps_load(const char *lang_dir);            /* lang_dir NULL: the copy inside the binary;
+                                                  * prints a reason and returns false on failure */
 /* Looks up a keyword phrase (lowercased words joined by single spaces). On success fills the canonical
  * keywords (1..2) and the bitmask of languages that spell it this way. */
 bool maps_phrase(const char *key, size_t key_len, const char **canon, int *ncanon, unsigned *langs);

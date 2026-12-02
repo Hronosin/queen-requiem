@@ -16,35 +16,40 @@ The anti–Gold Experience Requiem: you **always** reach the truth of why you di
 
 | Name | What it is | Status |
 |---|---|---|
-| **Queen Requiem** | the language | v0.9 🧊 frozen reference |
-| **KING** | the engine that runs your code | v0: Python tree-walker ✅ (reference) → v1: bytecode VM in C |
+| **Queen Requiem** | the language | **v1.0** 👑 |
+| **KING** | the engine that runs your code | **v1**: bytecode VM in C ✅ — the `queen` command |
+| **QR Prototype** | KING v0, the Python tree-walker that designed the language | 🫡 retired with honours, [prototype/](prototype/README.md) |
 | **Weathergirl** | the standard library | core ✅, `files` ✅, `window`/`sound` later |
 | **identity** | the magnifying glass: shows what any value is made of | ✅ |
-| **VMOON** | Virtual Machine Of Ordered Nodes — the bytecode VM inside KING v1 (*Very Much Overengineered, Obviously Not*) | 🌗 runs the core (`king run`) |
-| **Episode X** | the garbage collector of KING v1: generational mark-and-sweep (D-029) | 🌗 stage 1: mark-and-sweep |
+| **VMOON** | Virtual Machine Of Ordered Nodes — the bytecode VM inside KING v1 (*Very Much Overengineered, Obviously Not*) | ✅ |
+| **Episode X** | the garbage collector of KING v1: generational mark-and-sweep (D-029) | 🌗 stage 1: mark-and-sweep ✅ |
 | **BRAIN** | JIT compiler | 🌙 someday |
 
 ## Running
 
-Only Python 3.8+ is needed. No dependencies.
+You need a C compiler (`gcc` or `clang`) and `make`. Nothing else: `queen` is one file with no dependencies.
 
 ```bash
 cd queen-requiem
+make                               # builds ./queen (a few seconds)
 ./queen examples/07_hello_en.qn    # run a program
 ./queen                            # interactive mode
 ```
 
-To use `queen` from any folder:
+To use `queen` from any folder: `make install` (copies it to `~/.local/bin`; `make install PREFIX=/usr/local`
+for everyone). Then a program can even start itself — the first line is just a comment to QUEEN:
 
-```bash
-mkdir -p ~/.local/bin
-ln -s "$PWD/queen" ~/.local/bin/queen
+```
+#!/usr/bin/env queen
+say "hi"
 ```
 
 ## Cheat sheet
 
 ```
-# a comment
+# a comment                      // this too
+/* and this, over many lines —
+   /* they nest */, so you can comment out anything */
 
 let score = 0                    # create a variable
 score = score + 10               # change it (only an existing one!)
@@ -156,17 +161,20 @@ program, wherever you launch it from. See `examples/12_save_game.qn` (run it a f
 ## Tests
 
 ```bash
-./queen test                 # 👑 133/133 passed
+./queen test                 # 👑 200/200 passed
 ./queen test tests/plans     # one folder (or one file)
+make test                    # everything: also sanitizers and the differential tests (needs Python 3)
 ```
 
 Each test is a `.qn` program and a `.out` with its exact expected output — including errors and autopsies.
-CI runs them on Python 3.8–3.13 on every push. New feature or bug fix → new test. `--update` rewrites the
-expected output, but only after you've read the diff and agree the new output is right.
+`queen test` works for your own programs too: put a `.qn` next to the `.out` you expect. CI runs every test
+on gcc and clang on every push, and the prototype on Python 3.8–3.13. New feature or bug fix → new test.
+`--update` rewrites the expected output, but only after you've read the diff and agree the new output is right.
 
 ## Languages
 
-Every human language is just a dictionary in `queen_requiem/lang/*.map` on top of the English core.
+Every human language is just a dictionary in `lang/*.map` on top of the English core (built into `queen`;
+`QUEEN_LANG_DIR=lang ./queen …` uses the files directly while you edit them).
 All dictionaries work at once, so you can mix languages. Error messages follow *your* language
 (`--lang`, `QUEEN_LANG`, or the system locale); what the program prints follows the program.
 
@@ -202,8 +210,9 @@ Show the same program in another language:
 4. ~~Dictionaries~~ ✅ v0.4 · ~~Classes (simple on purpose)~~ ✅ v0.5 · ~~classic: `self.x = ...`, `is`~~ ✅ v0.9
 5. ~~Tests (golden files, CI)~~ ✅ v0.5.1 · ~~Files~~ ✅ v0.6
 6. ~~Freeze v0.x — spec + tests become the contract~~ 🧊 v0.7 (D-025, D-027)
-7. KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test — [progress](king/README.md): milestone 4/5 ✅
+7. ~~KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test~~ 👑 **v1.0** — [how](king/README.md) · ~~comments `//`, `/* */`~~ ✅
 8. `use window` — graphics via raylib, mini-games (on the C engine)
 9. Goals (`find … where …`), range promises (`let hp: 0..100`, D-031)
 10. Manual memory with a watching allocator (D-017), a bridge to C libraries
-11. BRAIN — JIT. Someday. The Queen is patient.
+11. QRDK — the Queen Requiem Development Kit (D-037), with `.qro` build orders
+12. BRAIN — JIT. Someday. The Queen is patient.

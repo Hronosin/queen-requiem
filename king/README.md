@@ -1,10 +1,16 @@
-# KING v1 — the C engine (work in progress)
+# KING v1 — the engine of Queen Requiem 1.0 👑
 
-The second engine for Queen Requiem, written in **C11** with no dependencies (decision D-025). Inside it lives
+The engine behind the `queen` command, written in **C11** with no dependencies (decision D-025). Inside it lives
 **VMOON** (*Virtual Machine Of Ordered Nodes*, D-028), cleaned up by **Episode X** (the GC, D-029).
 
-It is "done" when it passes every golden test in `../tests` byte for byte. Until then the Python engine in
-`../queen_requiem` is the reference: when the two disagree, the reference is right (or the spec gets a bug fix).
+It passes every golden test in `../tests` byte for byte, and since 1.0 it *is* the implementation (D-046).
+It got there by being compared, program by program, with the Python engine it replaced — now the
+[QR Prototype](../prototype/README.md), retired with honours and kept as the ruler for everything 1.0 can do.
+
+```bash
+make                   # (in the repository root) ./queen — -O2, the lang/ files built in
+make test              # here: unit + golden + differential tests on a build with ASan and UBSan
+```
 
 ## Milestones
 
@@ -28,7 +34,7 @@ It is "done" when it passes every golden test in `../tests` byte for byte. Until
    (SequenceMatcher with its "popular element" rule), so "did you mean ...?" suggests the same name or key;
    `--no-mentor` (D-036) in both engines; the magnifying glass, the REPL greeting, the CLI help and the advice
    heading moved from code to `../lang/messages.*` (section `[inspect]`), and `king` reads them from there too.
-5. Plans, rules, classes, files → every golden test passes, then KING v1 becomes the default.
+5. ✅ Plans, rules, classes, files → every golden test passes, then KING v1 becomes the default.
    - ✅ **Part 1: plans and rules** (spec 0.8: `need`, `else:`). A plan plays each move in a nested run of the
      VM with its own error handler, so a failed move costs nothing but a `longjmp`; leaving a move with
      `break`/`continue`/`return` is compiled into an exit that passes through every plan on the way, marking
@@ -47,19 +53,21 @@ It is "done" when it passes every golden test in `../tests` byte for byte. Until
      is compiled into the same main scope, its tree stays alive (functions and rules made in it are used
      later), and after an error the VM unwinds the way the reference's `finally` blocks do. Checked by
      `tests/diff_repl.py`: generated sessions typed line by line into both engines.
-   - Next: KING v1 becomes the default engine (1.0).
+   - ✅ **1.0: KING v1 is `queen`** (D-046). The keyword maps and messages are built into the binary
+     (`tools/embed.c`), so one file runs anywhere; `queen test` is in C too (`src/tester.c`); the Python engine
+     moved to `../prototype`.
 
 ## Testing
 
 ```bash
-make test              # unit tests + differential tests, with AddressSanitizer and UBSan
+make test              # unit tests, golden tests and differential tests, with AddressSanitizer and UBSan
 make test CC=clang SAN=-O2
-make king SAN=-O2      # a fast build: build/king file.qn
-python3 ../queen test ../tests/core --engine build/king    # the golden tests, run by the C engine
+make release           # build/release/queen (what `make` in the root copies to ./queen)
+build/king test ../tests/core --engine ../prototype/queen   # the golden tests, run by the prototype
 ```
 
 `tests/diff_test.py` throws thousands of random cases at the C code (`tests/bigcalc.c`) and compares every
-answer with the reference engine's own arithmetic — big-number operations, conversions, and how fractions are
+answer with the prototype's own arithmetic — big-number operations, conversions, and how fractions are
 printed. It has already caught three real bugs (see decisions D-032).
 
 `tests/diff_check.py` runs `king check --ast` and `queen check --ast` on every test and example program and on
@@ -81,7 +89,7 @@ edges (64-bit overflow, exact decimal expansions in `inspect`, dictionary key id
 With `--gc-stress` Episode X collects at *every* statement: under AddressSanitizer an object freed while still in
 use would crash at once.
 
-Two runs of the same program on Episode X vs the reference, `-O2` (one machine, rough):
+Two runs of the same program on KING v1 vs the prototype, `-O2` (one machine, rough):
 
 | program | `king` | `queen` |
 |---|---|---|

@@ -65,6 +65,26 @@ static char *xstrndup(const char *s, size_t n)
     return p;
 }
 
+static bool read_file(const char *path, char **data, size_t *len);
+
+/* a file of lang/: from `dir` if given (QUEEN_LANG_DIR, for editing translations live), else the copy
+ * built into the binary */
+static bool read_lang(const char *dir, const char *name, char *path, size_t pathn, char **data, size_t *len)
+{
+    if (dir) {
+        snprintf(path, pathn, "%s/%s", dir, name);
+        return read_file(path, data, len);
+    }
+    snprintf(path, pathn, "(built in) %s", name);
+    for (const EmbeddedFile *e = EMBEDDED_LANG; e->name; e++)
+        if (!strcmp(e->name, name)) {
+            *data = xstrndup(e->data, e->len);
+            *len = e->len;
+            return true;
+        }
+    return false;
+}
+
 static bool read_file(const char *path, char **data, size_t *len)
 {
     FILE *f = fopen(path, "rb");
@@ -175,11 +195,11 @@ static int split_words(const char *s, size_t n, char ***out)
 
 static bool load_map(const char *dir, int lang)
 {
-    char path[4096];
-    snprintf(path, sizeof path, "%s/%s.map", dir, LANG_CODES[lang]);
+    char path[4096], name[64];
+    snprintf(name, sizeof name, "%s.map", LANG_CODES[lang]);
     char *data;
     size_t len;
-    if (!read_file(path, &data, &len)) { fprintf(stderr, "💀 can't read %s\n", path); return false; }
+    if (!read_lang(dir, name, path, sizeof path, &data, &len)) { fprintf(stderr, "💀 can't read %s\n", path); return false; }
     size_t pos = 0;
     while (pos < len) {
         size_t eol = pos;
@@ -354,11 +374,11 @@ bool catalog_load(const char *dir)
 {
     for (int lang = 0; lang < LANG_COUNT; lang++) {
         strmap_init(&g_catalog[lang]);
-        char path[4096];
-        snprintf(path, sizeof path, "%s/messages.%s", dir, LANG_CODES[lang]);
+        char path[4096], name[64];
+        snprintf(name, sizeof name, "messages.%s", LANG_CODES[lang]);
         char *data;
         size_t len;
-        if (!read_file(path, &data, &len)) { fprintf(stderr, "💀 can't read %s\n", path); return false; }
+        if (!read_lang(dir, name, path, sizeof path, &data, &len)) { fprintf(stderr, "💀 can't read %s\n", path); return false; }
         char section[64] = "";
         size_t pos = 0;
         while (pos < len) {

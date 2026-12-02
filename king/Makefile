@@ -1,5 +1,7 @@
-# KING v1 — the C engine. C11, no dependencies.
-#   make test            unit tests + differential tests (numbers, parsing, running), with ASan and UBSan
+# KING v1 — the C engine of Queen Requiem. C11, no dependencies.
+#   make                 build/release/queen: the `queen` command (-O2, lang/ built in)
+#   make test            unit tests + golden tests + differential tests against the prototype,
+#                        on a separate build with ASan and UBSan (build/king)
 #   make test CC=clang   same with clang
 
 CC      ?= cc
@@ -10,14 +12,30 @@ SRC      = src/base.c src/bigint.c src/numfmt.c
 HDR      = src/base.h src/bigint.h src/numfmt.h
 FRONT    = src/unicode_tables.c src/support.c src/lexer.c src/parser.c src/astdump.c src/main.c
 FRONTH   = src/front.h src/unicode.h
-VMOON    = src/value.c src/num.c src/display.c src/compile.c src/vm.c src/weathergirl.c src/files.c src/difflib.c
+VMOON    = src/value.c src/num.c src/display.c src/compile.c src/vm.c src/weathergirl.c src/files.c src/difflib.c \
+           src/tester.c
+LANGS    = ../lang/en.map ../lang/ru.map ../lang/messages.en ../lang/messages.ru
+RELEASE  = -O2 -DNDEBUG
 VMOONH   = src/vm.h
 BUILD    = build
 
-.PHONY: test clean
+.PHONY: release test clean
+
+release: $(BUILD)/release/queen
+
+$(BUILD)/release/queen: $(SRC) $(HDR) $(FRONT) $(FRONTH) $(VMOON) $(VMOONH) $(BUILD)/lang_embed.c | $(BUILD)
+	mkdir -p $(BUILD)/release
+	$(CC) $(WARN) $(RELEASE) -Isrc -o $@ $(SRC) $(FRONT) $(VMOON) $(BUILD)/lang_embed.c -lm
+
+$(BUILD)/embed: tools/embed.c | $(BUILD)
+	$(CC) -std=c11 -O1 -o $@ tools/embed.c
+
+$(BUILD)/lang_embed.c: $(BUILD)/embed $(LANGS)
+	$(BUILD)/embed $@ $(LANGS)
 
 test: $(BUILD)/test_base $(BUILD)/bigcalc $(BUILD)/closematch $(BUILD)/king
 	$(BUILD)/test_base
+	cd .. && $(abspath $(BUILD)/king) test tests
 	$(PYTHON) tests/diff_difflib.py $(BUILD)/closematch 20000 2026
 	$(PYTHON) tests/diff_test.py $(BUILD)/bigcalc 6000 2026
 	$(PYTHON) tests/diff_test.py $(BUILD)/bigcalc 6000 1
@@ -30,8 +48,8 @@ test: $(BUILD)/test_base $(BUILD)/bigcalc $(BUILD)/closematch $(BUILD)/king
 
 king: $(BUILD)/king
 
-$(BUILD)/king: $(SRC) $(HDR) $(FRONT) $(FRONTH) $(VMOON) $(VMOONH) | $(BUILD)
-	$(CC) $(WARN) $(SAN) -o $@ $(SRC) $(FRONT) $(VMOON) -lm
+$(BUILD)/king: $(SRC) $(HDR) $(FRONT) $(FRONTH) $(VMOON) $(VMOONH) $(BUILD)/lang_embed.c | $(BUILD)
+	$(CC) $(WARN) $(SAN) -Isrc -o $@ $(SRC) $(FRONT) $(VMOON) $(BUILD)/lang_embed.c -lm
 
 $(BUILD)/test_base: tests/test_base.c $(SRC) $(HDR) | $(BUILD)
 	$(CC) $(WARN) $(SAN) -o $@ tests/test_base.c $(SRC) -lm

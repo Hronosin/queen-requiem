@@ -29,8 +29,9 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-LAUNCHER = os.path.join(ROOT, "queen")
+PROTOTYPE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+ROOT = os.path.dirname(PROTOTYPE)                  # the repository: tests/ and lang/ live there
+LAUNCHER = os.path.join(PROTOTYPE, "queen")
 
 
 def _env():

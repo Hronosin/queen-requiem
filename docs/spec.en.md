@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 0.9.1 — 🧊 frozen reference (matches implementation `queen` 0.9.1) · Decisions log: [decisions.md](decisions.md)
+**Version:** 1.0 — 👑 (implementation: `queen` 1.0.0, KING v1) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -32,7 +32,7 @@ keeps a game review of what happened. The vocabulary comes from chess, after the
 | Name | Role |
 |---|---|
 | **Queen Requiem** | the language described here |
-| **KING** | the execution engine (v0.x: tree-walking interpreter in Python, the reference; v1: bytecode VM in C, D-025) |
+| **KING** | the execution engine: v1 is a bytecode VM in C (D-025, D-046); v0, the tree-walking interpreter in Python on which the language was designed, lives on as the QR Prototype |
 | **Weathergirl** | the standard library (§12) |
 | **identity** | the inspection facility (`inspect`, §8.12) |
 | **VMOON** | Virtual Machine Of Ordered Nodes — the bytecode VM inside KING v1 (D-028) |
@@ -50,11 +50,11 @@ keeps a game review of what happened. The vocabulary comes from chess, after the
 The specification version has the form `MAJOR.MINOR`. While `MAJOR` is `0`, any change may be
 incompatible. An implementation states which specification version it follows.
 
-**Freeze.** Version 0.7 is the frozen reference that KING v1 (the C engine) must match, checked by the
-golden tests (§13.1). Until KING v1 passes them all, the spec changes only to fix bugs, each with a
-decisions-log entry. Two deliberate exceptions, each made before that part was ported to C, so the port doesn't happen
-twice: 0.8 made plans easier to read (`need`, `else:`, D-039); 0.9 made classes classic (`self.new = ...`
-in methods, fields that see the fields above, `is`, D-041).
+**Stability.** Since 1.0 `MAJOR` is `1`: within 1.x the language only grows — a program that works in 1.0
+works in every 1.x the same way, and an incompatible change would need 2.0. The golden tests (§13.1) are the
+contract. History: 0.7 was frozen as the reference that KING v1 (the C engine) had to match; 0.8 (plans:
+`need`, `else:`, D-039), 0.9 (classic classes, D-041), 0.9.1 (file edge cases, D-043) and 1.0 (comments `//`
+and `/* */`, D-045) were made in both engines before KING v1 became the implementation (D-046).
 
 ---
 
@@ -943,13 +943,13 @@ with `:` starts a block that ends with an empty line.
 
 ### §13.1 Tests
 
-`queen test` runs every `tests/**/name.qn` as a separate process and compares everything it printed
+`queen test [folder|file]` (default: `tests` in the current folder) runs every `name.qn` under it as a separate process and compares everything it printed
 (output and errors, in order) plus its exit code with `name.out`. `name.in` is fed as keyboard input,
 `name.args` replaces the command-line arguments (`{file}` stands for the test file). The environment is
 pinned (no colours, `C` locale, `QUEEN_SEED=42` for `random`) so results don't depend on the machine.
 `queen test --update` rewrites `.out` files; it is used only after reading the diff and agreeing that the
-new output is correct. `queen test --engine PATH` runs the same tests with another engine binary — the C engine,
-KING v1 — so one set of golden files is the ruler for both engines.
+new output is correct. `queen test --engine PATH` runs the same tests with another engine — e.g. `prototype/queen`, the Python
+prototype — so one set of golden files is the ruler for every engine.
 
 ---
 

@@ -793,3 +793,47 @@ generator writes comments of every kind; 12,000 broken programs + 2,700 runs, 0 
 комментарии всех видов; 12 000 сломанных программ + 2 700 прогонов, 0 различий; новые эталонные тесты
 `core/comments`, `errors/lex_comment_*`, `errors/lex_code_after_comment`. Спека §2.3.
 
+### D-046 — Queen Requiem 1.0: KING v1 is `queen`; the Python engine retires as the QR Prototype · Queen Requiem 1.0: KING v1 — это `queen`; движок на Python уходит в отставку как QR Prototype (2026-12-02)
+
+**EN.** KING v1 passes every golden test (200/200) and the differential tests against the Python engine on
+everything the language can do, so it becomes the implementation and the language becomes **1.0**.
+- **One file, no dependencies.** `make` in the root builds `./queen` (-O2) and `make install` copies it to
+  `~/.local/bin`. The keyword maps and every message (`lang/`) are built into the binary by `king/tools/embed.c`,
+  so an installed `queen` needs nothing next to it; `QUEEN_LANG_DIR=lang` reads the files instead, for editing
+  translations live. `#!/usr/bin/env queen` works as a first line (it's a comment to QUEEN).
+- **`queen test` in C** (`king/src/tester.c`), the port of `tester.py`: same sandbox per test, pinned
+  environment, `.in`/`.args`, `--update`, `--engine PATH` (e.g. `prototype/queen`), with a small unified diff.
+  Default folder: `tests` in the current folder, so it works for anyone's own programs.
+- **The Python engine retires with honours** (Hronosin: "отдать честь как прототипной версии"): moved to
+  `prototype/`, version string "QR Prototype (KING v0 …)", a README that says what it did. It is frozen at 1.0
+  and stays in the repository as the ruler: the differential tests (`make test`) keep demanding identical
+  behaviour on everything 1.0 can do, and CI still runs every golden test on it with Python 3.8–3.13. Features
+  after 1.0 go to KING v1 only, proven by golden tests.
+- **Stability** (spec §1): since 1.0 the language only grows within 1.x; an incompatible change would need 2.0.
+- A gcc `-O2` build (new in CI) showed a `-Wclobbered` warning: a variable of `instantiate` could in principle
+  be clobbered by the `longjmp` of a field default. The default now runs in a function of its own.
+Proof: `./queen test` 200/200 (gcc and clang, -O2); `make test` — unit tests, the golden tests on the ASan
+build, and every differential test against the prototype — green on gcc+ASan/UBSan and clang; the prototype
+200/200 via `./queen test --engine prototype/queen` and its own tester.
+**RU.** KING v1 проходит все эталонные тесты (200/200) и дифф-тесты против движка на Python на всём, что умеет
+язык, поэтому он становится реализацией, а язык — **1.0**.
+- **Один файл, без зависимостей.** `make` в корне собирает `./queen` (-O2), `make install` копирует его в
+  `~/.local/bin`. Словари ключевых слов и все сообщения (`lang/`) встраиваются в бинарник через
+  `king/tools/embed.c`, поэтому установленному `queen` рядом ничего не нужно; `QUEEN_LANG_DIR=lang` читает файлы
+  напрямую — чтобы править переводы на лету. `#!/usr/bin/env queen` работает первой строкой (для QUEEN это
+  комментарий).
+- **`queen test` на C** (`king/src/tester.c`) — перенос `tester.py`: та же песочница на каждый тест,
+  закреплённое окружение, `.in`/`.args`, `--update`, `--engine ПУТЬ` (например `prototype/queen`), с небольшим
+  unified diff. Папка по умолчанию — `tests` в текущей папке, так что это работает и для своих программ.
+- **Движок на Python уходит в почётную отставку** (Hronosin: «отдать честь как прототипной версии»):
+  переехал в `prototype/`, строка версии «QR Prototype (KING v0 …)», README о том, что он сделал. Он заморожен
+  на 1.0 и остаётся в репозитории линейкой: дифф-тесты (`make test`) по-прежнему требуют одинакового поведения
+  на всём, что умеет 1.0, а CI гоняет на нём все эталонные тесты на Python 3.8–3.13. Возможности после 1.0
+  появляются только в KING v1, доказательство — эталонные тесты.
+- **Стабильность** (спека §1): с 1.0 язык внутри 1.x только растёт; несовместимое изменение потребовало бы 2.0.
+- Сборка gcc `-O2` (новая в CI) показала предупреждение `-Wclobbered`: переменная `instantiate` теоретически
+  могла испортиться при `longjmp` из значения поля по умолчанию. Теперь значение вычисляется в отдельной функции.
+Доказательства: `./queen test` 200/200 (gcc и clang, -O2); `make test` — модульные тесты, эталонные тесты на
+сборке с ASan и все дифф-тесты против прототипа — зелёный на gcc с ASan+UBSan и clang; прототип 200/200 через
+`./queen test --engine prototype/queen` и своим тестером.
+

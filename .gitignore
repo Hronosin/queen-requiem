@@ -3,3 +3,4 @@ __pycache__/
 examples/*.json
 examples/*.txt
 king/build/
+/queen

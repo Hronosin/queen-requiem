@@ -12,43 +12,15 @@
 #include "unicode.h"
 #include "vm.h"
 
-#define QUEEN_VERSION "0.9.1"   /* the language version; the same as the reference's cli.VERSION */
+#define QUEEN_VERSION "1.0.0"   /* the language version (the prototype says the same) */
 
-static char g_lang_dir[4096];
 
 /* Under AddressSanitizer a huge malloc must fail like it does in a normal build (QUEEN reports
  * "out of memory" as an ordinary error), instead of aborting the process. Unused otherwise. */
 const char *__asan_default_options(void);
 const char *__asan_default_options(void) { return "allocator_may_return_null=1"; }
 
-static bool dir_has_maps(const char *dir)
-{
-    char path[4200];
-    snprintf(path, sizeof path, "%s/en.map", dir);
-    return access(path, R_OK) == 0;
-}
-
-/* lang/ lives in the repository root; the binary is in king/build/ */
-static bool find_lang_dir(const char *argv0)
-{
-    const char *env = getenv("QUEEN_LANG_DIR");
-    if (env && dir_has_maps(env)) { snprintf(g_lang_dir, sizeof g_lang_dir, "%s", env); return true; }
-    char exe[2048] = "";
-    ssize_t k = readlink("/proc/self/exe", exe, sizeof exe - 1);
-    if (k > 0) exe[k] = '\0';
-    else snprintf(exe, sizeof exe, "%s", argv0);
-    char *slash = strrchr(exe, '/');
-    if (slash) *slash = '\0';
-    else strcpy(exe, ".");
-    const char *rel[] = {"/../../lang", "/../lang", "/lang"};
-    for (int i = 0; i < 3; i++) {
-        char cand[4096];
-        snprintf(cand, sizeof cand, "%s%s", exe, rel[i]);
-        if (dir_has_maps(cand)) { snprintf(g_lang_dir, sizeof g_lang_dir, "%s", cand); return true; }
-    }
-    fputs("💀 can't find the lang/ folder (set QUEEN_LANG_DIR)\n", stderr);
-    return false;
-}
+int queen_test(int argc, char **argv, const char *self);   /* tester.c */
 
 static int lang_from_flag(const char *v) { return v && strcmp(v, "ru") == 0 ? LANG_RU : LANG_EN; }
 
@@ -425,7 +397,9 @@ static int repl(const char *lang_flag, int flag_lang)
 
 int main(int argc, char **argv)
 {
-    if (!find_lang_dir(argv[0]) || !maps_load(g_lang_dir) || !catalog_load(g_lang_dir)) return 1;
+    const char *lang_dir = getenv("QUEEN_LANG_DIR");      /* else: the lang/ built into the binary */
+    if (lang_dir && !*lang_dir) lang_dir = NULL;
+    if (!maps_load(lang_dir) || !catalog_load(lang_dir)) return 1;
     /* flags, taken out the way the reference's _take_flag does */
     const char *args[256];
     int na = 0;
@@ -458,6 +432,13 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "version") || !strcmp(cmd, "--version") || !strcmp(cmd, "-v")) {
         puts("Queen Requiem " QUEEN_VERSION " (KING v1: VMOON + Episode X, Weathergirl core)");
         return 0;
+    }
+    if (!strcmp(cmd, "test")) {
+        char self[4096];
+        ssize_t k = readlink("/proc/self/exe", self, sizeof self - 1);
+        if (k <= 0) { fputs("💀 can't find myself (/proc/self/exe)\n", stderr); return 2; }
+        self[k] = '\0';
+        return queen_test(na - 1, (char **)args + 1, self);
     }
     if (!strcmp(cmd, "show")) {
         if (na < 2) { fputs("queen show файл.qn --to en|ru\n", stderr); return 2; }
