@@ -1,0 +1,12 @@
+💀 Error — err_sort_key.qn, line 2
+  2 │     return item.damage / item.weight
+                             ^
+  Division by zero. Not even the Queen can do that.
+  💡 Check the divisor first: if divisor != 0: ...
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     item = {"damage": 5, "weight": 0}
+     by_damage = <function by_damage(item)>
+     items = [{"damage": 10, "weight": 2}, {"damage": 5, "weight": 0}]
+  📜 Path to death: main program → by_damage (called on line 4)
+[exit 1]

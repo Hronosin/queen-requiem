@@ -1,0 +1,30 @@
+# Weathergirl 1.1: lists and texts in, NEW lists and texts out (only insert changes its list)
+let nums = [3, 1.5, 2, -7, 2]
+say sort(nums), reverse(nums), unique(nums)
+say nums
+say sort("queen"), reverse("requiem"), unique("mississippi")
+say sort(["pear", "Apple", "fig"]), sort(["pear", "Apple", "fig"], lower), sort(["pear", "Apple", "fig"], length)
+
+class Hero:
+    let name = "?"
+    let hp = 0
+func strongest_first(h):
+    return -h.hp
+let party = [Hero("Subaru", 1), Hero("Emilia", 100), Hero("Rem", 100), Hero("Beatrice", 50)]
+for h in sort(party, strongest_first):
+    say pad(h.name, 9), h.hp
+say party[0].name, "is still first: sort made a new list"
+
+let line = [1, 2, 3]
+insert(line, 0, 0)
+insert(line, -1, 4)
+insert(line, 2, "x")
+say line
+say part("requiem", 0, 2), part(line, 1, -2), part(line, -2, -1), "[" + part("abc", 3, 2) + "]"
+
+let world = {"heroes": [[1, 2]], "map": "forest"}
+push(world.heroes, world)
+let save_slot = copy(world)
+push(save_slot.heroes[0], 99)
+say world.heroes[0], save_slot.heroes[0], save_slot.heroes[1] == save_slot
+say shuffle([1, 2, 3, 4, 5]), shuffle("abcdef"), sort(shuffle([5, 4, 3, 2, 1]))

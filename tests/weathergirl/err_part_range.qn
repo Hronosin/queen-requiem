@@ -1,0 +1,1 @@
+say part("queen", 1, 10)

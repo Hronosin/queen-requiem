@@ -1,0 +1,14 @@
+[-7, 1.5, 2, 2, 3] [2, -7, 2, 1.5, 3] [3, 1.5, 2, -7]
+[3, 1.5, 2, -7, 2]
+eenqu meiuqer misp
+["Apple", "fig", "pear"] ["Apple", "fig", "pear"] ["fig", "pear", "Apple"]
+Emilia    100
+Rem       100
+Beatrice  50
+Subaru    1
+Subaru is still first: sort made a new list
+[0, 1, "x", 2, 3, 4]
+req [1, "x", 2, 3] [3, 4] []
+[1, 2] [1, 2, 99] true
+[4, 2, 3, 5, 1] dacefb [1, 2, 3, 4, 5]
+[exit 0]

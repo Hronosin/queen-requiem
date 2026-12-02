@@ -1,0 +1,14 @@
+# a sort key that dies inside a move: the plan moves on, and sort keeps working afterwards
+func by_hp(h):
+    return h["hp"]
+plan pick:
+    move:
+        say sort([{"hp": 2}, {"name": "no hp"}], by_hp)
+    move:
+        say sort([{"hp": 2}, {"hp": 1}], by_hp)
+inspect pick
+say sort([[3], [1, 2], []], length)
+func loud(x):
+    say "key of", x
+    return x
+say sort([2, 1], loud)

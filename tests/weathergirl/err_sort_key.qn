@@ -1,0 +1,4 @@
+func by_damage(item):
+    return item.damage / item.weight
+let items = [{"damage": 10, "weight": 2}, {"damage": 5, "weight": 0}]
+say sort(items, by_damage)

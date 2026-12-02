@@ -338,6 +338,7 @@ typedef struct VM {
     const char *filename;
     const char *base_dir;
     bool repl;              /* interactive mode: expression commands show their value */
+    size_t stop_frames;     /* vm_call: a return that leaves this many frames ends the nested run (0: none) */
     bool started;           /* vm_begin done: builtins and the main scope exist */
 
     /* output */
@@ -449,7 +450,13 @@ Proto *compile_program(VM *vm, const NodeList *body);
 /* ---- running (vm.c) ---- */
 /* Runs a parsed program; prints the error report itself. Returns the exit status (0 / 1). */
 int vm_run(VM *vm, const NodeList *body);        /* vm_begin + vm_exec */
-bool vm_begin(VM *vm);                            /* builtins, the main scope, signals; false on failure */
+bool vm_begin(VM *vm);
+/* calls a QUEEN value (function, method, class, builtin) from C — e.g. sort's key — and gives its result.
+ * `args` must not point into the VM stack. An error flies out like any other. */
+Value vm_call(VM *vm, Value fn, const Value *args, int argc, const Node *at);
+int vm_order(Value a, Value b, bool *ok);   /* <0, 0, >0 like `<` (§6.6); *ok false: they can't be compared */
+void vm_root(VM *vm, Value v);          /* keeps a value alive for Episode X while a builtin calls QUEEN code */
+void vm_unroot(VM *vm, size_t n);                            /* builtins, the main scope, signals; false on failure */
 int vm_exec(VM *vm, const NodeList *body);        /* runs one program (or one REPL chunk) in the main scope;
                                                    * after an error the VM is ready for the next one */
 

@@ -102,6 +102,9 @@ save_bad = Only data can be saved (numbers, text, true/false, nothing, lists, di
 save_number_key = In a file dictionary keys become text, but {where} has a number key {key} — after loading it would silently become text.
 empty_needle = {fn} needs something to look for, but got an empty text.
 pad_too_wide = {fn} can make a text at most 1000000 characters wide, not {n}.
+insert_range = {fn}: there's no place {pos} in a list of length {n}.
+sort_mixed = {fn} can't compare {a} with {b}: only numbers with numbers, or texts with texts.
+part_range = {fn}: position {pos} is outside — the length is {n}.
 save_cycle = {where} contains itself, so the file would never end.
 save_too_deep = {where} has lists or dictionaries nested deeper than {max} levels — a file keeps at most {max}.
 file_failed = Couldn't work with '{path}': {reason}.
@@ -126,6 +129,9 @@ out_of_memory = Out of memory: the value got far too huge.
 internal = This isn't your fault, it's a bug inside QUEEN itself: {msg}
 
 [hint]
+insert_range = Places go from 0 (the start) to {n} (the end); -1 is the end too.
+sort_mixed = Give {fn} a function that turns every item into a number or a text — it sorts by that.
+part_range = Positions go from 0 to {last}; -1 is the last one.
 empty_needle = Give it at least one character to look for.
 unknown_char = If it's meant as text, put it in quotes: "..."
 comment_unclosed = Close it with */ — every /* needs its own */ (comments can be nested).

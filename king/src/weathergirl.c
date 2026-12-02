@@ -840,6 +840,238 @@ static Value f_pad_left(VM *vm, Value *a, int argc, const Node *at, const char *
     return pad(vm, a, at, fn, true);
 }
 
+
+/* ====================================================================== Weathergirl 1.1: sequences
+ * A list or a text in, a NEW list or text out: only insert (like push and remove) changes its list. */
+
+/* the items of a list (copied) or the characters of a text, as a fresh list */
+static Value items_of(VM *vm, Value x)
+{
+    if (is_list(x)) {
+        List *l = AS_LIST(x);
+        Value r = list_new(vm, l->len);
+        for (size_t i = 0; i < l->len; i++) list_push(vm, AS_LIST(r), l->items[i]);
+        return r;
+    }
+    Text *t = AS_TEXT(x);
+    Value r = list_new(vm, t->len);
+    for (size_t i = 0; i < t->len;) {
+        size_t k = 1;
+        while (i + k < t->len && ((unsigned char)t->s[i + k] & 0xC0) == 0x80) k++;
+        list_push(vm, AS_LIST(r), text_new(vm, t->s + i, k));
+        i += k;
+    }
+    return r;
+}
+
+/* back to the kind it came from: a list stays a list, characters become a text again */
+static Value same_kind(VM *vm, Value like, Value items)
+{
+    if (is_list(like)) return items;
+    List *l = AS_LIST(items);
+    StrBuf b;
+    sb_init(&b);
+    for (size_t i = 0; i < l->len; i++) sb_append(&b, AS_TEXT(l->items[i])->s, AS_TEXT(l->items[i])->len);
+    Value r = text_new(vm, b.data ? b.data : "", b.len);
+    sb_free(&b);
+    return r;
+}
+
+static Value f_sort(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    Value x = a[0], key = argc > 1 ? a[1] : v_nothing();
+    want(vm, at, fn, 1, x, is_list(x) || is_text(x), "list", "text");
+    Value items = items_of(vm, x);
+    vm_root(vm, items);
+    size_t n = AS_LIST(items)->len, rooted = 1;
+    Value keys = items;
+    if (argc > 1) {                               /* sort by what the function says about each item */
+        keys = list_new(vm, n);
+        vm_root(vm, keys);
+        rooted++;
+        for (size_t i = 0; i < n; i++) {
+            Value it = AS_LIST(items)->items[i];
+            Value k = vm_call(vm, key, &it, 1, at);
+            list_push(vm, AS_LIST(keys), k);
+        }
+    }
+    /* a stable merge sort of positions: equal keys keep their order */
+    Value idx = list_new(vm, n), tmp = list_new(vm, n);
+    vm_root(vm, idx);
+    vm_root(vm, tmp);
+    rooted += 2;
+    for (size_t i = 0; i < n; i++) { list_push(vm, AS_LIST(idx), v_int((int64_t)i)); list_push(vm, AS_LIST(tmp), v_int(0)); }
+    Value *I = AS_LIST(idx)->items, *T = AS_LIST(tmp)->items, *K = AS_LIST(keys)->items;
+    for (size_t width = 1; width < n; width *= 2) {
+        for (size_t lo = 0; lo < n; lo += 2 * width) {
+            size_t mid = lo + width < n ? lo + width : n, hi = lo + 2 * width < n ? lo + 2 * width : n;
+            size_t i = lo, j = mid, k = lo;
+            while (i < mid && j < hi) {
+                bool ok;
+                Value kj = K[I[j].as.i], ki = K[I[i].as.i];
+                int c = vm_order(kj, ki, &ok);
+                if (!ok) {
+                    rt_begin(vm, "sort_mixed", at);
+                    rt_param_cstr(vm, "fn", fn);
+                    rt_param_cstr(vm, "a", type_name(ki));
+                    rt_param_cstr(vm, "b", type_name(kj));
+                    rt_throw(vm);
+                }
+                if (c < 0) T[k++] = I[j++];
+                else T[k++] = I[i++];
+            }
+            while (i < mid) T[k++] = I[i++];
+            while (j < hi) T[k++] = I[j++];
+        }
+        memcpy(I, T, n * sizeof(Value));
+    }
+    Value r = list_new(vm, n);
+    for (size_t i = 0; i < n; i++) list_push(vm, AS_LIST(r), AS_LIST(items)->items[I[i].as.i]);
+    r = same_kind(vm, x, r);
+    vm_unroot(vm, rooted);
+    return r;
+}
+
+static Value f_reverse(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_list(a[0]) || is_text(a[0]), "list", "text");
+    Value items = items_of(vm, a[0]);
+    List *l = AS_LIST(items);
+    for (size_t i = 0, j = l->len; i + 1 < j; i++, j--) {
+        Value t = l->items[i];
+        l->items[i] = l->items[j - 1];
+        l->items[j - 1] = t;
+    }
+    return same_kind(vm, a[0], items);
+}
+
+static Value f_shuffle(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_list(a[0]) || is_text(a[0]), "list", "text");
+    Value items = items_of(vm, a[0]);
+    List *l = AS_LIST(items);
+    for (size_t i = l->len; i-- > 1;) {           /* Fisher–Yates, from the end */
+        size_t j = (size_t)randbelow(vm, v_int((int64_t)i + 1)).as.i;
+        Value t = l->items[i];
+        l->items[i] = l->items[j];
+        l->items[j] = t;
+    }
+    return same_kind(vm, a[0], items);
+}
+
+static Value f_unique(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_list(a[0]) || is_text(a[0]), "list", "text");
+    Value items = items_of(vm, a[0]);
+    List *l = AS_LIST(items);
+    Value seen = dict_new(vm);                    /* numbers and texts: by key (1 and 1.0 are one) */
+    Value r = list_new(vm, l->len);
+    for (size_t i = 0; i < l->len; i++) {
+        Value v = l->items[i];
+        bool dup = false;
+        if (is_num(v) || is_text(v)) {
+            if (v.tag == V_FLOAT && isnan(v.as.f)) dup = false;          /* nan is never equal to anything */
+            else if (dict_find(vm, AS_DICT(seen), v)) dup = true;
+            else dict_set(vm, AS_DICT(seen), v, v_bool(true));
+        } else {
+            List *rl = AS_LIST(r);
+            for (size_t k = 0; k < rl->len && !dup; k++) dup = deep_eq(vm, rl->items[k], v);
+        }
+        if (!dup) list_push(vm, AS_LIST(r), v);
+    }
+    return same_kind(vm, a[0], r);
+}
+
+static _Noreturn void position_error(VM *vm, const char *key, const Node *at, const char *fn, Value pos, size_t n)
+{
+    rt_begin(vm, key, at);
+    rt_param_cstr(vm, "fn", fn);
+    rt_param_val(vm, "pos", pos, false);
+    rt_param_long(vm, "n", (long)n);
+    rt_param_long(vm, "last", (long)n - 1);
+    rt_throw(vm);
+}
+
+/* insert(list, position, item): afterwards list[position] is the item; negative counts from the end */
+static Value f_insert(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_list(a[0]), "list", NULL);
+    want(vm, at, fn, 2, a[1], is_int(a[1]), "number", NULL);
+    List *l = AS_LIST(a[0]);
+    size_t n = l->len;
+    int64_t p = a[1].tag == V_INT ? a[1].as.i : INT64_MAX;
+    if (p < 0) p += (int64_t)n + 1;
+    if (a[1].tag != V_INT || p < 0 || p > (int64_t)n) position_error(vm, "insert_range", at, fn, a[1], n);
+    Value v = a[2];
+    list_push(vm, l, v);                          /* make room, then shift */
+    memmove(l->items + p + 1, l->items + p, (n - (size_t)p) * sizeof(Value));
+    l->items[p] = v;
+    return v_nothing();
+}
+
+/* part(x, from, to): from..to, both included, like range; negative counts from the end */
+static Value f_part(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    want(vm, at, fn, 1, a[0], is_list(a[0]) || is_text(a[0]), "list", "text");
+    want(vm, at, fn, 2, a[1], is_int(a[1]), "number", NULL);
+    want(vm, at, fn, 3, a[2], is_int(a[2]), "number", NULL);
+    Value items = items_of(vm, a[0]);
+    List *l = AS_LIST(items);
+    int64_t n = (int64_t)l->len;
+    int64_t from = a[1].tag == V_INT ? a[1].as.i : INT64_MAX, to = a[2].tag == V_INT ? a[2].as.i : INT64_MAX;
+    if (from < 0 && from != INT64_MIN) from += n;
+    if (to < 0 && to != INT64_MIN) to += n;
+    /* from may be n (an empty part at the end), to may be -1 after counting from the end (empty at the start) */
+    if (a[1].tag != V_INT || from < 0 || from > n) position_error(vm, "part_range", at, fn, a[1], (size_t)n);
+    if (a[2].tag != V_INT || to < -1 || to >= n) position_error(vm, "part_range", at, fn, a[2], (size_t)n);
+    Value r = list_new(vm, 0);
+    for (int64_t i = from; i <= to; i++) list_push(vm, AS_LIST(r), l->items[i]);
+    return same_kind(vm, a[0], r);
+}
+
+/* copy(x): a deep copy — lists, dictionaries and objects all new, shared and self-containing parts too */
+typedef struct { Obj *from; Value to; } Copied;
+typedef struct { Copied *data; size_t len, cap; } CopyMap;
+
+static Value deep_copy(VM *vm, Value v, CopyMap *seen)
+{
+    if (!(is_list(v) || is_dict(v) || is_obj(v, O_INSTANCE))) return v;   /* texts and numbers never change */
+    for (size_t i = 0; i < seen->len; i++)
+        if (seen->data[i].from == v.as.o) return seen->data[i].to;
+    Value r;
+    if (is_list(v)) r = list_new(vm, AS_LIST(v)->len);
+    else if (is_dict(v)) r = dict_new(vm);
+    else r = v_obj(instance_new(vm, ((Instance *)v.as.o)->cls));
+    VEC_PUSH(*seen, ((Copied){v.as.o, r}));
+    if (is_list(v)) {
+        List *l = AS_LIST(v);
+        for (size_t i = 0; i < l->len; i++) list_push(vm, AS_LIST(r), deep_copy(vm, l->items[i], seen));
+    } else if (is_dict(v)) {
+        Dict *d = AS_DICT(v);
+        for (size_t i = 0; i < d->n; i++)
+            if (d->e[i].live) dict_set(vm, AS_DICT(r), d->e[i].key, deep_copy(vm, d->e[i].val, seen));
+    } else {
+        Scope *f = ((Instance *)v.as.o)->fields;
+        Scope *to = ((Instance *)r.as.o)->fields;
+        for (size_t i = 0; i < f->n; i++) scope_set(vm, to, f->vars[i].sym, deep_copy(vm, f->vars[i].val, seen));
+    }
+    return r;
+}
+
+static Value f_copy(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc; (void)at; (void)fn;
+    CopyMap seen = {0};
+    Value r = deep_copy(vm, a[0], &seen);
+    free(seen.data);
+    return r;
+}
+
 /* module `files`: files.c */
 Value f_read(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 Value f_lines(VM *vm, Value *a, int argc, const Node *at, const char *fn);
@@ -866,6 +1098,9 @@ const BuiltinDef WEATHERGIRL[] = {
     {"replace", f_replace, 3, 3, NULL}, {"starts", f_starts, 2, 2, NULL}, {"ends", f_ends, 2, 2, NULL},
     {"find", f_find, 2, 2, NULL}, {"count", f_count, 2, 2, NULL},
     {"pad", f_pad, 2, 2, NULL}, {"pad_left", f_pad_left, 2, 2, NULL},
+    {"sort", f_sort, 1, 2, NULL}, {"reverse", f_reverse, 1, 1, NULL}, {"shuffle", f_shuffle, 1, 1, NULL},
+    {"unique", f_unique, 1, 1, NULL}, {"insert", f_insert, 3, 3, NULL}, {"part", f_part, 3, 3, NULL},
+    {"copy", f_copy, 1, 1, NULL},
 };
 #define FIRST_1_1 "upper"     /* the first function of Weathergirl 1.1 in the table above */
 const int WEATHERGIRL_COUNT = (int)(sizeof WEATHERGIRL / sizeof WEATHERGIRL[0]);

@@ -75,6 +75,13 @@ find = find
 count = count
 pad = pad
 pad_left = pad_left
+sort = sort
+reverse = reverse
+shuffle = shuffle
+unique = unique
+insert = insert
+part = part
+copy = copy
 
 # --- module files (use files) ---
 read = read

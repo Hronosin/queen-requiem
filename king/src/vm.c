@@ -803,7 +803,7 @@ void vm_note(VM *vm, const char *key, int line, const Param *params, int nparams
 /* ====================================================================== rules (king.check_rules & co.) */
 
 #define MAX_CASCADE 100
-enum { R_HALT, R_MOVE_END, R_COND_END, R_RULE_END, R_EXIT, R_FIELD_END };
+enum { R_HALT, R_MOVE_END, R_COND_END, R_RULE_END, R_EXIT, R_FIELD_END, R_CALL_END };
 enum { EXIT_JUMP, EXIT_RETURN };
 static int run(VM *vm);
 
@@ -1099,6 +1099,7 @@ static int s_plan(VM *vm, const PlanInfo *info, size_t *next)
     size_t move_sp = vm->sp, saved_frames = vm->nframes;
     int saved_depth = vm->depth;
     bool saved_in_rule = vm->in_rule;
+    size_t saved_stop = vm->stop_frames;          /* an error inside a sort key etc. skips vm_call's restore */
     jmp_buf jb, *outer = vm->jmp;
     volatile int i;
     volatile int result = PLAN_DONE;
@@ -1114,6 +1115,7 @@ static int s_plan(VM *vm, const PlanInfo *info, size_t *next)
             break;
         }
         vm->jmp = outer;
+        vm->stop_frames = saved_stop;
         if (vm->err_fatal) {                       /* not a QUEEN error: plans don't catch it */
             QError keep = vm->err;                 /* (the reference's `finally` still names the game) */
             bool keep_scope = vm->err_has_scope;
@@ -1534,6 +1536,7 @@ static int run(VM *vm)
         case OP_RETURN: case OP_RETURN_NOTHING: {
             Value v = op == OP_RETURN ? POP() : v_nothing();
             do_return(vm, v);
+            if (vm->stop_frames && vm->nframes == vm->stop_frames) return R_CALL_END;   /* back to vm_call */
             RELOAD();
             break;
         }
@@ -1887,6 +1890,55 @@ static Value field_default(VM *vm, ClassV *cls, const ClassField *f, Scope *abov
 }
 
 /* king.instantiate: defaults for every field (seeing the fields above), then init or the arguments in order */
+/* ---------------------------------------------------------------- calling QUEEN from C */
+
+static void call_value(VM *vm, int argc, const Node *at);
+Value vm_call(VM *vm, Value fn, const Value *args, int argc, const Node *at)
+{
+    size_t frames = vm->nframes;
+    if (is_obj(fn, O_BUILTIN)) {                /* a Weathergirl function speaks under its own name */
+        const BuiltinDef *b = &WEATHERGIRL[((Builtin *)fn.as.o)->id];
+        const char *name = maps_word_for(b->name, g_display);
+        if (argc < b->min_args || argc > b->max_args) {
+            char want[48];
+            if (b->min_args == b->max_args) snprintf(want, sizeof want, "%d", b->min_args);
+            else snprintf(want, sizeof want, "%d–%d", b->min_args, b->max_args);
+            rt_begin(vm, "builtin_arity", at);
+            rt_param_cstr(vm, "name", name);
+            rt_param_cstr(vm, "want", want);
+            rt_param_long(vm, "got", argc);
+            rt_throw(vm);
+        }
+        Value copy[8];
+        for (int i = 0; i < argc && i < 8; i++) copy[i] = args[i];
+        return b->fn(vm, copy, argc, at, name);
+    }
+    push(vm, fn);
+    for (int i = 0; i < argc; i++) push(vm, args[i]);
+    call_value(vm, argc, at);
+    if (vm->nframes > frames) {                 /* a QUEEN function: run it until it returns here */
+        size_t saved = vm->stop_frames;
+        vm->stop_frames = frames;
+        run(vm);                                /* -> R_CALL_END */
+        vm->stop_frames = saved;
+    }
+    return vm->stack[--vm->sp];
+}
+
+void vm_root(VM *vm, Value v) { push(vm, v); }
+void vm_unroot(VM *vm, size_t n) { vm->sp -= n; }
+
+static int text_cmp(Text *x, Text *y);
+
+int vm_order(Value a, Value b, bool *ok)
+{
+    *ok = true;
+    if (is_num(a) && is_num(b)) return num_cmp(a, b);
+    if (is_text(a) && is_text(b)) return text_cmp(AS_TEXT(a), AS_TEXT(b));
+    *ok = false;
+    return 0;
+}
+
 static void instantiate(VM *vm, ClassV *cls, size_t base, int argc, const Node *at)
 {
     Instance *obj = instance_new(vm, cls);
@@ -2016,6 +2068,7 @@ static void unwind_all(VM *vm)
     vm->in_rule = false;
     vm->signal = v_nothing();
     vm->oom_node = NULL;
+    vm->stop_frames = 0;
     g_exit.levels = 0;
     g_exit.value = v_nothing();
     g_interrupted = 0;

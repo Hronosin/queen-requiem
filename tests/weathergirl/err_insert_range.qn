@@ -1,0 +1,2 @@
+let line = ["a", "b"]
+insert(line, 5, "c")

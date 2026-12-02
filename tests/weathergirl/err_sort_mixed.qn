@@ -1,0 +1,2 @@
+let loot = [5, "sword", 3]
+say sort(loot)

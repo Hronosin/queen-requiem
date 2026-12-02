@@ -890,6 +890,16 @@ from `0`, like indices (§6.8).
 | `find(x, y)` | `найди` | text, text / list, any | the position of the first `y` in `x`, or `nothing` if there is none (`find(t, "")` is `0`) |
 | `count(x, y)` | `посчитай`, `сколько` | text, text / list, any | how many times `y` is in `x` (in a text, without overlaps; an empty text is an error) |
 | `pad(x, n)` / `pad_left(x, n)` | `дополни` / `дополни_слева` | any, integer | `x` shown as text (§10) with spaces added after / before it up to `n` characters — for columns. A longer text stays as it is; `n` is at most 1 000 000 |
+| `sort(x)` / `sort(x, key)` | `отсортируй`, `по_порядку` | list or text [, function] | a new list (text) in order, by `<` (§6.6) — or by what `key(item)` returns for each item, called once per item. Stable: equal items keep their order. Items that `<` can't compare are an error (`sort_mixed`) |
+| `reverse(x)` | `переверни` | list or text | a new list (text) back to front |
+| `shuffle(x)` | `перемешай` | list or text | a new list (text) in random order (Fisher–Yates; `QUEEN_SEED` makes it repeatable) |
+| `unique(x)` | `без_повторов` | list or text | a new list (text) with every item only the first time it appears (`==`; `nan` is never a repeat) |
+| `part(x, a, b)` | `часть` | list or text, integer, integer | a new list (text) of positions `a` to `b`, **both included** (like `range`); negative positions count from the end. `b` one before `a` gives an empty part; a position outside is an error (`part_range`) |
+| `insert(list, i, v)` | `вставь` | list, integer, any | **changes the list:** puts `v` so that afterwards `list[i]` is `v`; `i` from `0` to `length(list)`, negative counts from the end (`-1`: at the end). Gives `nothing` |
+| `copy(x)` | `копия`, `скопируй` | any | a deep copy: new lists, dictionaries and objects all the way down; parts that were shared (or contained themselves) are shared the same way in the copy. Texts, numbers and functions never change, so they are not copied |
+
+QUEEN has no functions written inside an expression, so a `key` is a function you named: `func by_hp(h): return h.hp`,
+then `sort(party, by_hp)` — or a Weathergirl function: `sort(words, length)`.
 
 ### §12.2 Modules
 

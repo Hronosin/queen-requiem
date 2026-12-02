@@ -922,3 +922,42 @@ names, errors `empty_needle`, `pad_too_wide`. Spec §12.1.
   (здесь `tests/weathergirl`) проверяет то, что появилось после 1.0: KING её гоняет, прототип пропускает и
   говорит об этом.
 
+### D-049 — Weathergirl 1.1, part 2: sequences; calling QUEEN from C · Weathergirl 1.1, часть 2: последовательности; вызов QUEEN из C (2026-12-02)
+
+**EN.** `sort` (with an optional key function), `reverse`, `shuffle`, `unique`, `part`, `insert`, `copy` — lists and
+texts, new values out (only `insert` changes its list, like `push` and `remove`); `part` includes both ends, like
+`range`. Spec §12.1. Notes:
+- **`vm_call`**: a builtin can now call a QUEEN function (sort's key). It pushes the call and runs the VM until
+  that frame returns (`R_CALL_END`), so there is no C recursion per QUEEN call beyond the one nested run; an error
+  inside flies out as usual, and whoever catches it (a plan, the REPL) resets the stop mark. Values a builtin keeps
+  while QUEEN code runs are rooted on the VM stack (`vm_root`), so Episode X can collect at any statement inside
+  the key — checked with collection at every statement. A Weathergirl function given as a key speaks under its
+  own name in errors (`sort(xs, length)` → "'length': value #1 must be…", not "'sort'").
+- `sort` compares like `<` (numbers with numbers, texts by character codes) and, for anything else, says what to
+  do instead: give it a key that turns items into numbers or texts (`sort_mixed`). Stable merge sort.
+- QUEEN has no functions inside expressions, so a key is a named function (or a Weathergirl one: `length`,
+  `lower`). Kept that way: a name reads better than a lambda for a beginner.
+- `copy` is deep and keeps sharing: parts shared in the original (or containing themselves) are shared the same
+  way in the copy.
+- Proof: golden tests `weathergirl/sequences`, `sequences_ru`, `key_errors_in_plan` (a key that dies inside a
+  move, then sort again), errors `err_sort_mixed`, `err_part_range`, `err_insert_range`, `err_sort_key` (the path
+  to death goes through the key) — also with collection at every statement.
+**RU.** `отсортируй` (с необязательной функцией-ключом), `переверни`, `перемешай`, `без_повторов`, `часть`,
+`вставь`, `копия` — списки и тексты, на выходе новые значения (только `вставь` меняет свой список, как `добавь` и
+`убери`); `часть` включает оба конца, как `диапазон`. Спека §12.1. Заметки:
+- **`vm_call`**: встроенная функция теперь может вызвать функцию QUEEN (ключ сортировки). Она кладёт вызов и
+  гоняет VM, пока этот кадр не вернётся (`R_CALL_END`), так что рекурсии C на каждый вызов QUEEN нет, кроме одного
+  вложенного прогона; ошибка внутри вылетает как обычно, а тот, кто её ловит (план, REPL), сбрасывает метку
+  остановки. Значения, которые встроенная функция держит, пока работает код QUEEN, закреплены на стеке VM
+  (`vm_root`), поэтому Episode X может собирать мусор на любой команде внутри ключа — проверено сборкой на каждой
+  команде. Функция Weathergirl, переданная ключом, в ошибках говорит своим именем (`отсортируй(xs, длина)` →
+  «'длина': значение №1 должно быть…», а не «'отсортируй'»).
+- `отсортируй` сравнивает как `<` (числа с числами, тексты по кодам символов), а для остального говорит, что
+  делать: дать ключ, который превращает элементы в числа или тексты (`sort_mixed`). Устойчивая сортировка слиянием.
+- В QUEEN нет функций внутри выражений, поэтому ключ — именованная функция (или функция Weathergirl: `длина`,
+  `маленькими`). Так и оставлено: для новичка имя читается лучше лямбды.
+- `копия` — глубокая и сохраняет общность: части, общие в оригинале (или содержащие сами себя), так же общие в копии.
+- Доказательства: эталонные тесты `weathergirl/sequences`, `sequences_ru`, `key_errors_in_plan` (ключ умирает
+  внутри хода, потом снова сортировка), ошибки `err_sort_mixed`, `err_part_range`, `err_insert_range`,
+  `err_sort_key` (путь к смерти идёт через ключ) — в том числе со сборкой мусора на каждой команде.
+
