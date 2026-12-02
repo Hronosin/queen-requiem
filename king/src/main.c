@@ -12,7 +12,7 @@
 #include "unicode.h"
 #include "vm.h"
 
-#define KING_VERSION "1.0.0-m3"
+#define QUEEN_VERSION "0.9.1"   /* the language version; the same as the reference's cli.VERSION */
 
 static char g_lang_dir[4096];
 
@@ -115,7 +115,7 @@ static bool has_cyrillic(const char *s, size_t n)
 }
 
 /* king.choose_langs: the program language follows the source, the message language the reader */
-static void choose_langs(const char *src, size_t n, const TokenList *toks, int flag_lang)
+static void choose_langs(const char *src, size_t n, const TokenList *toks, int flag_lang, bool keep_display)
 {
     int display = -1;
     if (toks) {
@@ -124,7 +124,7 @@ static void choose_langs(const char *src, size_t n, const TokenList *toks, int f
     } else if (has_cyrillic(src, n)) {
         display = LANG_RU;
     }
-    if (display < 0) display = has_cyrillic(src, n) ? LANG_RU : LANG_EN;
+    if (display < 0) display = keep_display ? g_display : has_cyrillic(src, n) ? LANG_RU : LANG_EN;
     g_display = display;
     int sys = system_lang();
     g_lang = flag_lang >= 0 ? flag_lang : sys >= 0 ? sys : display;
@@ -151,7 +151,7 @@ static int check(const char *path, bool ast, int flag_lang)
     if (setjmp(ctx.jmp) == 0) {
         lex(&ctx, src, n, &toks);
         lexed = true;
-        choose_langs(src, n, &toks, flag_lang);
+        choose_langs(src, n, &toks, flag_lang, false);
         NodeList body = parse_program(&ctx, &toks);
         if (ast && body.len) {
             StrBuf out;
@@ -162,7 +162,7 @@ static int check(const char *path, bool ast, int flag_lang)
             sb_free(&out);
         }
     } else {
-        if (!lexed) choose_langs(src, n, NULL, flag_lang);
+        if (!lexed) choose_langs(src, n, NULL, flag_lang, false);
         bool color = isatty(2) && !(getenv("NO_COLOR") && *getenv("NO_COLOR"));
         StrBuf out;
         sb_init(&out);
@@ -192,7 +192,7 @@ static int run(const char *path, int flag_lang)
     if (setjmp(ctx.jmp) == 0) {
         lex(&ctx, src, n, &toks);
         lexed = true;
-        choose_langs(src, n, &toks, flag_lang);
+        choose_langs(src, n, &toks, flag_lang, false);
         NodeList body = parse_program(&ctx, &toks);
         VM vm;
         vm_init(&vm);
@@ -205,7 +205,7 @@ static int run(const char *path, int flag_lang)
         vm_free(&vm);
         free(base);
     } else {
-        if (!lexed) choose_langs(src, n, NULL, flag_lang);
+        if (!lexed) choose_langs(src, n, NULL, flag_lang, false);
         bool color = isatty(2) && !(getenv("NO_COLOR") && *getenv("NO_COLOR"));
         StrBuf out;
         sb_init(&out);
@@ -220,15 +220,219 @@ static int run(const char *path, int flag_lang)
     return status;
 }
 
+/* ====================================================================== queen show (translate.py) */
+
+static int show(const char *path, const char *to)
+{
+    size_t n;
+    char *src = read_source(path, &n);
+    if (!src) return 1;
+    int lang = !to || !strcmp(to, "en") ? LANG_EN : !strcmp(to, "ru") ? LANG_RU : -1;
+    Arena arena = {0};
+    FrontCtx ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.arena = &arena;
+    TokenList toks;
+    int status = 0;
+    if (setjmp(ctx.jmp) == 0) {
+        lex(&ctx, src, n, &toks);
+        /* where each line starts, to turn (line, column in characters) into a byte position */
+        size_t nlines = 1;
+        for (size_t i = 0; i < n; i++) nlines += src[i] == '\n';
+        size_t *starts = malloc((nlines + 1) * sizeof *starts);
+        size_t ln = 0;
+        starts[ln++] = 0;
+        for (size_t i = 0; i < n; i++) if (src[i] == '\n') starts[ln++] = i + 1;
+        StrBuf out, word;
+        sb_init(&out);
+        sb_init(&word);
+        size_t last = 0;
+        for (size_t t = 0; t < toks.len; t++) {
+            Token *tk = &toks.data[t];
+            const char *canon[8];
+            int nc = 0;
+            if (tk->kind == T_KW) {                /* one phrase may give several keywords: same place */
+                while (t + (size_t)nc < toks.len && nc < 8 && toks.data[t + (size_t)nc].kind == T_KW
+                       && toks.data[t + (size_t)nc].line == tk->line && toks.data[t + (size_t)nc].col == tk->col)
+                    canon[nc] = toks.data[t + (size_t)nc].value.s, nc++;
+                t += (size_t)nc - 1;
+            } else if (tk->kind == T_NAME) {
+                const char *c = maps_alias_canon(tk->value.s, tk->value.n);
+                if (!c) continue;
+                canon[nc++] = c;
+            } else continue;
+            size_t pos = starts[tk->line - 1];
+            for (int c = 1; c < tk->col && pos < n; c++) {
+                uint32_t cp;
+                int k = utf8_decode(src + pos, n - pos, &cp);
+                pos += (size_t)(k > 0 ? k : 1);
+            }
+            word.len = 0;
+            maps_word_for_seq(&word, canon, nc, lang);
+            sb_append(&out, src + last, pos - last);
+            sb_append(&out, word.data ? word.data : "", word.len);
+            last = pos + tk->raw.n;
+        }
+        sb_append(&out, src + last, n - last);
+        fwrite(out.data ? out.data : "", 1, out.len, stdout);
+        sb_free(&out);
+        sb_free(&word);
+        free(starts);
+    } else {
+        bool color = isatty(2) && !(getenv("NO_COLOR") && *getenv("NO_COLOR"));
+        StrBuf out;
+        sb_init(&out);
+        render_error(&out, &ctx.err, src, n, path, color);
+        fwrite(out.data, 1, out.len, stderr);
+        fputc('\n', stderr);
+        sb_free(&out);
+        status = 1;
+    }
+    arena_free(&arena);
+    free(src);
+    return status;
+}
+
+/* ====================================================================== interactive mode (cli.repl) */
+
+/* str.isspace */
+static bool py_space(uint32_t c)
+{
+    return c == ' ' || (c >= 0x09 && c <= 0x0d) || (c >= 0x1c && c <= 0x1f) || c == 0x85 || c == 0xa0
+        || c == 0x1680 || (c >= 0x2000 && c <= 0x200a) || c == 0x2028 || c == 0x2029 || c == 0x202f
+        || c == 0x205f || c == 0x3000;
+}
+
+/* str.strip(): the part of s between leading and trailing whitespace */
+static Str py_strip(const char *s, size_t n)
+{
+    size_t a = 0, b = 0, i = 0;
+    bool seen = false;
+    while (i < n) {
+        uint32_t cp;
+        int k = utf8_decode(s + i, n - i, &cp);
+        if (k <= 0) { cp = 0xFFFD; k = 1; }
+        if (!py_space(cp)) {
+            if (!seen) { a = i; seen = true; }
+            b = i + (size_t)k;
+        }
+        i += (size_t)k;
+    }
+    return seen ? (Str){s + a, b - a} : (Str){s, 0};
+}
+
+/* input(prompt): NULL on end of input or Ctrl+C. The line comes without its "\n". */
+static char *read_line(const char *prompt, size_t *len)
+{
+    fputs(prompt, stdout);
+    fflush(stdout);
+    char *line = NULL;
+    size_t cap = 0;
+    ssize_t got = getline(&line, &cap, stdin);
+    if (got < 0) { free(line); return NULL; }
+    if (got && line[got - 1] == '\n') line[--got] = '\0';
+    *len = (size_t)got;
+    return line;
+}
+
+typedef struct { Arena **data; size_t len, cap; } Arenas;
+typedef struct { char **data; size_t len, cap; } Texts;
+
+static void repl_chunk(VM *vm, char *src, size_t n, int flag_lang, Arenas *arenas)
+{
+    Arena *arena = calloc(1, sizeof *arena);              /* the chunk's tree lives as long as the REPL: */
+    VEC_PUSH(*arenas, arena);                             /* functions made here are called later */
+    FrontCtx ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.arena = arena;
+    TokenList toks;
+    volatile bool lexed = false;
+    if (setjmp(ctx.jmp) == 0) {
+        lex(&ctx, src, n, &toks);
+        lexed = true;
+        choose_langs(src, n, &toks, flag_lang, true);
+        NodeList body = parse_program(&ctx, &toks);
+        vm->src = src;
+        vm->src_len = n;
+        vm_exec(vm, &body);
+    } else {
+        if (!lexed) choose_langs(src, n, NULL, flag_lang, true);
+        fflush(stdout);
+        bool color = isatty(2) && !(getenv("NO_COLOR") && *getenv("NO_COLOR"));
+        StrBuf out;
+        sb_init(&out);
+        render_error(&out, &ctx.err, src, n, "<repl>", color);
+        fwrite(out.data, 1, out.len, stderr);
+        fputc('\n', stderr);
+        fflush(stderr);
+        sb_free(&out);
+    }
+}
+
+static int repl(const char *lang_flag, int flag_lang)
+{
+    g_display = flag_lang >= 0 ? flag_lang : g_lang;      /* code in hints follows the person until they type */
+    int hello = lang_flag && !strcmp(lang_flag, "en") ? LANG_EN : LANG_RU;
+    puts(catalog_get("ui", "repl_hello", hello));
+    puts(catalog_get("ui", "repl_block", hello));
+    VM vm;
+    vm_init(&vm);
+    vm.repl = true;
+    vm.filename = "<repl>";
+    char cwd[4096];
+    vm.base_dir = getcwd(cwd, sizeof cwd) ? cwd : ".";
+    if (!vm_begin(&vm)) return 1;
+    Arenas arenas = {0};
+    Texts texts = {0};
+    for (;;) {
+        size_t n;
+        char *line = read_line("👑 ", &n);
+        if (!line) { puts(""); break; }
+        Str st = py_strip(line, n);
+        if (str_eq(st, "выход") || str_eq(st, "exit") || str_eq(st, "quit")) { free(line); break; }
+        if (!st.n) { free(line); continue; }
+        StrBuf chunk;
+        sb_init(&chunk);
+        sb_append(&chunk, line, n);
+        bool block = st.s[st.n - 1] == ':';                /* line.rstrip().endswith(":") */
+        free(line);
+        while (block) {
+            size_t m;
+            char *more = read_line(".. ", &m);
+            if (!more) { puts(""); break; }
+            Str ms = py_strip(more, m);
+            if (!ms.n) { free(more); break; }
+            sb_append_char(&chunk, '\n');
+            sb_append(&chunk, more, m);
+            free(more);
+        }
+        size_t skip = 0;                                  /* source.lstrip("﻿") */
+        while (chunk.len - skip >= 3 && memcmp(chunk.data + skip, "\xEF\xBB\xBF", 3) == 0) skip += 3;
+        char *src = malloc(chunk.len - skip + 1);
+        memcpy(src, sb_cstr(&chunk) + skip, chunk.len - skip);
+        src[chunk.len - skip] = '\0';
+        VEC_PUSH(texts, src);
+        repl_chunk(&vm, src, chunk.len - skip, flag_lang, &arenas);
+        sb_free(&chunk);
+    }
+    vm_free(&vm);
+    for (size_t i = 0; i < arenas.len; i++) { arena_free(arenas.data[i]); free(arenas.data[i]); }
+    for (size_t i = 0; i < texts.len; i++) free(texts.data[i]);
+    free(arenas.data);
+    free(texts.data);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (!find_lang_dir(argv[0]) || !maps_load(g_lang_dir) || !catalog_load(g_lang_dir)) return 1;
     /* flags, taken out the way the reference's _take_flag does */
     const char *args[256];
     int na = 0;
-    const char *lang = NULL;
+    const char *lang = NULL, *to = NULL;
     for (int i = 1; i < argc && na < 255; i++) {
         if (strcmp(argv[i], "--lang") == 0) { if (i + 1 < argc) lang = argv[++i]; continue; }
+        if (strcmp(argv[i], "--to") == 0) { if (i + 1 < argc) to = argv[++i]; continue; }
         if (strcmp(argv[i], "--quiet") == 0) { g_quiet = true; continue; }
         if (!strcmp(argv[i], "--no-mentor") || !strcmp(argv[i], "--i-dont-need-a-mentor")
             || !strcmp(argv[i], "--без-наставника")) { g_no_mentor = true; continue; }
@@ -240,11 +444,25 @@ int main(int argc, char **argv)
     int sys = system_lang();
     g_lang = flag_lang >= 0 ? flag_lang : sys >= 0 ? sys : LANG_EN;
 
-    if (na == 0 || strcmp(args[0], "help") == 0 || strcmp(args[0], "--help") == 0) {
-        puts("👑 KING v1 (milestone 3) — king file.qn | king run file.qn | king check file.qn [--ast]   [--lang en|ru]");
+    if (na == 0) return repl(lang, flag_lang);
+    const char *cmd = args[0];
+    if (!strcmp(cmd, "help") || !strcmp(cmd, "-h") || !strcmp(cmd, "--help") || !strcmp(cmd, "помощь")) {
+        StrBuf u;
+        sb_init(&u);
+        Param v = {"v", QUEEN_VERSION, strlen(QUEEN_VERSION)};
+        fill(&u, catalog_get("ui", "usage", lang && !strcmp(lang, "en") ? LANG_EN : LANG_RU), &v, 1);
+        puts(sb_cstr(&u));
+        sb_free(&u);
         return 0;
     }
-    if (strcmp(args[0], "version") == 0) { puts("KING " KING_VERSION " (C11, VMOON + Episode X)"); return 0; }
+    if (!strcmp(cmd, "version") || !strcmp(cmd, "--version") || !strcmp(cmd, "-v")) {
+        puts("Queen Requiem " QUEEN_VERSION " (KING v1: VMOON + Episode X, Weathergirl core)");
+        return 0;
+    }
+    if (!strcmp(cmd, "show")) {
+        if (na < 2) { fputs("queen show файл.qn --to en|ru\n", stderr); return 2; }
+        return show(args[1], to);
+    }
     if (strcmp(args[0], "check") == 0) {
         bool ast = false;
         const char *file = NULL;

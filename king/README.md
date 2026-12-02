@@ -43,7 +43,11 @@ It is "done" when it passes every golden test in `../tests` byte for byte. Until
      and read exactly like Python's `json` module, down to the line a broken file is reported at; checked by
      `tests/diff_json.py` (random and deliberately broken data files) and by `diff_run.py`, which now also
      compares the files both engines leave behind.
-   - Part 3b: the interactive mode, then KING v1 becomes the default engine (1.0).
+   - ✅ **Part 3b: the interactive mode, `show`, `help`, `version`.** A REPL session keeps one VM: each chunk
+     is compiled into the same main scope, its tree stays alive (functions and rules made in it are used
+     later), and after an error the VM unwinds the way the reference's `finally` blocks do. Checked by
+     `tests/diff_repl.py`: generated sessions typed line by line into both engines.
+   - Next: KING v1 becomes the default engine (1.0).
 
 ## Testing
 

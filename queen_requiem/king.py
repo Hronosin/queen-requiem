@@ -73,7 +73,9 @@ class Ctx:
         self.stack = []     # (function name, line it was called from)
         self.repl = repl
         self.watchers = []  # active `when` rules, in the order they were armed
-        self.known = {}     # (id(node), id(scope)) -> Watcher or Tactic, so loops don't duplicate rules
+        self.known = {}     # (node, scope) -> Watcher or Tactic, so loops don't duplicate rules.
+                            # The objects themselves, not id(): in the REPL a finished chunk's tree is freed
+                            # and a new node could get its id (D-044)
         self.in_rule = False
         self.last_value = None   # the value of the last expression statement (for the move advice)
 
@@ -412,7 +414,7 @@ def arm(w, ctx):
 
 
 def s_when(node, scope, ctx):
-    key = (id(node), id(scope))
+    key = (node, scope)
     w = ctx.known.get(key)
     if w is None or w.scope is not scope:
         w = Watcher(node, scope)
@@ -421,7 +423,7 @@ def s_when(node, scope, ctx):
 
 
 def s_tactic(node, scope, ctx):
-    key = (id(node), id(scope))
+    key = (node, scope)
     t = ctx.known.get(key)
     if t is None or t.scope is not scope:
         t = Tactic(node.name, node.line, scope)
@@ -453,7 +455,7 @@ def forget_rules(scope, ctx):
             if w.scope is scope and w.tactic:
                 w.tactic.active = False
         ctx.watchers = [w for w in ctx.watchers if w.scope is not scope]
-    for key in [k for k in ctx.known if k[1] == id(scope)]:
+    for key in [k for k in ctx.known if k[1] is scope]:
         del ctx.known[key]
 
 

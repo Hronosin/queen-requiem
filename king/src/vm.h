@@ -337,6 +337,8 @@ typedef struct VM {
     size_t src_len;
     const char *filename;
     const char *base_dir;
+    bool repl;              /* interactive mode: expression commands show their value */
+    bool started;           /* vm_begin done: builtins and the main scope exist */
 
     /* output */
     bool out_tty;
@@ -446,7 +448,10 @@ Proto *compile_program(VM *vm, const NodeList *body);
 
 /* ---- running (vm.c) ---- */
 /* Runs a parsed program; prints the error report itself. Returns the exit status (0 / 1). */
-int vm_run(VM *vm, const NodeList *body);
+int vm_run(VM *vm, const NodeList *body);        /* vm_begin + vm_exec */
+bool vm_begin(VM *vm);                            /* builtins, the main scope, signals; false on failure */
+int vm_exec(VM *vm, const NodeList *body);        /* runs one program (or one REPL chunk) in the main scope;
+                                                   * after an error the VM is ready for the next one */
 
 /* ---- Weathergirl (weathergirl.c) ---- */
 typedef Value (*BuiltinFn)(VM *vm, Value *args, int argc, const Node *at, const char *fname);

@@ -1114,7 +1114,16 @@ static int s_plan(VM *vm, const PlanInfo *info, size_t *next)
             break;
         }
         vm->jmp = outer;
-        if (vm->err_fatal) rt_throw(vm);           /* not a QUEEN error: plans don't catch it */
+        if (vm->err_fatal) {                       /* not a QUEEN error: plans don't catch it */
+            QError keep = vm->err;                 /* (the reference's `finally` still names the game) */
+            bool keep_scope = vm->err_has_scope;
+            vm->sp = base_sp;
+            scope_set(vm, vm->frames[fi].scope, sym_intern(vm, node->s1.s, node->s1.n), v_obj(g));
+            vm->err = keep;
+            vm->err_has_scope = keep_scope;
+            vm->err_fatal = true;
+            rt_throw(vm);
+        }
         while (vm->nframes > saved_frames) {       /* unwind: the functions' rules die with them */
             Frame *top = &vm->frames[vm->nframes - 1];
             if (top->fn) forget_rules(vm, top->scope);
@@ -1654,7 +1663,16 @@ static int run(VM *vm)
         }
         case OP_HALT:
             return R_HALT;
-        case OP_EXPR_POP: vm->last_value = POP(); break;
+        case OP_EXPR_POP:
+            vm->last_value = POP();
+            if (vm->repl && vm->last_value.tag != V_NOTHING) {   /* in the REPL, show the result */
+                StrBuf *b = &vm->scratch[0];
+                b->len = 0;
+                fmt_value(vm, b, vm->last_value, true);
+                sb_append_char(b, '\n');
+                out_write(vm, b->data, b->len);
+            }
+            break;
         case OP_LAST_RESET: vm->last_value = v_nothing(); break;
         case OP_MOVE_NOTE: {
             const Node *at = NODE(p, *ip++);
@@ -1948,7 +1966,7 @@ static void call_value(VM *vm, int argc, const Node *at)
 
 /* ====================================================================== running a program */
 
-int vm_run(VM *vm, const NodeList *body)
+bool vm_begin(VM *vm)
 {
     jmp_buf jb;
     vm->jmp = &jb;
@@ -1959,26 +1977,72 @@ int vm_run(VM *vm, const NodeList *body)
     sigemptyset(&sa.sa_mask);
     sigaction(SIGINT, &sa, NULL);              /* no SA_RESTART: a waiting `ask` returns at once */
     signal(SIGPIPE, SIG_IGN);
-    volatile int status = 0;
+    bool ok = false;
     if (setjmp(jb) == 0) {
         vm->builtins = scope_new(vm, NULL, vm->sym_builtins);
         weathergirl_install(vm, vm->builtins, NULL);
         vm->main = scope_new(vm, vm->builtins, vm->sym_main);
         weathergirl_seed(vm);
-        Proto *main_p = compile_program(vm, body);
         vm->fcap = 64;
         vm->frames = malloc(vm->fcap * sizeof(Frame));
         if (!vm->frames) vm_oom(vm);
+        ok = vm->started = true;
+    } else {
+        report(vm);
+    }
+    vm->jmp = NULL;
+    return ok;
+}
+
+/* What the reference's `finally` blocks do while an error flies out (it matters only when something runs
+ * next, i.e. in the REPL): every function that ends takes its rules with it, the rule flag drops. */
+static void unwind_all(VM *vm)
+{
+    while (vm->nframes > 1) {
+        Frame *top = &vm->frames[vm->nframes - 1];
+        if (top->fn && (vm->watchers.len || vm->known.len)) forget_rules(vm, top->scope);
+        pop_frame(vm);
+    }
+    vm->nframes = 0;
+    vm->sp = 0;
+    vm->depth = 0;
+    vm->in_rule = false;
+    vm->signal = v_nothing();
+    vm->oom_node = NULL;
+    g_exit.levels = 0;
+    g_exit.value = v_nothing();
+    g_interrupted = 0;
+}
+
+int vm_exec(VM *vm, const NodeList *body)
+{
+    jmp_buf jb;
+    vm->jmp = &jb;
+    volatile int status = 0;
+    if (setjmp(jb) == 0) {
+        Proto *main_p = compile_program(vm, body);
         vm->nframes = 1;
         vm->frames[0] = (Frame){main_p, main_p->code.data, vm->main, NULL, 0, vm->sym_main, 0, VISIBLE, NULL};
         vm->depth = 0;
         run(vm);
         out_flush(vm);
+        vm->nframes = 0;
     } else {
+        /* the reference reports after its `finally` blocks ran: the functions the error flew out of have
+         * already taken their rules with them (a local tactic shows as "off" in the autopsy) */
+        for (size_t i = vm->nframes; i-- > 1;)
+            if (vm->frames[i].fn && (vm->watchers.len || vm->known.len)) forget_rules(vm, vm->frames[i].scope);
         report(vm);
         status = 1;
+        unwind_all(vm);
     }
     fflush(stdout);
     vm->jmp = NULL;
     return status;
+}
+
+int vm_run(VM *vm, const NodeList *body)
+{
+    if (!vm->started && !vm_begin(vm)) return 1;
+    return vm_exec(vm, body);
 }

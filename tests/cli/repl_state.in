@@ -1,0 +1,25 @@
+let gold = 10
+func spend(n):
+    gold -= n
+    return gold
+
+when gold < 5:
+    say "almost broke!"
+
+spend(3)
+tactic calm:
+    when gold < 0:
+        say "in debt"
+
+tactic angry:
+    when gold > 100:
+        say "rich"
+
+enable calm
+inspect calm
+inspect angry
+spend(4)
+скажи "теперь по-русски", золото
+spend(10)
+[gold, "x", nothing, 1.5]
+nothing

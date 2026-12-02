@@ -49,6 +49,7 @@ bool maps_phrase(const char *key, size_t key_len, const char **canon, int *ncano
 int maps_max_phrase(void);
 /* How a canonical keyword or Weathergirl name is written in a language (first spelling in its map). */
 const char *maps_word_for(const char *canon, int lang);
+void maps_word_for_seq(StrBuf *out, const char *const *canon, int ncanon, int lang);   /* lang -1: canonical */
 /* Weathergirl aliases (every one-word spelling of a non-keyword entry, all languages), in the order the
  * reference's BUILTIN_ALIASES dict has them; maps_alias_canon returns NULL for a name that isn't one. */
 size_t maps_alias_count(void);

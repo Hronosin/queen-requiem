@@ -25,6 +25,8 @@ test: $(BUILD)/test_base $(BUILD)/bigcalc $(BUILD)/closematch $(BUILD)/king
 	$(PYTHON) tests/diff_run.py $(BUILD)/king 1500 2026
 	$(PYTHON) tests/diff_run.py $(BUILD)/king 400 7 --gc-stress
 	$(PYTHON) tests/diff_json.py $(BUILD)/king 1500 2026
+	$(PYTHON) tests/diff_repl.py $(BUILD)/king 300 2026
+	$(PYTHON) tests/diff_repl.py $(BUILD)/king 100 7 --gc-stress
 
 king: $(BUILD)/king
 

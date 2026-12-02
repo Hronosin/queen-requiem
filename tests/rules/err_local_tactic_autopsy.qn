@@ -1,0 +1,9 @@
+# a function's tactic dies with the function: the autopsy shows it already switched off
+func fight(hp):
+    tactic careful:
+        when hp < 3:
+            say "retreat!"
+    enable careful
+    say "fighting with", hp
+    say hp / 0
+fight(5)

@@ -724,3 +724,43 @@ ensure_ascii=False)`, `загрузи` — перенос сканера `_json.
 ASan+UBSan, clang -O0/-O2, со сборкой мусора на каждой команде и без, 0 различий. Не проверено здесь: «нет
 прав» (песочница работает от root).
 
+### D-044 — KING v1, milestone 5, part 3b: the interactive mode in C · KING v1, веха 5, часть 3б: интерактивный режим на C (2026-12-02)
+
+**EN.** `king` with no file starts the same REPL as `queen`: same greeting, prompts (`👑 `, `.. `), blocks
+ended by an empty line, `exit`/`выход`/`quit`, Ctrl+D, Ctrl+C (stops a running chunk, the session goes on);
+an expression command shows its value; the program language follows each chunk and stays when a chunk has no
+keywords. One VM lives through the session: every chunk is compiled into the same main scope, and its tree and
+source stay alive, since a function or rule made in one chunk runs in later ones. `show --to`, `help` and
+`version` are ported too, so every golden test now passes with the C engine (195/195).
+Two differences were found by the new `tests/diff_repl.py` (sessions from `diff_run`'s generator typed into
+both engines, with expressions, blocks cut in half by empty lines, errors mid-session, files):
+- **C, also outside the REPL:** the reference renders an error after its `finally` blocks ran, so the functions
+  the error flew out of have already dropped their rules — a local tactic shows as `off` in the autopsy. KING
+  rendered first. Now it drops them first (golden test `rules/err_local_tactic_autopsy`).
+- **The reference:** rules were remembered by `(id(node), id(scope))`. In the REPL a finished chunk's tree is
+  freed and Python may give its id to a new node — a new tactic then turned into an old one (`tactic2` shown as
+  `tactic1`). Keys are now the objects themselves.
+Proof: 195/195 golden tests with the C engine; `diff_repl.py` (in `make test`): 300 + 100 (collecting at every
+statement) sessions per run, plus 900 more on clang -O2 — 0 differences after the two fixes; everything else
+still green on gcc+ASan/UBSan and clang. Not ported: arrow keys and history (Python's `readline`) — KING v1 has
+no dependencies; the terminal's own line editing works.
+**RU.** `king` без файла запускает тот же интерактивный режим, что и `queen`: то же приветствие, приглашения
+(`👑 `, `.. `), блоки до пустой строки, `выход`/`exit`/`quit`, Ctrl+D, Ctrl+C (останавливает выполняющийся
+кусок, сессия продолжается); команда-выражение показывает своё значение; язык программы следует за каждым
+куском и сохраняется, если в куске нет ключевых слов. Одна VM живёт всю сессию: каждый кусок компилируется в
+ту же главную область, а его дерево и текст остаются жить, ведь функция или правило из одного куска работают в
+следующих. Перенесены и `show --to`, `help`, `version` — теперь все эталонные тесты проходят движком на C
+(195/195).
+Новый `tests/diff_repl.py` (сессии из генератора `diff_run`, набранные в оба движка построчно, с выражениями,
+блоками, разрезанными пустыми строками, ошибками посреди сессии, файлами) нашёл два различия:
+- **В C, и не только в REPL:** эталон рисует ошибку после своих `finally`, поэтому функции, из которых вылетела
+  ошибка, уже сбросили свои правила — локальная тактика во вскрытии видна как `выкл`. KING рисовал раньше.
+  Теперь сначала сбрасывает (эталонный тест `rules/err_local_tactic_autopsy`).
+- **В эталоне:** правила запоминались по `(id(узла), id(области))`. В REPL дерево законченного куска
+  освобождается, и Python может отдать его id новому узлу — новая тактика превращалась в старую (`tactic2`
+  показывалась как `tactic1`). Теперь ключи — сами объекты.
+Доказательства: 195/195 эталонных тестов движком на C; `diff_repl.py` (в `make test`): 300 + 100 (сборка на
+каждой команде) сессий за прогон и ещё 900 на clang -O2 — 0 различий после двух исправлений; всё остальное
+по-прежнему зелёное на gcc с ASan+UBSan и clang. Не перенесено: стрелки и история (`readline` в Python) — у
+KING v1 нет зависимостей; работает построчное редактирование самого терминала.
+

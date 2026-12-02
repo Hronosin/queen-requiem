@@ -303,6 +303,23 @@ const char *maps_alias_canon(const char *s, size_t n)
     return strmap_get(&g_aliases, s, n, &v) ? v : NULL;
 }
 
+/* langs.word_for with a canonical tuple; lang < 0 (a language QUEEN doesn't know): the canonical words */
+void maps_word_for_seq(StrBuf *out, const char *const *canon, int ncanon, int lang)
+{
+    if (lang >= 0)
+        for (size_t i = 0; i < g_maps[lang].len; i++) {
+            MapEntry *e = &g_maps[lang].data[i];
+            if (e->ncanon != ncanon || !e->nalts) continue;
+            bool same = true;
+            for (int c = 0; c < ncanon && same; c++) same = strcmp(e->canon[c], canon[c]) == 0;
+            if (same) { sb_append_cstr(out, e->alts[0]); return; }
+        }
+    for (int c = 0; c < ncanon; c++) {
+        if (c) sb_append_char(out, ' ');
+        sb_append_cstr(out, lang >= 0 ? maps_word_for(canon[c], lang) : canon[c]);
+    }
+}
+
 const char *maps_word_for(const char *canon, int lang)
 {
     for (size_t i = 0; i < g_maps[lang].len; i++) {
