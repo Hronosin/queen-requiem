@@ -976,6 +976,11 @@ becomes something you *write*. Two ways to get there, to decide later:
   Copies must stay cheap: copy-on-write inside the VM (as Swift does for its value types), so a list is really
   copied only when one side changes it. Episode X already handles cycles, so a pointer at itself is fine, and no
   pointer can dangle.
+- **One pointer, no references** (Hronosin, the same day): a reference is a narrow special case of a pointer —
+  why have both, if a pointer does the same and more. The usual reasons for references are safety (never null,
+  never re-aimed, no arithmetic); in QUEEN the garbage collector already makes dangling impossible, a pointer at
+  `nothing` is a teacher-style error, and moving a pointer along a list (if we add it) is bounds-checked. So QUEEN
+  gets one pointer kind and no separate reference.
 **RU.** Hronosin: «ссылок не существует; указатель — универсальная штука: может указывать и на себя, и на
 объект, вообще на что угодно». Сейчас QUEEN молча делит списки, словари и объекты: после `запомни b = a`
 изменение `b` меняет `a` — классический сюрприз для новичков, который `копия` (D-049) только латает. Идея: делёж
@@ -987,4 +992,9 @@ becomes something you *write*. Two ways to get there, to decide later:
   Копии должны оставаться дешёвыми: копирование при записи внутри VM (как Swift делает для своих типов-значений),
   чтобы список реально копировался, только когда одна из сторон его меняет. Episode X уже справляется с циклами,
   так что указатель на себя — не проблема, и висячих указателей не бывает.
+- **Один указатель, никаких ссылок** (Hronosin, в тот же день): ссылка — узкий частный случай указателя; зачем оба,
+  если указатель умеет то же и больше. Обычно ссылки нужны ради безопасности (не бывает пустой, не
+  перенацеливается, без арифметики); в QUEEN сборщик мусора и так исключает висячие указатели, указатель на
+  `ничего` — учительская ошибка, а движение указателя по списку (если добавим) проверяет границы. Поэтому в QUEEN
+  будет один вид указателя и никаких отдельных ссылок.
 
