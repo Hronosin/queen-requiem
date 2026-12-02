@@ -837,3 +837,34 @@ build, and every differential test against the prototype — green on gcc+ASan/U
 сборке с ASan и все дифф-тесты против прототипа — зелёный на gcc с ASan+UBSan и clang; прототип 200/200 через
 `./queen test --engine prototype/queen` и своим тестером.
 
+### D-047 — Idea: Redo, a soft integration of graphics and sound APIs · Идея: Redo — мягкая интеграция графических и звуковых API (2026-12-02)
+
+**Status: an idea, after the standard library and an FFI in KING. · Статус: идея, после стандартной библиотеки и FFI в KING.**
+
+**EN.** Hronosin's idea, named after Konomi Suzuki's "Redo". Not OpenGL/Vulkan/OpenAL inside the standard library,
+but a **wrapper** over their functions, so that QUEEN knows exactly what you're about to do to Vulkan.
+- **It says up front what it needs.** Redo states plainly that it assumes the SDKs are installed. If they
+  aren't, it fails — and stands its ground, because it warned you. (In QUEEN terms: the check happens at the
+  `use` line, not ten minutes into the game, and the error names what to install.)
+- **Two ways to use it.** As before — the API's own functions, one to one, but checked (types, order such as
+  "instance before device", "begin before end", who frees what). Or straight in QUEEN — and the compiler looks
+  at your mistakes and fits the shaders, the sound, whatever you use, to your code.
+- The order of work: an FFI in KING → the Redo description format → a first, small binding (raylib for
+  `use window`) → OpenAL (`use sound`) → OpenGL → Vulkan, the final boss. The QUEEN-side mode needs a real
+  compiler (QUEEN → shaders), so the raw mode comes first. Open question: what "fits" may do silently (things
+  with one right answer: formats, layouts, conversions — with a note) and what must stay an error with a hint.
+**RU.** Идея Hronosin, названа в честь песни Konomi Suzuki «Redo». Не тащить OpenGL/Vulkan/OpenAL в стандартную
+библиотеку, а сделать **обёртку** над их функциями, чтобы QUEEN явно понимал, что ты собираешься натворить с тем
+же Vulkan.
+- **Заранее говорит, что ей нужно.** Redo прямо заявляет, что считает нужные SDK уже установленными. Если их нет —
+  падает и качает права, потому что права: заранее предупредила. (В терминах QUEEN: проверка — на строке `use`,
+  а не через десять минут игры, и ошибка называет, что поставить.)
+- **Два способа.** Как раньше — родными функциями API один к одному, но с проверками (типы, порядок вроде
+  «сначала instance, потом device», «begin до end», кто что освобождает). Или сразу на QUEEN — и компилятор
+  посмотрит на твои ошибки и подгонит шейдеры, звук, вообще что используешь, под код.
+- Порядок работы: FFI в KING → формат описания Redo → первая небольшая привязка (raylib для `use window`) →
+  OpenAL (`use sound`) → OpenGL → Vulkan, финальный босс. Режиму «на QUEEN» нужен настоящий компилятор (QUEEN →
+  шейдеры), поэтому первым идёт режим «как раньше». Открытый вопрос: что «подгонка» может делать молча (то, у
+  чего один правильный ответ: форматы, раскладки, преобразования — с заметкой), а что должно оставаться ошибкой
+  с подсказкой.
+
