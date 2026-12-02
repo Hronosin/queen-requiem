@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 0.9 — 🧊 frozen reference (matches implementation `queen` 0.9.0) · Decisions log: [decisions.md](decisions.md)
+**Version:** 0.9.1 — 🧊 frozen reference (matches implementation `queen` 0.9.1) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical
@@ -898,6 +898,16 @@ folder. All files are read and written as UTF-8 text.
 - A missing file, a missing folder, a folder instead of a file, no permission, a non-UTF-8 file, and a
   file that `load` can't understand are runtime errors (so inside a plan's move they just fail the move).
   `load(path, fallback)` does **not** hide a broken file: only a missing one.
+- Text is read the way it was meant: line ends `\r\n` and `\r` become `\n`; `lines` also splits at the
+  other Unicode line separators.
+- The JSON is exactly what Python's `json.dumps(value, indent=2, ensure_ascii=False)` writes (plus a final
+  line end), and `load` accepts exactly what `json.loads` accepts, reporting a broken file at the line where
+  reading broke. (Since 0.9.1.)
+- Lists and dictionaries may be nested at most **1000** levels deep in a file, both ways: deeper values
+  aren't saved and deeper files don't load. A list or dictionary that contains itself can't be saved —
+  the file would never end. Half of a character written in JSON as a lone `\ud800`…`\udfff` loads as `�`.
+  A path that runs through a file (`notes.txt/x`) counts as missing; any other refusal of the system is
+  reported with the system's own words. (Since 0.9.1.)
 
 ---
 

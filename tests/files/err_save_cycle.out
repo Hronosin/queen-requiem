@@ -1,0 +1,8 @@
+💀 Error — err_save_cycle.qn, line 5
+  5 │ save("party.json", party)
+          ^
+  party["members"][0] contains itself, so the file would never end.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     party = {"name": "heroes", "members": [{...}]}
+[exit 1]

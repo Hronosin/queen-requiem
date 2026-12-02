@@ -1,0 +1,22 @@
+["😀", "�", "Aé"]
+["one", "two", "three", "", "four", "five"]
+24
+[∞, 0, 0, 12345678901234567890123, 100]
+[
+  0,
+  -0.0,
+  12345678901234567890123,
+  100.0,
+  0.1,
+  1e+16,
+  1e-06
+]
+
+💀 Error — json_edges.qn, line 13
+  13 │ say load("gap.json")
+               ^
+  File 'gap.json' doesn't look like saved data (broken around line 4).
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     n = [∞, 0, 0, 12345678901234567890123, 100]
+[exit 1]

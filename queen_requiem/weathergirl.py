@@ -272,13 +272,22 @@ def _path(a, node, fname, n=1):
     return p if os.path.isabs(p) else os.path.join(BASE_DIR, p)
 
 
+def _utf8_name(n):
+    try:
+        n.encode("utf-8")          # a name that isn't UTF-8 comes back from listdir with surrogates
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 def _file_error(key, node, shown, full, **extra):
     hints = []
     if key == "file_not_found":
         folder = os.path.dirname(full) or "."
         try:
-            near = _difflib.get_close_matches(os.path.basename(full), os.listdir(folder), n=1, cutoff=0.6)
-        except OSError:
+            names = [n for n in os.listdir(folder) if _utf8_name(n)]
+            near = _difflib.get_close_matches(os.path.basename(full), names, n=1, cutoff=0.6)
+        except (OSError, ValueError):
             near = []
         if near:
             hints.append(("did_you_mean", {"s": os.path.join(os.path.dirname(shown), near[0])}))
@@ -287,17 +296,23 @@ def _file_error(key, node, shown, full, **extra):
                       path=shown, **extra)
 
 
+def _os_error(e, missing, node, shown, path):
+    """What the system said, in QUEEN words. A path that runs through a file ('notes.txt/x')
+    or holds a zero character can't exist either, so it counts as missing."""
+    if isinstance(e, (FileNotFoundError, NotADirectoryError, ValueError)):
+        return _file_error(missing, node, shown, path)
+    if isinstance(e, PermissionError):
+        return _file_error("file_no_permission", node, shown, path)
+    return _file_error("file_failed", node, shown, path, reason=e.strerror or str(e))
+
+
 def _open(path, mode, node, shown):
+    if os.path.isdir(path):
+        raise _file_error("file_is_folder", node, shown, path)
     try:
-        if os.path.isdir(path):
-            raise _file_error("file_is_folder", node, shown, path)
         return open(path, mode, encoding="utf-8")
-    except FileNotFoundError:
-        if "r" in mode:
-            raise _file_error("file_not_found", node, shown, path)
-        raise _file_error("folder_not_found", node, shown, path)
-    except PermissionError:
-        raise _file_error("file_no_permission", node, shown, path)
+    except (OSError, ValueError) as e:
+        raise _os_error(e, "file_not_found" if "r" in mode else "folder_not_found", node, shown, path)
 
 
 def _read_text(a, node, fname):
@@ -351,29 +366,40 @@ def _delete(a, node, fname):
         raise _file_error("file_is_folder", node, a[0], full)
     try:
         os.remove(full)
-    except FileNotFoundError:
-        raise _file_error("file_not_found", node, a[0], full)
-    except PermissionError:
-        raise _file_error("file_no_permission", node, a[0], full)
+    except (OSError, ValueError) as e:
+        raise _os_error(e, "file_not_found", node, a[0], full)
     return None
 
 
-def _to_json(v, where, node):
-    """QUEEN value -> JSON-able. Only plain data can be saved; `where` says which part failed."""
+SAVE_DEPTH = 1000      # lists and dictionaries inside each other: a file keeps at most this many levels
+
+
+def _to_json(v, where, node, _inside=(), _root=None):
+    """QUEEN value -> JSON-able. Only plain data can be saved; `where` says which part failed.
+    `_inside` holds the lists and dictionaries we are in right now, to catch a value that contains itself."""
     from .values import is_num as _isnum
+    if isinstance(v, (list, dict)):
+        if any(x is v for x in _inside):
+            raise QueenError("save_cycle", node.line, node.col, length=node.length, where=where)
+        if len(_inside) >= SAVE_DEPTH:
+            raise QueenError("save_too_deep", node.line, node.col, length=node.length,
+                             where=_root, max=SAVE_DEPTH)
+        _root = where if _root is None else _root
+        _inside = _inside + (v,)
     if v is None or isinstance(v, (bool, str)) or _isnum(v):
         if isinstance(v, float) and (v != v or v in (float("inf"), float("-inf"))):
-            raise QueenError("save_bad", node.line, node.col, length=node.length, where=where, type=fmt(v))
+            raise QueenError("save_bad", node.line, node.col, length=node.length, where=where, type=fmt(v),
+                             hints=[])
         return v
     if isinstance(v, list):
-        return [_to_json(x, f"{where}[{i}]", node) for i, x in enumerate(v)]
+        return [_to_json(x, f"{where}[{i}]", node, _inside, _root) for i, x in enumerate(v)]
     if isinstance(v, dict):
         out = {}
         for k, x in v.items():
             if not isinstance(k, str):
                 raise QueenError("save_number_key", node.line, node.col, length=node.length,
                                  where=where, key=fmt(k))
-            out[k] = _to_json(x, f'{where}["{k}"]', node)
+            out[k] = _to_json(x, f'{where}["{k}"]', node, _inside, _root)
         return out
     from .values import Instance as _Instance
     raise QueenError("save_bad", node.line, node.col, length=node.length, where=where, type=type_name(v),
@@ -400,8 +426,54 @@ def _load(a, node, fname):
     if len(a) == 2 and not os.path.exists(_path(a, node, fname)):
         return a[1]
     text = _read_text(a, node, fname)
+
+    def bad(pos):
+        raise QueenError("load_bad", node.line, node.col, length=node.length, path=a[0],
+                         at=text.count("\n", 0, pos) + 1)
     try:
-        return _json.loads(text)
-    except ValueError as e:
-        line = getattr(e, "lineno", "?")
-        raise QueenError("load_bad", node.line, node.col, length=node.length, path=a[0], at=line)
+        data = _json.loads(text)
+    except RecursionError:
+        bad(_too_deep_at(text, len(text)))
+    except _json.JSONDecodeError as e:
+        deep = _too_deep_at(text, e.pos)        # reading goes left to right: whichever comes first
+        bad(e.pos if deep is None else deep)
+    if text.count("[") + text.count("{") > SAVE_DEPTH:
+        deep = _too_deep_at(text, len(text))
+        if deep is not None:
+            bad(deep)
+    return _no_lone_halves(data)
+
+
+def _too_deep_at(text, stop):
+    """Where (before `stop`) the first list or dictionary deeper than SAVE_DEPTH opens, or None."""
+    depth, in_text, i = 0, False, 0
+    while i < stop:
+        c = text[i]
+        if in_text:
+            if c == "\\":
+                i += 1
+            elif c == '"':
+                in_text = False
+        elif c == '"':
+            in_text = True
+        elif c in "[{":
+            depth += 1
+            if depth > SAVE_DEPTH:
+                return i
+        elif c in "]}":
+            depth -= 1
+        i += 1
+    return None
+
+
+def _no_lone_halves(v):
+    """JSON can write half of a character (\\ud800 alone); QUEEN text can't hold it, so it becomes �."""
+    if isinstance(v, str):
+        if any("\ud800" <= c <= "\udfff" for c in v):
+            return "".join("\ufffd" if "\ud800" <= c <= "\udfff" else c for c in v)
+        return v
+    if isinstance(v, list):
+        return [_no_lone_halves(x) for x in v]
+    if isinstance(v, dict):
+        return {_no_lone_halves(k): _no_lone_halves(x) for k, x in v.items()}
+    return v

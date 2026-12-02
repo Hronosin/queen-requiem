@@ -1,0 +1,12 @@
+# exactly 1000 levels is fine both ways; 1001 doesn't load
+use files
+let tower = []
+let floor = tower
+repeat 999 times:
+    let up = []
+    push(floor, up)
+    floor = up
+save("tower.json", tower)
+say load("tower.json") == tower
+write("taller.json", "[" * 1001 + "]" * 1001)
+say load("taller.json")

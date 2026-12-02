@@ -1,0 +1,11 @@
+true
+💀 Error — deep_limit.qn, line 12
+  12 │ say load("taller.json")
+               ^
+  File 'taller.json' doesn't look like saved data (broken around line 1).
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     tower = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[...
+     floor = []
+     up = []
+[exit 1]

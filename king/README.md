@@ -39,9 +39,11 @@ It is "done" when it passes every golden test in `../tests` byte for byte. Until
      An object keeps its fields in a parentless scope (so they stay in order); a field default runs in a hidden
      frame that shows the caller's scope in the autopsy, like the reference; `init` runs as an ordinary frame
      whose call gives back the object.
-   - Part 3: files and the interactive mode.
-
-Until then `king` refuses programs with `use files` (exit code 2) instead of running them half-way.
+   - ✅ **Part 3a: files** (`use files`): read/lines/write/append/exists/delete/save/load. JSON is written
+     and read exactly like Python's `json` module, down to the line a broken file is reported at; checked by
+     `tests/diff_json.py` (random and deliberately broken data files) and by `diff_run.py`, which now also
+     compares the files both engines leave behind.
+   - Part 3b: the interactive mode, then KING v1 becomes the default engine (1.0).
 
 ## Testing
 

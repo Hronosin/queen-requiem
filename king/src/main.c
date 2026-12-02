@@ -177,50 +177,6 @@ static int check(const char *path, bool ast, int flag_lang)
     return status;
 }
 
-/* `use files` comes in milestone 5, part 3: find it, if any */
-static const Node *unsupported(const Node *n);
-
-static const Node *unsupported_list(const NodeList *l)
-{
-    for (size_t i = 0; i < l->len; i++) {
-        const Node *u = l->data[i] ? unsupported(l->data[i]) : NULL;
-        if (u) return u;
-    }
-    return NULL;
-}
-
-/* `use files`: its functions arrive in milestone 5 too */
-static bool is_files_module(Str name)
-{
-    StrBuf low;
-    sb_init(&low);
-    for (size_t i = 0; i < name.n;) {
-        uint32_t cp;
-        int k = utf8_decode(name.s + i, name.n - i, &cp);
-        if (k <= 0) break;
-        uint32_t lc = u_lower(cp);
-        char b[4];
-        int m = lc == U_LOWER_MULTI ? 0 : utf8_encode(lc, b);
-        sb_append(&low, b, (size_t)m);
-        i += (size_t)k;
-    }
-    const char *mod = module_canonical(sb_cstr(&low), low.len);
-    sb_free(&low);
-    return mod && !strcmp(mod, "files");
-}
-
-static const Node *unsupported(const Node *n)
-{
-    if (n->kind == N_USE && is_files_module(n->s1)) return n;
-    const Node *u = NULL;
-    if (!u && n->n1) u = unsupported(n->n1);
-    if (!u && n->n2) u = unsupported(n->n2);
-    if (!u && n->n3) u = unsupported(n->n3);
-    if (!u) u = unsupported_list(&n->l1);
-    if (!u) u = unsupported_list(&n->l2);
-    return u;
-}
-
 static int run(const char *path, int flag_lang)
 {
     size_t n;
@@ -238,20 +194,16 @@ static int run(const char *path, int flag_lang)
         lexed = true;
         choose_langs(src, n, &toks, flag_lang);
         NodeList body = parse_program(&ctx, &toks);
-        const Node *u = unsupported_list(&body);
-        if (u) {
-            fprintf(stderr, "💀 KING v1 can't run this program yet: files arrive in "
-                            "milestone 5 (line %d). Use `queen` for now.\n", u->line);
-            status = 2;
-        } else {
-            VM vm;
-            vm_init(&vm);
-            vm.src = src;
-            vm.src_len = n;
-            vm.filename = basename_of(path);
-            status = vm_run(&vm, &body);
-            vm_free(&vm);
-        }
+        VM vm;
+        vm_init(&vm);
+        vm.src = src;
+        vm.src_len = n;
+        vm.filename = basename_of(path);
+        char *base = files_base_dir(path);
+        vm.base_dir = base;
+        status = vm_run(&vm, &body);
+        vm_free(&vm);
+        free(base);
     } else {
         if (!lexed) choose_langs(src, n, NULL, flag_lang);
         bool color = isatty(2) && !(getenv("NO_COLOR") && *getenv("NO_COLOR"));

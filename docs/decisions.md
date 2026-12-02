@@ -680,3 +680,47 @@ hand-written edge programs in `king/tests/programs/classes*.qn`.
 опечатки в полях и методах, `это`): ещё ~5 000 запусков на gcc с ASan+UBSan и clang, со сборкой мусора на каждой
 команде и без, 0 различий; ручные программы на краевые случаи — в `king/tests/programs/classes*.qn`.
 
+### D-043 — KING v1, milestone 5, part 3a: files in C; spec 0.9.1 · KING v1, веха 5, часть 3а: файлы на C; спека 0.9.1 (2026-12-02)
+
+**EN.** `use files` now runs in C (`king/src/files.c`). Paths follow Python's `posixpath` (`~`, joining with the
+program's folder, which is `dirname(abspath(program))`); text is strict UTF-8 with universal newlines, `lines`
+splits like `str.splitlines`; `save` writes what `json.dumps(indent=2, ensure_ascii=False)` writes, `load` is
+a port of CPython's `_json.c` scanner, so a broken file is reported at the same line. Porting it showed holes
+in the reference, fixed there first and written into the spec (0.9.1, §12.3):
+- a list or dictionary that contains itself made `save` recurse forever → error `save_cycle`, naming the
+  place (`party["members"][0]`);
+- nesting: Python's JSON reader gives up around 10,000 levels with a crash, the writer's limit was the Python
+  stack → one rule both ways, **1000 levels**: `save_too_deep`, and `load` reports a deeper file as broken at
+  the line of the first bracket too many (whichever comes first, that or another break, as reading goes);
+- a lone `\ud800`…`\udfff` in JSON made a text Python couldn't print → it loads as `�`;
+- `notes.txt/x` (a path through a file) and a path with a zero character crashed with an internal error →
+  "no such file"; any other refusal of the system → `file_failed` with the system's own words;
+- saving `nan` showed the hint about objects — removed; file names that aren't UTF-8 are never suggested.
+The test bench changed too: each engine now runs in its own fresh copy of the folder (one level deep, so
+`../x` stays private), and the files left behind must be byte-identical. Proof: all 25 file golden tests pass
+with the C engine; `diff_json.py` (new, in `make test`): 1,500 + 2,000 random/broken data files, 0 differences;
+`diff_run.py` generates file work (missing files, typos for "did you mean", folders, paths through files,
+values that can't be saved, fallbacks): ~7,000 runs on gcc+ASan/UBSan, clang -O0/-O2, with and without
+collecting at every statement, 0 differences. Not verified here: "no permission" (the sandbox runs as root).
+**RU.** `используй файлы` теперь работает на C (`king/src/files.c`). Пути — как `posixpath` в Python (`~`,
+склейка с папкой программы, а это `dirname(abspath(программа))`); текст — строгий UTF-8 с универсальными
+переносами, `строки` режет как `str.splitlines`; `сохрани` пишет то же, что `json.dumps(indent=2,
+ensure_ascii=False)`, `загрузи` — перенос сканера `_json.c` из CPython, поэтому сломанный файл называется на
+той же строке. Перенос показал дыры в эталоне — они сначала закрыты там и записаны в спеку (0.9.1, §12.3):
+- список или словарь, содержащий сам себя, заставлял `сохрани` уходить в бесконечную рекурсию → ошибка
+  `save_cycle` с указанием места (`party["members"][0]`);
+- вложенность: читатель JSON в Python сдаётся около 10 000 уровней с падением, у писателя предел — стек
+  Python → одно правило в обе стороны, **1000 уровней**: `save_too_deep`, а `загрузи` называет более глубокий
+  файл сломанным на строке первой лишней скобки (что встретится раньше при чтении — это или другая поломка);
+- одиночный `\ud800`…`\udfff` в JSON давал текст, который Python не мог напечатать → загружается как `�`;
+- `notes.txt/x` (путь сквозь файл) и путь с нулевым символом падали с внутренней ошибкой → «файла нет»;
+  любой другой отказ системы → `file_failed` её собственными словами;
+- при сохранении `nan` показывалась подсказка про объекты — убрана; имена файлов не в UTF-8 не предлагаются.
+Стенд тоже поменялся: каждый движок запускается в своей свежей копии папки (на уровень глубже, чтобы `../x`
+тоже был своим), и оставленные файлы должны совпадать байт в байт. Доказательства: все 25 эталонных тестов
+файлов проходят движком на C; `diff_json.py` (новый, в `make test`): 1 500 + 2 000 случайных и сломанных
+файлов данных, 0 различий; `diff_run.py` генерирует работу с файлами (нет файла, опечатки для «может, ты имел
+в виду», папки, пути сквозь файлы, несохраняемые значения, запасные значения): ~7 000 запусков на gcc с
+ASan+UBSan, clang -O0/-O2, со сборкой мусора на каждой команде и без, 0 различий. Не проверено здесь: «нет
+прав» (песочница работает от root).
+

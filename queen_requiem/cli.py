@@ -8,7 +8,7 @@ from .errors import QueenError
 from .king import Ctx, check_source, make_global_scope, run_source, system_lang
 from .translate import translate
 
-VERSION = "0.9.0"
+VERSION = "0.9.1"
 
 def _read(path):
     try:

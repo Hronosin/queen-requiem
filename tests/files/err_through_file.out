@@ -1,0 +1,6 @@
+💀 Error — err_through_file.qn, line 3
+  3 │ say read("notes.txt/inside.txt")
+              ^
+  There's no file 'notes.txt/inside.txt'.
+  💡 Relative paths start at the folder your program is in. Check first: exists(path)
+[exit 1]

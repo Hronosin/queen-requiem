@@ -462,6 +462,7 @@ void weathergirl_install(VM *vm, Scope *s, const char *module);
 void weathergirl_seed(VM *vm);
 const char *module_canonical(const char *name, size_t n);   /* NULL if unknown */
 bool module_ready(const char *canon);
+char *files_base_dir(const char *program);   /* os.path.dirname(os.path.abspath(program)), malloc'd */
 void module_list(int lang, StrBuf *out);
 const char *module_of_name(const char *name, size_t n);     /* for hints: which module has it */
 const char *module_word(const char *canon, int lang);       /* how a module is called in a language */

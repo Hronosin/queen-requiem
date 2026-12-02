@@ -10,7 +10,7 @@ SRC      = src/base.c src/bigint.c src/numfmt.c
 HDR      = src/base.h src/bigint.h src/numfmt.h
 FRONT    = src/unicode_tables.c src/support.c src/lexer.c src/parser.c src/astdump.c src/main.c
 FRONTH   = src/front.h src/unicode.h
-VMOON    = src/value.c src/num.c src/display.c src/compile.c src/vm.c src/weathergirl.c src/difflib.c
+VMOON    = src/value.c src/num.c src/display.c src/compile.c src/vm.c src/weathergirl.c src/files.c src/difflib.c
 VMOONH   = src/vm.h
 BUILD    = build
 
@@ -24,6 +24,7 @@ test: $(BUILD)/test_base $(BUILD)/bigcalc $(BUILD)/closematch $(BUILD)/king
 	$(PYTHON) tests/diff_check.py $(BUILD)/king
 	$(PYTHON) tests/diff_run.py $(BUILD)/king 1500 2026
 	$(PYTHON) tests/diff_run.py $(BUILD)/king 400 7 --gc-stress
+	$(PYTHON) tests/diff_json.py $(BUILD)/king 1500 2026
 
 king: $(BUILD)/king
 

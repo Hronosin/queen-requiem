@@ -1,0 +1,8 @@
+use files
+let tower = []
+let floor = tower
+repeat 1000 times:
+    let up = []
+    push(floor, up)
+    floor = up
+save("tower.json", tower)

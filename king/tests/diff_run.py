@@ -10,7 +10,8 @@ arguments, `inspect`, `ask`, seeded randomness — in English and in Russian, re
 With --gc-stress the C engine collects garbage at EVERY statement (KING_GC_STRESS=1): under AddressSanitizer
 any object freed while still in use crashes at once instead of hiding.
 
-Programs with plans, rules, classes or files are skipped until milestone 5. Some runs add --no-mentor.
+Programs that write files run in their own copy of the folder per engine, and the files they leave
+behind must be the same too. Some runs add --no-mentor.
 """
 import contextlib
 import io
@@ -31,9 +32,6 @@ os.environ.update(ENV)
 os.environ.pop("QUEEN_LANG", None)
 
 from queen_requiem import cli, errors, weathergirl  # noqa: E402
-
-SKIP_EXIT = 2         # king: "can't run this yet" (plans, rules, classes)
-
 
 class Timeout(BaseException):
     pass
@@ -110,7 +108,10 @@ KW = {
 BUILTIN_RU = {"length": "длина", "split": "разрежь", "join": "склей", "number": "число", "text": "текст",
               "random": "случайное", "push": "добавь", "remove": "убери", "range": "диапазон", "round": "округли",
               "type": "тип", "min": "минимум", "max": "максимум", "sum": "сумма", "keys": "ключи",
-              "values": "значения", "get": "возьми"}
+              "values": "значения", "get": "возьми", "read": "прочитай", "lines": "строки", "write": "запиши",
+              "append": "допиши", "exists": "существует", "delete": "удали", "save": "сохрани", "load": "загрузи"}
+FILES = ["a.txt", "b.json", "notes.txt", "a.tx", "b.jsn", "", ".", "a.txt/x", "missing/c.txt", "данные.json",
+         "ДАННЫЕ.json", "./a.txt", "../nope.txt"]
 TYPES = ["num", "text", "list", "bool", "dict"]
 TEXTS = ["", "a", "hi", "QUEEN", "абоба", "ёлка", "Ёж", "😀", "x y  z", " 12 ", "3,5", "1e5", "nan", "a\\tb",
          "日本", "٣", "-7", "1_000", "Requiem!", "{{}}", "  ", "١٢.٥"]
@@ -138,6 +139,7 @@ class Gen:
         self.plans, self.tactics = [], []
         self.classes = []         # (name, fields, methods: [(name, nparams)])
         self.objects = []         # (variable, class name)
+        self.files = False        # `use files` at the top
 
     def kw(self, k):
         return KW[self.lang][k]
@@ -306,8 +308,11 @@ class Gen:
 
     def stmt1(self):
         r = self.r
-        k = r.randrange(28) if self.classes else r.randrange(24)
-        if k < 4 or not self.vars:
+        top = 28 if self.classes else 24
+        k = r.randrange(top + (6 if self.files else 0))
+        if k >= top:
+            self.file_stmt()
+        elif k < 4 or not self.vars:
             t = r.choice(TYPES)
             name = self.new_name()
             self.emit(f"{self.kw('let')} {name} = {self.expr(t)}")
@@ -489,6 +494,44 @@ class Gen:
         else:
             self.emit(f"{self.kw('say')} {self.expr(r.choice(TYPES))}")
 
+    def file_stmt(self):
+        """read / lines / write / append / exists / delete / save / load. Safe programs stick to two files
+        they create first; the others also try missing files, folders, typos and values that can't be saved."""
+        r = self.r
+        if self.safe:
+            name = '"a.txt"' if r.random() < 0.5 else '"b.json"'
+        else:
+            name = '"' + r.choice(FILES) + '"' if r.random() < 0.95 else self.expr(r.choice(TYPES), 3)
+        c = r.randrange(8)
+        if c == 0 or (self.safe and name == '"a.txt"' and c < 3):
+            what = self.expr("text", 2) if self.safe or r.random() < 0.9 else self.expr(r.choice(TYPES), 2)
+            self.emit(f"{self.bi(r.choice(['write', 'append']))}({name}, {what})")
+            if self.safe:
+                self.emit(f"{self.kw('say')} {self.bi(r.choice(['read', 'lines']))}({name})")
+        elif c == 1:
+            self.emit(f"{self.kw('say')} {self.bi(r.choice(['read', 'lines']))}({name})")
+        elif c == 2:
+            self.emit(f"{self.kw('say')} {self.bi('exists')}({name})")
+        elif c == 3 and not self.safe:
+            self.emit(f"{self.bi('delete')}({name})")
+        elif c in (4, 5):
+            if r.random() < 0.5 and self.vars:
+                var, t = r.choice(list(self.vars.items()))
+                if self.safe and t in ("obj", "loop"):
+                    var = self.expr("dict", 2)
+            else:
+                var = self.expr(r.choice(["list", "dict", "num", "text", "bool"]), 2)
+            self.emit(f"{self.bi('save')}({name}, {var})")
+            if self.safe:
+                self.emit(f"{self.kw('say')} {self.bi('load')}({name}), {self.bi('read')}({name})")
+        else:
+            fallback = f", {self.expr(r.choice(TYPES), 3)}" if r.random() < 0.5 or self.safe else ""
+            if self.safe and name == '"a.txt"':
+                return
+            v = self.new_name()
+            self.emit(f"{self.kw('let')} {v} = {self.bi('load')}({name}{fallback})")
+            self.vars[v] = "loop"           # whatever came back: only said or replaced later
+
     def plan(self):
         r = self.r
         name = f"plan{len(self.plans) + 1}"
@@ -631,6 +674,12 @@ class Gen:
             self.classes.append((cname, fields, methods))
 
     def program(self):
+        if self.r.random() < 0.3:
+            self.files = True
+            self.emit(f"{self.kw('use')} {'файлы' if self.lang == 'ru' else 'files'}")
+            if self.safe:
+                self.emit(f"{self.bi('write')}(\"a.txt\", \"start\\n\")")
+                self.emit(f"{self.bi('save')}(\"b.json\", [])")
         self.classes_()
         self.functions()
         for cname, fields, methods in list(self.classes):     # a few objects to work with
@@ -674,25 +723,55 @@ def semantic_mutant(text, rng):
 
 # ---------------------------------------------------------------------------- running
 
-def compare(binary, path, stdin, lang, label, stats):
-    ref = reference(path, stdin, lang)
+def fresh_copy(tmp, src_folder, program, src_text=None):
+    """A new folder with the program (and, for real programs, the files next to it):
+    each engine gets its own, so what one writes the other never sees."""
+    box = os.path.join(tempfile.mkdtemp(dir=tmp), "p")     # one level deeper: "../x" stays ours too
+    os.mkdir(box)
+    if src_folder:
+        for f in os.listdir(src_folder):
+            if os.path.isfile(os.path.join(src_folder, f)):
+                shutil.copy(os.path.join(src_folder, f), box)
+    if src_text is not None:
+        with open(os.path.join(box, program), "w", encoding="utf-8") as f:
+            f.write(src_text)
+    return os.path.join(box, program)
+
+
+def folder_state(path):
+    box = os.path.dirname(os.path.dirname(path))
+    out = {}
+    for dirpath, _, files in os.walk(box):
+        for f in files:
+            full = os.path.join(dirpath, f)
+            out[os.path.relpath(full, box)] = open(full, "rb").read()
+    return out
+
+
+def compare(binary, copies, stdin, lang, label, stats):
+    """copies() gives a fresh copy of the program; both engines run in their own and must print
+    the same things AND leave the same files behind."""
+    ref_path = copies()
+    ref = reference(ref_path, stdin, lang)
     if ref is None:                               # an endless loop (a mutant): nothing to compare
         stats["timeout"] += 1
         return True
-    got = king(binary, path, stdin, lang)
+    king_path = copies()
+    got = king(binary, king_path, stdin, lang)
     if got is None:                               # the reference finished, king didn't: that's a bug
         print(f"✗ {label} (lang={lang}): king never finished")
         return False
-    if got[2] == SKIP_EXIT and b"milestone 5" in got[1]:
-        stats["skipped"] += 1
-        return True
     stats["compared"] += 1
-    if ref == got:
+    ref_files, king_files = folder_state(ref_path), folder_state(king_path)
+    if ref == got and ref_files == king_files:
         return True
     print(f"✗ {label} (lang={lang})")
     for what, a, b in (("stdout", ref[0], got[0]), ("stderr", ref[1], got[1]), ("exit", ref[2], got[2])):
         if a != b:
             print(f"  {what}:\n    reference: {a!r:.600}\n    king:      {b!r:.600}")
+    for name in sorted(set(ref_files) | set(king_files)):
+        if ref_files.get(name) != king_files.get(name):
+            print(f"  file {name}:\n    reference: {ref_files.get(name)!r:.300}\n    king:      {king_files.get(name)!r:.300}")
     return False
 
 
@@ -704,7 +783,7 @@ def main():
     count = int(argv[1]) if len(argv) > 1 else 2000
     seed = int(argv[2]) if len(argv) > 2 else 2026
     rng = random.Random(seed)
-    stats = {"compared": 0, "skipped": 0, "timeout": 0}
+    stats = {"compared": 0, "timeout": 0}
     failures = 0
     corpus = []
     for folder in ("tests", "examples", os.path.join("king", "tests", "programs")):
@@ -716,24 +795,17 @@ def main():
             if os.path.exists(path[:-3] + ".args"):
                 continue                          # CLI tests: other commands
             for lang in (None, "ru"):
-                # each run in a fresh copy of the program's folder: programs that write files never touch the repo
-                sandbox = tempfile.mkdtemp(dir=tmp)
-                folder = os.path.dirname(path)
-                for f in os.listdir(folder):
-                    if os.path.isfile(os.path.join(folder, f)):
-                        shutil.copy(os.path.join(folder, f), sandbox)
-                if not compare(binary, os.path.join(sandbox, os.path.basename(path)), stdin, lang,
-                               os.path.relpath(path, ROOT), stats):
+                # fresh copies of the program's folder: programs that write files never touch the repo
+                copies = lambda path=path: fresh_copy(tmp, os.path.dirname(path), os.path.basename(path))
+                if not compare(binary, copies, stdin, lang, os.path.relpath(path, ROOT), stats):
                     failures += 1
         runnable = [p for p in sorted(corpus) if not os.path.exists(p[:-3] + ".args")]
         for i in range(count // 2):                # mutants of the real programs
             path = rng.choice(runnable)
             stdin = open(path[:-3] + ".in", encoding="utf-8").read() if os.path.exists(path[:-3] + ".in") else ""
             src = semantic_mutant(open(path, encoding="utf-8").read(), rng)
-            mpath = os.path.join(tmp, f"mut{i}.qn")                 # alone: fixtures are missing, that's fine
-            with open(mpath, "w", encoding="utf-8") as f:
-                f.write(src)
-            if not compare(binary, mpath, stdin, rng.choice([None, "ru"]), f"mutant #{i} of {os.path.basename(path)}", stats):
+            copies = lambda src=src, i=i: fresh_copy(tmp, None, f"mut{i}.qn", src)   # alone: no fixtures, fine
+            if not compare(binary, copies, stdin, rng.choice([None, "ru"]), f"mutant #{i} of {os.path.basename(path)}", stats):
                 failures += 1
                 keep = os.path.join(os.path.dirname(binary), f"failing_mut_{i}.qn")
                 with open(keep, "w", encoding="utf-8") as f:
@@ -743,11 +815,9 @@ def main():
                     break
         for i in range(count):
             src, stdin = Gen(rng).program()
-            path = os.path.join(tmp, f"gen{i}.qn")
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(src)
+            copies = lambda src=src, i=i: fresh_copy(tmp, None, f"gen{i}.qn", src)
             lang = rng.choice([None, None, "ru", "en", "nomentor", "ru-nomentor"])
-            if not compare(binary, path, stdin, lang, f"generated #{i}", stats):
+            if not compare(binary, copies, stdin, lang, f"generated #{i}", stats):
                 failures += 1
                 keep = os.path.join(os.path.dirname(binary), f"failing_run_{i}.qn")
                 with open(keep, "w", encoding="utf-8") as f:
@@ -757,7 +827,7 @@ def main():
                     break
     mode = ", Episode X at every statement" if GC_STRESS else ""
     print(f"👑 {stats['compared'] - failures}/{stats['compared']} programs: king run == queen run "
-          f"(seed {seed}{mode}; {stats['skipped']} skipped until milestone 5, {stats['timeout']} timed out)")
+          f"(seed {seed}{mode}; {stats['timeout']} timed out)")
     return 1 if failures else 0
 
 

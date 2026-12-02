@@ -1,0 +1,5 @@
+# a list that holds itself would make an endless file
+use files
+let party = {"name": "heroes", "members": []}
+push(party.members, party)
+save("party.json", party)

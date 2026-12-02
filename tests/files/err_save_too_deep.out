@@ -1,0 +1,10 @@
+💀 Error — err_save_too_deep.qn, line 8
+  8 │ save("tower.json", tower)
+          ^
+  tower has lists or dictionaries nested deeper than 1000 levels — a file keeps at most 1000.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     tower = [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[...
+     floor = []
+     up = []
+[exit 1]

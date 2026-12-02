@@ -633,14 +633,15 @@ static Value f_get(VM *vm, Value *a, int argc, const Node *at, const char *fn)
     return e ? e->val : fallback;
 }
 
-/* module `files`: milestone 5 */
-static Value f_files_later(VM *vm, Value *a, int argc, const Node *at, const char *fn)
-{
-    (void)a; (void)argc; (void)at; (void)fn;
-    rt_begin_at(vm, "internal", 0, 0, 1);
-    rt_param_cstr(vm, "msg", "KING v1 can't work with files yet (milestone 5)");
-    rt_throw(vm);
-}
+/* module `files`: files.c */
+Value f_read(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+Value f_lines(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+Value f_write(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+Value f_append(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+Value f_exists(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+Value f_delete(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+Value f_save(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+Value f_load(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 
 const BuiltinDef WEATHERGIRL[] = {
     {"length", f_length, 1, 1, NULL}, {"split", f_split, 1, 2, NULL}, {"join", f_join, 1, 2, NULL},
@@ -649,10 +650,10 @@ const BuiltinDef WEATHERGIRL[] = {
     {"round", f_round, 1, 2, NULL}, {"type", f_type, 1, 1, NULL}, {"wait", f_wait, 1, 1, NULL},
     {"min", f_min, 1, 99, NULL}, {"max", f_max, 1, 99, NULL}, {"sum", f_sum, 1, 1, NULL},
     {"keys", f_keys, 1, 1, NULL}, {"values", f_values, 1, 1, NULL}, {"get", f_get, 2, 3, NULL},
-    {"read", f_files_later, 1, 1, "files"}, {"lines", f_files_later, 1, 1, "files"},
-    {"write", f_files_later, 2, 2, "files"}, {"append", f_files_later, 2, 2, "files"},
-    {"exists", f_files_later, 1, 1, "files"}, {"delete", f_files_later, 1, 1, "files"},
-    {"save", f_files_later, 2, 2, "files"}, {"load", f_files_later, 1, 2, "files"},
+    {"read", f_read, 1, 1, "files"}, {"lines", f_lines, 1, 1, "files"},
+    {"write", f_write, 2, 2, "files"}, {"append", f_append, 2, 2, "files"},
+    {"exists", f_exists, 1, 1, "files"}, {"delete", f_delete, 1, 1, "files"},
+    {"save", f_save, 2, 2, "files"}, {"load", f_load, 1, 2, "files"},
 };
 const int WEATHERGIRL_COUNT = (int)(sizeof WEATHERGIRL / sizeof WEATHERGIRL[0]);
 

@@ -1,0 +1,3 @@
+use files
+write("notes.txt", "hi")
+say read("notes.txt/inside.txt")
