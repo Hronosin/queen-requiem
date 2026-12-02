@@ -961,3 +961,30 @@ texts, new values out (only `insert` changes its list, like `push` and `remove`)
   внутри хода, потом снова сортировка), ошибки `err_sort_mixed`, `err_part_range`, `err_insert_range`,
   `err_sort_key` (путь к смерти идёт через ключ) — в том числе со сборкой мусора на каждой команде.
 
+### D-050 — Idea: no hidden references — one universal pointer · Идея: никаких скрытых ссылок — один универсальный указатель (2026-12-02)
+
+**Status: an idea for the future. · Статус: идея на будущее.**
+
+**EN.** Hronosin: "references don't exist; a pointer is a universal thing — it can point at itself, at an
+object, at anything." Today QUEEN shares lists, dictionaries and objects silently: after `let b = a`, changing
+`b` changes `a` — the classic surprise for beginners, which `copy` (D-049) only patches. The idea: sharing
+becomes something you *write*. Two ways to get there, to decide later:
+- **Additive (fits 1.x):** a pointer value that can point at a variable, an item, an object or itself
+  (`let p = pointer(score)`; `p.value += 1` changes `score`), next to today's sharing.
+- **The full idea (2.0):** values by default — `let b = a` gives `b` its own list — and sharing only through
+  pointers. Changing what `let b = a` means breaks 1.x programs, so by our own rule (spec §1) it needs 2.0.
+  Copies must stay cheap: copy-on-write inside the VM (as Swift does for its value types), so a list is really
+  copied only when one side changes it. Episode X already handles cycles, so a pointer at itself is fine, and no
+  pointer can dangle.
+**RU.** Hronosin: «ссылок не существует; указатель — универсальная штука: может указывать и на себя, и на
+объект, вообще на что угодно». Сейчас QUEEN молча делит списки, словари и объекты: после `запомни b = a`
+изменение `b` меняет `a` — классический сюрприз для новичков, который `копия` (D-049) только латает. Идея: делёж
+становится тем, что *пишешь*. Два пути, решать позже:
+- **Добавочный (влезает в 1.x):** значение-указатель, которое может указывать на переменную, элемент, объект или
+  на себя (`запомни у = указатель(очки)`; `у.значение += 1` меняет `очки`), рядом с нынешним делёжом.
+- **Полная идея (2.0):** по умолчанию значения — `запомни b = a` даёт `b` свой список — а делёж только через
+  указатели. Смена смысла `запомни b = a` ломает программы 1.x, поэтому по нашему же правилу (спека §1) это 2.0.
+  Копии должны оставаться дешёвыми: копирование при записи внутри VM (как Swift делает для своих типов-значений),
+  чтобы список реально копировался, только когда одна из сторон его меняет. Episode X уже справляется с циклами,
+  так что указатель на себя — не проблема, и висячих указателей не бывает.
+
