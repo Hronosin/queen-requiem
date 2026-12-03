@@ -1,0 +1,152 @@
+// raylib 5.5 for QUEEN (D-057) — a part of it: window, drawing, text and fonts, input, collisions, textures.
+// Names are raylib's own: as library use "raylib" named rl  ->  rl.DrawCircleV(rl.Vector2(10, 20), 8, rl.RED)
+// The friendly layer on top is "window" / "окно" (lib/window.qn).
+library "libraylib.so.550", "libraylib.so", "libraylib.550.dylib", "libraylib.dylib"
+
+struct Vector2:
+    x, y: float
+struct Vector3:
+    x, y, z: float
+struct Color:
+    r, g, b, a: unsigned char
+struct Rectangle:
+    x, y, width, height: float
+struct Texture2D:
+    id: unsigned int
+    width, height, mipmaps, format: int
+struct Font:
+    baseSize, glyphCount, glyphPadding: int
+    texture: Texture2D
+    recs: Rectangle *
+    glyphs: GlyphInfo *
+
+// colors
+const LIGHTGRAY = Color(200, 200, 200, 255)
+const GRAY = Color(130, 130, 130, 255)
+const DARKGRAY = Color(80, 80, 80, 255)
+const YELLOW = Color(253, 249, 0, 255)
+const GOLD = Color(255, 203, 0, 255)
+const ORANGE = Color(255, 161, 0, 255)
+const PINK = Color(255, 109, 194, 255)
+const RED = Color(230, 41, 55, 255)
+const MAROON = Color(190, 33, 55, 255)
+const GREEN = Color(0, 228, 48, 255)
+const LIME = Color(0, 158, 47, 255)
+const DARKGREEN = Color(0, 117, 44, 255)
+const SKYBLUE = Color(102, 191, 255, 255)
+const BLUE = Color(0, 121, 241, 255)
+const DARKBLUE = Color(0, 82, 172, 255)
+const PURPLE = Color(200, 122, 255, 255)
+const VIOLET = Color(135, 60, 190, 255)
+const DARKPURPLE = Color(112, 31, 126, 255)
+const BEIGE = Color(211, 176, 131, 255)
+const BROWN = Color(127, 106, 79, 255)
+const DARKBROWN = Color(76, 63, 47, 255)
+const WHITE = Color(255, 255, 255, 255)
+const BLACK = Color(0, 0, 0, 255)
+const BLANK = Color(0, 0, 0, 0)
+const MAGENTA = Color(255, 0, 255, 255)
+const RAYWHITE = Color(245, 245, 245, 255)
+
+// a few keys and buttons (raylib.h has them all)
+const KEY_SPACE = 32
+const KEY_ESCAPE = 256
+const KEY_ENTER = 257
+const KEY_TAB = 258
+const KEY_BACKSPACE = 259
+const KEY_RIGHT = 262
+const KEY_LEFT = 263
+const KEY_DOWN = 264
+const KEY_UP = 265
+const KEY_LEFT_SHIFT = 340
+const KEY_LEFT_CONTROL = 341
+const KEY_A = 65
+const KEY_ZERO = 48
+const MOUSE_BUTTON_LEFT = 0
+const MOUSE_BUTTON_RIGHT = 1
+const MOUSE_BUTTON_MIDDLE = 2
+const LOG_INFO = 3
+const LOG_WARNING = 4
+const LOG_NONE = 7
+const FLAG_VSYNC_HINT = 64
+const FLAG_MSAA_4X_HINT = 32
+const TEXTURE_FILTER_BILINEAR = 1
+
+// window
+func InitWindow(width: int, height: int, title: text)
+func CloseWindow()
+func WindowShouldClose() -> bool
+func IsWindowReady() -> bool
+func SetWindowTitle(title: text)
+func SetConfigFlags(flags: unsigned int)
+func SetTargetFPS(fps: int)
+func SetExitKey(key: int)
+func SetTraceLogLevel(logLevel: int)
+func GetFrameTime() -> float
+func GetTime() -> double
+func GetFPS() -> int
+func GetScreenWidth() -> int
+func GetScreenHeight() -> int
+func TakeScreenshot(fileName: text)
+func FileExists(fileName: text) -> bool
+func GetRandomValue(min: int, max: int) -> int
+func SetRandomSeed(seed: unsigned int)
+
+// drawing
+func BeginDrawing()
+func EndDrawing()
+func ClearBackground(color: Color)
+func DrawPixelV(position: Vector2, color: Color)
+func DrawLineV(startPos: Vector2, endPos: Vector2, color: Color)
+func DrawLineEx(startPos: Vector2, endPos: Vector2, thick: float, color: Color)
+func DrawCircleV(center: Vector2, radius: float, color: Color)
+func DrawCircleLinesV(center: Vector2, radius: float, color: Color)
+func DrawRectangleV(position: Vector2, size: Vector2, color: Color)
+func DrawRectangleRec(rec: Rectangle, color: Color)
+func DrawRectangleLinesEx(rec: Rectangle, lineThick: float, color: Color)
+func DrawRectangleRounded(rec: Rectangle, roundness: float, segments: int, color: Color)
+func DrawTriangle(v1: Vector2, v2: Vector2, v3: Vector2, color: Color)
+func DrawPoly(center: Vector2, sides: int, radius: float, rotation: float, color: Color)
+func DrawText(text: text, posX: int, posY: int, fontSize: int, color: Color)
+func MeasureText(text: text, fontSize: int) -> int
+func DrawFPS(posX: int, posY: int)
+
+// fonts: raylib's own one has only English letters; load one with more (LoadCodepoints lists them)
+func GetFontDefault() -> Font
+func LoadFontEx(fileName: text, fontSize: int, codepoints: int *, codepointCount: int) -> Font
+func UnloadFont(font: Font)
+func LoadCodepoints(text: text, count: int *) -> int *
+func UnloadCodepoints(codepoints: int *)
+func DrawTextEx(font: Font, text: text, position: Vector2, fontSize: float, spacing: float, tint: Color)
+func MeasureTextEx(font: Font, text: text, fontSize: float, spacing: float) -> Vector2
+func Fade(color: Color, alpha: float) -> Color
+func ColorFromHSV(hue: float, saturation: float, value: float) -> Color
+func GetColor(hexValue: unsigned int) -> Color
+
+// input
+func IsKeyPressed(key: int) -> bool
+func IsKeyDown(key: int) -> bool
+func IsKeyReleased(key: int) -> bool
+func GetKeyPressed() -> int
+func GetCharPressed() -> int
+func GetMousePosition() -> Vector2
+func IsMouseButtonPressed(button: int) -> bool
+func IsMouseButtonDown(button: int) -> bool
+func IsMouseButtonReleased(button: int) -> bool
+func GetMouseWheelMove() -> float
+
+// collisions
+func CheckCollisionRecs(rec1: Rectangle, rec2: Rectangle) -> bool
+func CheckCollisionCircles(center1: Vector2, radius1: float, center2: Vector2, radius2: float) -> bool
+func CheckCollisionCircleRec(center: Vector2, radius: float, rec: Rectangle) -> bool
+func CheckCollisionPointRec(point: Vector2, rec: Rectangle) -> bool
+func CheckCollisionPointCircle(point: Vector2, center: Vector2, radius: float) -> bool
+
+// textures
+func LoadTexture(fileName: text) -> Texture2D
+func UnloadTexture(texture: Texture2D)
+func IsTextureValid(texture: Texture2D) -> bool
+func DrawTexture(texture: Texture2D, posX: int, posY: int, tint: Color)
+func DrawTextureV(texture: Texture2D, position: Vector2, tint: Color)
+func DrawTextureEx(texture: Texture2D, position: Vector2, rotation: float, scale: float, tint: Color)
+func SetTextureFilter(texture: Texture2D, filter: int)

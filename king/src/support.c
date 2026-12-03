@@ -682,3 +682,16 @@ char *source_load(const char *path, size_t *len_out, int *why)
     *why = SRC_OK;
     return src;
 }
+
+/* ====================================================================== libraries that come with QUEEN (D-057) */
+
+static const struct { const char *name, *file; } PACKAGES[] = {
+    {"raylib", "raylib.redo"}, {"window", "window.qn"}, {"окно", "window.qn"},
+};
+
+const char *package_file(Str name)
+{
+    for (size_t i = 0; i < sizeof PACKAGES / sizeof PACKAGES[0]; i++)
+        if (str_eq(name, PACKAGES[i].name)) return PACKAGES[i].file;
+    return NULL;
+}

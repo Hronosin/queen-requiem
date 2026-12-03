@@ -1216,3 +1216,46 @@ AArch64 (HFA в v-регистрах, ≤16 байт в x-регистрах, у
 Проверено на маленькой библиотеке C, которую собирает `make` (`tests/redo/parts/qrtest.c`: каждый класс в обе
 стороны, переполнение на стек, смесь всего сразу), на x86-64 (gcc, clang, ASan/UBSan) и на AArch64 под qemu — новая
 задача в CI. macOS на ARM пока не поддерживается (там иначе упаковывается стек).
+
+### D-057 — `window` / `окно`: the first library that comes with QUEEN (1.3) · `окно` / `window`: первая библиотека, которая приходит с QUEEN (1.3) (2026-12-03)
+
+**EN.** Hronosin's choices: no special `use window` — the window is brought in like any library, by name:
+`as library use "window"` / `как библиотеку используй "окно"`; inside is Redo (raylib) plus a friendly layer; the
+game loop is an ordinary `while window.frame():`, no new syntax. How it's built, as simply as possible: a name
+without `/` that matches a library shipped with QUEEN wins over the system's (the same "by name: the
+system's / with a path: yours" rule, QUEEN being part of the system). Shipped libraries are plain files kept in
+the binary next to `lang/` (`lib/raylib.redo`, `lib/window.qn`), run like any other file brought in, so their
+errors point into them (`<queen>/window.qn`). `raylib.redo` covers what mini-games need from raylib 5.5 under
+raylib's own names (window, drawing, text and fonts, input, collisions, textures, colors) and asks for
+`libraylib.so.550` (Fedora's `raylib` package; macOS names too). `window.qn` is QUEEN — the friendly layer is
+written in the language itself — with every name in English and Russian (aliases are plain `let`s), positions
+in pixels, colors as dictionaries, `frame()` doing EndDrawing/WindowShouldClose/BeginDrawing, opening a default
+800×450 window if `open` wasn't called (so a forgotten `open` can't crash raylib), keys by name
+(`"вправо"`, `"space"`, letters, digits — an unknown name is the dictionary's own error), shapes as dictionaries
+for `touch`. Found on the way: raylib's own font has only English letters, so `open` loads a system font with
+Cyrillic (Adwaita, Noto, DejaVu, Liberation… the first one there) through `LoadCodepoints`/`LoadFontEx` — which
+made a good test of the ABI work: a 48-byte `Font` by value both ways, an `int *` from C passed back in.
+`use window` keeps its old "not ready" error, because that output is part of the prototype's frozen golden
+tests. Tested with raylib 5.5 built from source under Xvfb: a smoke test of every name (also on the ASan build
+and with Episode X at every statement) in a new CI job, and `examples/13_звездопад.qn`, a whole little game,
+whose screenshot is in the README. `queen check` learned `.redo` files, and `make test` checks both shipped files.
+**RU.** Выбор Hronosin: никакого особого `используй окно` — окно подключается как любая библиотека, по имени:
+`как библиотеку используй "окно"` / `as library use "window"`; внутри Redo (raylib) плюс дружелюбный слой; игровой
+цикл — обычный `пока окно.кадр():`, без нового синтаксиса. Как сделано, как можно проще: имя без `/`, совпадающее с
+библиотекой, которая идёт с QUEEN, побеждает системную (то же правило «по имени — системная, с путём — твоя», QUEEN
+здесь часть системы). Встроенные библиотеки — обычные файлы, которые лежат в бинарнике рядом с `lang/`
+(`lib/raylib.redo`, `lib/window.qn`) и подключаются как любой другой файл, так что их ошибки показывают внутрь них
+(`<queen>/window.qn`). `raylib.redo` покрывает то, что мини-играм нужно из raylib 5.5, под собственными именами
+raylib (окно, рисование, текст и шрифты, ввод, столкновения, текстуры, цвета), и просит `libraylib.so.550` (пакет
+`raylib` в Fedora; имена для macOS тоже). `window.qn` написан на QUEEN — дружелюбный слой написан на самом языке, —
+и каждое имя есть по-английски и по-русски (синонимы — простые `пусть`); положения в пикселях, цвета — словари,
+`кадр()` делает EndDrawing/WindowShouldClose/BeginDrawing и открывает окно 800×450, если `открой` не позвали (так
+забытый `открой` не уронит raylib), клавиши по имени (`"вправо"`, `"space"`, буквы, цифры — неизвестное имя даёт
+собственную ошибку словаря), фигуры для `касаются` — словари. Найдено по дороге: в шрифте raylib только английские
+буквы, поэтому `открой` загружает системный шрифт с кириллицей (Adwaita, Noto, DejaVu, Liberation… первый, что
+нашёлся) через `LoadCodepoints`/`LoadFontEx` — и это вышла хорошая проверка работы с ABI: 48-байтовый `Font` по
+значению в обе стороны и `int *` из C, переданный обратно. `используй окно` оставил прежнюю ошибку «не готов»,
+потому что этот вывод — часть замороженных эталонных тестов прототипа. Проверено на raylib 5.5, собранном из
+исходников под Xvfb: тест каждого имени (ещё и на сборке с ASan и с Episode X на каждой команде) в новой задаче CI и
+`examples/13_звездопад.qn` — целая маленькая игра, её снимок в README. `queen check` научился файлам `.redo`, а
+`make test` проверяет оба встроенных файла.

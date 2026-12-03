@@ -14,7 +14,7 @@ FRONT    = src/unicode_tables.c src/support.c src/lexer.c src/parser.c src/astdu
 FRONTH   = src/front.h src/unicode.h
 VMOON    = src/value.c src/num.c src/display.c src/compile.c src/vm.c src/weathergirl.c src/files.c src/difflib.c \
            src/tester.c src/pointer.c src/clib.c
-LANGS    = ../lang/en.map ../lang/ru.map ../lang/messages.en ../lang/messages.ru
+LANGS    = ../lang/en.map ../lang/ru.map ../lang/messages.en ../lang/messages.ru ../lib/raylib.redo ../lib/window.qn
 RELEASE  = -O2 -DNDEBUG
 VMOONH   = src/vm.h
 BUILD    = build
@@ -43,6 +43,8 @@ $(BUILD)/lang_embed.c: $(BUILD)/embed $(LANGS)
 test: $(BUILD)/test_base $(BUILD)/bigcalc $(BUILD)/closematch $(BUILD)/king $(TESTLIB)
 	$(BUILD)/test_base
 	cd .. && $(abspath $(BUILD)/king) test tests
+	$(BUILD)/king check ../lib/raylib.redo
+	$(BUILD)/king check ../lib/window.qn
 	$(PYTHON) tests/diff_difflib.py $(BUILD)/closematch 20000 2026
 	$(PYTHON) tests/diff_test.py $(BUILD)/bigcalc 6000 2026
 	$(PYTHON) tests/diff_test.py $(BUILD)/bigcalc 6000 1

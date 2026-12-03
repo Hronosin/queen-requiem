@@ -1,0 +1,242 @@
+// window / окно — a window to draw in, for games and toys (D-057). It is QUEEN on top of raylib.redo.
+//
+//     as library use "window"                          как библиотеку используй "окно"
+//     window.open(800, 450, "Game")                    окно.открой(800, 450, "Игра")
+//     while window.frame():                            пока окно.кадр():
+//         window.clear(window.white)                       окно.очисти(окно.белый)
+//         window.draw_circle(x, 225, 20, window.red)       окно.нарисуй_круг(x, 225, 20, окно.красный)
+//
+// Every name is here in English and in Russian. Positions are pixels from the top-left corner;
+// sizes are pixels; colors are dictionaries {r, g, b, a} (0…255) — window.color(r, g, b) makes one.
+// Need more? Everything raylib has: as library use "raylib" named rl.
+
+as library use "raylib" named rl
+
+let is_open = false
+let drawing = false
+let font = nothing                                   // raylib's own font knows only English letters
+
+// fonts that know Cyrillic too, where systems keep them; the first one there is used
+let FONTS = ["/usr/share/fonts/adwaita-sans-fonts/AdwaitaSans-Regular.ttf",
+             "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
+             "/usr/share/fonts/google-noto-vf/NotoSans[wght].ttf",
+             "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+             "/usr/share/fonts/liberation-sans-fonts/LiberationSans-Regular.ttf",
+             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+             "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+             "/usr/share/fonts/TTF/DejaVuSans.ttf",
+             "/System/Library/Fonts/Supplemental/Arial.ttf"]
+let LETTERS = (" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{{|}~" +
+               "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяІіЇїЄєҐґ" +
+               "№—–…«»“”‘’°×·•←→↑↓♥★")
+let FONT_SIZE = 64
+
+// ---------------------------------------------------------------- the window
+
+// opens the window: its size in pixels and its title; 60 frames a second
+func open(width, height, title):
+    if is_open:
+        rl.SetWindowTitle(title)
+        return nothing
+    rl.SetTraceLogLevel(rl.LOG_WARNING)              // raylib talks a lot: only its warnings
+    rl.SetConfigFlags(rl.FLAG_MSAA_4X_HINT)
+    rl.InitWindow(round(width), round(height), title)
+    rl.SetTargetFPS(60)
+    is_open = true
+    for each path in FONTS:
+        if rl.FileExists(path):
+            use_font(path)
+            break
+
+// letters from a font file (.ttf, .otf): English, Cyrillic and a few signs
+func use_font(path):
+    let count = 0
+    let codes = rl.LoadCodepoints(LETTERS, pointer to count)
+    let loaded = rl.LoadFontEx(path, FONT_SIZE, codes, count)
+    rl.UnloadCodepoints(codes)
+    rl.SetTextureFilter(loaded.texture, rl.TEXTURE_FILTER_BILINEAR)
+    if font != nothing:
+        rl.UnloadFont(font)
+    font = loaded
+
+// ends the frame before (shows it), starts a new one; false when the window is being closed.
+// Without open() first, the window is 800×450, titled QUEEN.
+func frame():
+    if not is_open:
+        open(800, 450, "QUEEN")
+    if drawing:
+        rl.EndDrawing()
+        drawing = false
+    if rl.WindowShouldClose():
+        close()
+        return false
+    rl.BeginDrawing()
+    drawing = true
+    return true
+
+// closes the window (frame() does it by itself when the window is closed)
+func close():
+    if drawing:
+        rl.EndDrawing()
+        drawing = false
+    if is_open:
+        if font != nothing:
+            rl.UnloadFont(font)
+            font = nothing
+        rl.CloseWindow()
+        is_open = false
+
+func width():
+    return rl.GetScreenWidth()
+
+func height():
+    return rl.GetScreenHeight()
+
+// seconds since the last frame: move by speed * frame_time() and the speed doesn't depend on the computer
+func frame_time():
+    return rl.GetFrameTime()
+
+// ---------------------------------------------------------------- drawing
+
+func clear(color):
+    rl.ClearBackground(color)
+
+func draw_circle(x, y, radius, color):
+    rl.DrawCircleV(rl.Vector2(x, y), radius, color)
+
+func draw_rect(x, y, w, h, color):
+    rl.DrawRectangleV(rl.Vector2(x, y), rl.Vector2(w, h), color)
+
+func draw_line(x1, y1, x2, y2, color):
+    rl.DrawLineEx(rl.Vector2(x1, y1), rl.Vector2(x2, y2), 2, color)
+
+func draw_triangle(x1, y1, x2, y2, x3, y3, color):
+    rl.DrawTriangle(rl.Vector2(x1, y1), rl.Vector2(x2, y2), rl.Vector2(x3, y3), color)
+
+// text at x, y (its top-left corner), size in pixels
+func write(words, x, y, size, color):
+    if font = nothing:
+        rl.DrawText(text(words), round(x), round(y), round(size), color)
+    else:
+        rl.DrawTextEx(font, text(words), rl.Vector2(x, y), size, size / 10, color)
+
+// how wide a text would be, in pixels
+func text_width(words, size):
+    if font = nothing:
+        return rl.MeasureText(text(words), round(size))
+    return rl.MeasureTextEx(font, text(words), size, size / 10).x
+
+func color(r, g, b):
+    return rl.Color(r, g, b, 255)
+
+// the same color, see-through: 0 invisible … 1 solid
+func see_through(c, how):
+    return rl.Fade(c, how)
+
+// ---------------------------------------------------------------- keys and the mouse
+
+let KEYS = {"left": rl.KEY_LEFT, "right": rl.KEY_RIGHT, "up": rl.KEY_UP, "down": rl.KEY_DOWN,
+            "space": rl.KEY_SPACE, "enter": rl.KEY_ENTER, "escape": rl.KEY_ESCAPE, "tab": rl.KEY_TAB,
+            "backspace": rl.KEY_BACKSPACE, "shift": rl.KEY_LEFT_SHIFT, "ctrl": rl.KEY_LEFT_CONTROL,
+            "влево": rl.KEY_LEFT, "вправо": rl.KEY_RIGHT, "вверх": rl.KEY_UP, "вниз": rl.KEY_DOWN,
+            "пробел": rl.KEY_SPACE, "ввод": rl.KEY_ENTER, "выход": rl.KEY_ESCAPE, "таб": rl.KEY_TAB,
+            "стереть": rl.KEY_BACKSPACE, "шифт": rl.KEY_LEFT_SHIFT, "контрол": rl.KEY_LEFT_CONTROL}
+let code = rl.KEY_A
+for each letter in "abcdefghijklmnopqrstuvwxyz":
+    KEYS[letter] = code
+    code += 1
+code = rl.KEY_ZERO
+for each digit in "0123456789":
+    KEYS[digit] = code
+    code += 1
+
+// held down right now: "left", "space", "a", "вправо"…
+func key_down(name):
+    return rl.IsKeyDown(KEYS[lower(name)])
+
+// pressed in this very frame (once per press)
+func key_pressed(name):
+    return rl.IsKeyPressed(KEYS[lower(name)])
+
+// where the mouse is: {x, y}
+func mouse():
+    return rl.GetMousePosition()
+
+// the left button was clicked in this frame
+func clicked():
+    return rl.IsMouseButtonPressed(rl.MOUSE_BUTTON_LEFT)
+
+func mouse_down():
+    return rl.IsMouseButtonDown(rl.MOUSE_BUTTON_LEFT)
+
+// ---------------------------------------------------------------- shapes that touch
+
+// a circle is {x, y, r}, a rectangle {x, y, w, h}
+func touch(a, b):
+    if "r" in a and "r" in b:
+        return rl.CheckCollisionCircles(rl.Vector2(a.x, a.y), a.r, rl.Vector2(b.x, b.y), b.r)
+    if "r" in a:
+        return rl.CheckCollisionCircleRec(rl.Vector2(a.x, a.y), a.r, rl.Rectangle(b.x, b.y, b.w, b.h))
+    if "r" in b:
+        return rl.CheckCollisionCircleRec(rl.Vector2(b.x, b.y), b.r, rl.Rectangle(a.x, a.y, a.w, a.h))
+    return rl.CheckCollisionRecs(rl.Rectangle(a.x, a.y, a.w, a.h), rl.Rectangle(b.x, b.y, b.w, b.h))
+
+// ---------------------------------------------------------------- colors
+
+let white = rl.WHITE
+let black = rl.BLACK
+let red = rl.RED
+let green = rl.GREEN
+let blue = rl.BLUE
+let yellow = rl.YELLOW
+let orange = rl.ORANGE
+let purple = rl.PURPLE
+let pink = rl.PINK
+let gray = rl.GRAY
+let sky = rl.SKYBLUE
+let brown = rl.BROWN
+let gold = rl.GOLD
+let background = rl.RAYWHITE
+
+// ---------------------------------------------------------------- по-русски
+
+let открой = open
+let кадр = frame
+let закрой = close
+let ширина = width
+let высота = height
+let время_кадра = frame_time
+let очисти = clear
+let нарисуй_круг = draw_circle
+let нарисуй_прямоугольник = draw_rect
+let нарисуй_линию = draw_line
+let нарисуй_треугольник = draw_triangle
+let напиши = write
+let шрифт = use_font
+let ширина_текста = text_width
+let цвет = color
+let прозрачнее = see_through
+let зажата = key_down
+let нажата = key_pressed
+let мышь = mouse
+let щелчок = clicked
+let мышь_зажата = mouse_down
+let касаются = touch
+let белый = white
+let чёрный = black
+let черный = black
+let красный = red
+let зелёный = green
+let зеленый = green
+let синий = blue
+let жёлтый = yellow
+let желтый = yellow
+let оранжевый = orange
+let фиолетовый = purple
+let розовый = pink
+let серый = gray
+let голубой = sky
+let коричневый = brown
+let золотой = gold
+let фон = background

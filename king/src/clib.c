@@ -949,7 +949,7 @@ static Value const_value(Call *c, const Node *n)
     }
     if (n->kind == N_STR) return text_new(vm, n->s1.s, n->s1.n);
     if (n->kind == N_CONST) return n->cval == 0 ? v_nothing() : v_bool(n->cval == 1);
-    Value vals[64];                                       /* N_CALL: a struct */
+    Value vals[64];                                       /* N_CVALUE: a struct */
     int argc = (int)n->l1.len;
     for (int i = 0; i < argc && i < 64; i++) vals[i] = const_value(c, n->l1.data[i]);
     Call inner = *c;
@@ -958,10 +958,10 @@ static Value const_value(Call *c, const Node *n)
     return make_struct(&inner, CT_MAKE_STRUCT(n->cval, 0), vals, argc);
 }
 
-static void use_redo(VM *vm, const Node *at, int bind)
+static void use_redo(VM *vm, const Node *at, int bind, const char *package)
 {
     bool fresh;
-    int idx = vm_bring_file(vm, at, &fresh);
+    int idx = package ? vm_bring_embedded(vm, at, package, &fresh) : vm_bring_file(vm, at, &fresh);
     if (!fresh) {
         Value mv = vm->files.data[idx].module;
         if (mv.tag == V_NOTHING || !((Module *)mv.as.o)->lib) {
@@ -1059,7 +1059,17 @@ void clib_use(VM *vm, const Node *at)
         }
         bind = sym_intern(vm, st.s, st.n);
     }
-    if (at->flag) { use_redo(vm, at, bind); return; }
+    const char *package = package_file(at->s1);
+    if (!package && at->flag) { use_redo(vm, at, bind, NULL); return; }
+    if (package) {                                   /* "raylib", "window", "окно": they come with QUEEN */
+        size_t pl = strlen(package);
+        if (pl > 5 && !strcmp(package + pl - 5, ".redo")) { use_redo(vm, at, bind, package); return; }
+        bool fresh;
+        int idx = vm_bring_embedded(vm, at, package, &fresh);
+        if (fresh) vm_run_module(vm, idx, at);
+        scope_set(vm, vm->frames[vm->nframes - 1].scope, bind, vm->files.data[idx].module);
+        return;
+    }
     if (memchr(at->s1.s, '\0', at->s1.n)) {
         rt_begin(vm, "library_not_there", at);
         rt_param(vm, "name", at->s1.s, at->s1.n);

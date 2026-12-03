@@ -1,0 +1,12 @@
+true
+320 200
+10 30
+true true
+["x", "y"] number
+true false
+true false
+{"r": 255, "g": 0, "b": 0, "a": 255} true
+224 pointer
+10
+true
+[exit 0]

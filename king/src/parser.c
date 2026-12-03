@@ -346,7 +346,8 @@ static Node *use_statement(Parser *p)
         n->has_s2 = true;
     }
     if (n->cval == USE_LIBRARY) {
-        n->flag = n->s1.n > 5 && !memcmp(n->s1.s + n->s1.n - 5, ".redo", 5);   /* a .redo file says it all */
+        n->flag = (n->s1.n > 5 && !memcmp(n->s1.s + n->s1.n - 5, ".redo", 5))  /* a .redo file says it all, */
+                  || package_file(n->s1);                                     /* and so does what comes with QUEEN */
         if (!n->flag) c_block(p, n, tok);
         else if (is_op(p, ":", 0)) { param(p, "name", n->s1); fail(p, "redo_no_block", peek(p, 0)); }
     }
@@ -447,6 +448,7 @@ static int c_type(Parser *p, StrBuf *spelled)
         next(p);
     }
     if (!specs && named < 0) {
+        sb_free(spelled);                             /* a mistake jumps out: nothing may stay allocated */
         param(p, "got", first->raw);
         fail(p, "c_type_missing", first);
     }
@@ -456,7 +458,11 @@ static int c_type(Parser *p, StrBuf *spelled)
         if (count[K_VOID]) base = CT_VOID;
         else if (count[K_FLOAT]) base = CT_FLOAT;
         else if (count[K_DOUBLE]) {
-            if (count[K_LONG]) { param(p, "type", (Str){"long double", 11}); fail(p, "c_type_unsupported", first); }
+            if (count[K_LONG]) {
+                sb_free(spelled);
+                param(p, "type", (Str){"long double", 11});
+                fail(p, "c_type_unsupported", first);
+            }
             base = CT_DOUBLE;
         } else if (count[K_CHAR]) base = u ? CT_UCHAR : count[K_SIGNED] ? CT_SCHAR : CT_CHAR;
         else if (count[K_SHORT]) base = u ? CT_USHORT : CT_SHORT;
@@ -474,12 +480,15 @@ static int c_type(Parser *p, StrBuf *spelled)
     }
     while (spelled->len && spelled->data[spelled->len - 1] == ' ') spelled->len--;
     if (base == CT_OTHER && stars == 0 && named_tok && is_op(p, "(", 0)) {   /* cos(double x): no result type */
+        sb_free(spelled);
         param(p, "got", named_tok->raw);
         fail(p, "c_type_missing", named_tok);
     }
     if (base == CT_OTHER && stars == 0) {             /* a struct by value, or a typedef C keeps to itself */
         Token *t = named_tok ? named_tok : first;
-        param(p, "type", (Str){spelled->data, spelled->len});
+        Str shown = str_dup(p->ctx->arena, spelled->data ? spelled->data : "", spelled->len);
+        sb_free(spelled);
+        param(p, "type", shown);
         fail(p, "c_type_unknown", t);
     }
     return CT_MAKE(base, stars);
@@ -516,6 +525,7 @@ static Node *c_decl(Parser *p)
         StrBuf ps;
         sb_init(&ps);
         pn->cval = c_type(p, &ps);
+        pn->s2 = spelled_str(p, &ps);
         if (is_op(p, "(", 0)) { param(p, "name", d->s1); fail(p, "c_callback", pt); }
         Token *pname = peek(p, 0);
         if (pname->kind == T_NAME || pname->kind == T_KW) { pn->s1 = pname->raw; next(p); }
@@ -524,9 +534,13 @@ static Node *c_decl(Parser *p)
             while (!is_op(p, "]", 0) && peek(p, 0)->kind != T_EOF) next(p);
             next(p);
             pn->cval += CT_MAKE(0, 1);
-            sb_append_cstr(&ps, "*");
+            char *more = arena_alloc(p->ctx->arena, pn->s2.n + 3);
+            memcpy(more, pn->s2.s, pn->s2.n);
+            size_t k = pn->s2.n;
+            if (k && more[k - 1] != '*') more[k++] = ' ';
+            more[k++] = '*';
+            pn->s2 = (Str){more, k};
         }
-        pn->s2 = spelled_str(p, &ps);
         pn->length = (int)pn->s2.n;
         if (pn->cval == CT_MAKE(CT_VOID, 0)) { param(p, "name", d->s1); fail(p, "c_void_param", pt); }
         list_push(p, &d->l1, pn);
@@ -1274,7 +1288,7 @@ static Node *redo_value(Parser *p, NodeList *structs)
         if (no < 0) { param(p, "name", t->raw); fail(p, "redo_not_struct", t); }
         next(p);
         next(p);
-        Node *n = node(p, N_CALL, t);
+        Node *n = node(p, N_CVALUE, t);
         n->s2 = t->raw;
         n->cval = (int)no;
         n->l1.present = true;
@@ -1379,7 +1393,7 @@ Node *parse_redo(FrontCtx *ctx, TokenList *toks)
             redo_unique(p, redo, name);
             if (!is_op(p, "=", 0)) { param(p, "name", name->raw); fail(p, "redo_const_value", peek(p, 0)); }
             next(p);
-            Node *c = node(p, N_CALL, name);
+            Node *c = node(p, N_CCONST, name);
             c->s1 = name->raw;
             c->n1 = redo_value(p, &structs);
             list_push(p, &redo->l1, c);

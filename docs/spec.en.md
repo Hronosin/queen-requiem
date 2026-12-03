@@ -1078,8 +1078,8 @@ the tests bring in (`as file use`): it is copied into every test's sandbox with 
 Goals (`find … where …`); **manual memory** — a block where you allocate, read,
 write and free bytes yourself, with the language tracking every block (who allocated, who freed,
 who touched it after) so out-of-bounds, use-after-free and double free are explained errors and
-leaks are reported when the program ends (see decisions log D-017); graphics and sound modules; structs, callbacks
-and Redo files for C libraries (§15), and an `unsafe` (`опасно`) block with manual memory; the bytecode KING VM and the BRAIN
+leaks are reported when the program ends (see decisions log D-017); a sound module; callbacks, fixed
+arrays and `...` for C libraries (§15), and an `unsafe` (`опасно`) block with manual memory; the bytecode KING VM and the BRAIN
 JIT. Behaviour not described in this document is unspecified.
 
 ---
@@ -1197,6 +1197,59 @@ onto the stack; a bigger result comes back through a place the caller gives. On 
 fractions of one kind goes in fraction registers, others up to 16 bytes in whole-number registers, bigger ones
 as a pointer to a copy; results likewise (x8 for big ones). When registers run out, values go to the stack in
 order — up to the words the call shape can fill (`c_too_many_args`, checked when the library is brought in).
+
+### §15.2 Libraries that come with QUEEN (since 1.3)
+
+Some names in `as library use "NAME"` are libraries that come inside `queen` itself (D-057): a name without
+`/` is looked up there first, then among the system's libraries. They are files like any other — a `.redo`
+or a QUEEN program — kept in the binary (`lib/` in the source), so an error in them names them:
+`<queen>/window.qn, line 40`. Each still needs its C library on the machine, and says so up front (§15.1).
+
+| Name | What it is |
+|---|---|
+| `raylib` | `lib/raylib.redo`: a part of raylib 5.5 under raylib's own names — window, drawing, text and fonts, keys and mouse, collisions, textures, colors (`rl.RED`…), a few keys (`rl.KEY_SPACE`…). Needs `libraylib.so.550` (Fedora: `raylib`). |
+| `window`, `окно` | `lib/window.qn`: a friendly layer in QUEEN on top of `raylib`, every name in English and in Russian. |
+
+**window / окно.** Positions and sizes are pixels from the top-left corner; colors are dictionaries
+`{r, g, b, a}`. The game loop is an ordinary `while`: `frame()` shows the frame before, starts a new one and
+says whether the window is still open (when it is being closed, it closes it and gives `false`).
+
+```
+как библиотеку используй "окно"
+окно.открой(800, 450, "Игра")
+пока окно.кадр():
+    окно.очисти(окно.фон)
+    окно.нарисуй_круг(x, 225, 20, окно.красный)
+    если окно.зажата("вправо"):
+        x += 200 * окно.время_кадра()
+```
+
+| English | Русский | What it does |
+|---|---|---|
+| `open(w, h, title)` | `открой` | opens the window, 60 frames a second; loads a font with Cyrillic if the system has one (else raylib's, English letters only) |
+| `frame()` | `кадр` | ends the frame before, starts the next; `false` once the window is closed. Without `open`, opens 800×450 "QUEEN" |
+| `close()` | `закрой` | closes the window early |
+| `width()`, `height()` | `ширина`, `высота` | the window's size |
+| `frame_time()` | `время_кадра` | seconds since the frame before: `x += speed * frame_time()` |
+| `clear(color)` | `очисти` | fills the window |
+| `draw_circle(x, y, r, color)` | `нарисуй_круг` | |
+| `draw_rect(x, y, w, h, color)` | `нарисуй_прямоугольник` | |
+| `draw_line(x1, y1, x2, y2, color)` | `нарисуй_линию` | |
+| `draw_triangle(x1, y1, x2, y2, x3, y3, color)` | `нарисуй_треугольник` | corners counter-clockwise |
+| `write(words, x, y, size, color)` | `напиши` | text; its top-left corner at x, y |
+| `text_width(words, size)` | `ширина_текста` | how wide that text would be |
+| `use_font(path)` | `шрифт` | letters from a `.ttf`/`.otf` file |
+| `color(r, g, b)` | `цвет` | a color, 0…255 each |
+| `see_through(color, how)` | `прозрачнее` | the same color, 0 invisible … 1 solid |
+| `key_down(name)` | `зажата` | held now: `"left"`/`"влево"`, `"right"`, `"up"`, `"down"`, `"space"`/`"пробел"`, `"enter"`/`"ввод"`, `"a"`…`"z"`, `"0"`…`"9"`, … |
+| `key_pressed(name)` | `нажата` | pressed in this very frame |
+| `mouse()` | `мышь` | `{x, y}` |
+| `clicked()`, `mouse_down()` | `щелчок`, `мышь_зажата` | the left button: clicked in this frame, held |
+| `touch(a, b)` | `касаются` | do two shapes touch: a circle `{x, y, r}`, a rectangle `{x, y, w, h}` |
+| `white` `black` `red` `green` `blue` `yellow` `orange` `purple` `pink` `gray` `sky` `brown` `gold` `background` | `белый` `чёрный` `красный` `зелёный` `синий` `жёлтый` `оранжевый` `фиолетовый` `розовый` `серый` `голубой` `коричневый` `золотой` `фон` | colors |
+
+An unknown key name is the dictionary's own error, with a "did you mean". For everything else, raylib is
+right there: `as library use "raylib" named rl`.
 
 ---
 

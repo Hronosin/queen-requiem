@@ -2213,6 +2213,68 @@ static void circle_text(VM *vm, StrBuf *out, int to)
 }
 
 /* reads a file brought in: a mistake in it is reported like one in the main program, at its own line */
+static NodeList parse_file(VM *vm, int idx);
+
+/* a file brought in for the first time: read it, run its commands once, in a scope of its own */
+void vm_run_module(VM *vm, int idx, const Node *at)
+{
+    NodeList body = parse_file(vm, idx);
+    Proto *pr = compile_program(vm, &body);
+    Scope *wg = scope_new(vm, NULL, vm->sym_builtins);
+    weathergirl_install(vm, wg, NULL);
+    Scope *scope = scope_new(vm, wg, sym_intern(vm, vm->files.data[idx].name, strlen(vm->files.data[idx].name)));
+    Module *m = (Module *)vm_new_obj(vm, O_MODULE, sizeof(Module));
+    m->scope = scope;
+    m->file = idx;
+    vm->files.data[idx].module = v_obj(m);
+    if (!VEC_PUSH(vm->loading, idx)) vm_oom(vm);
+    run_file(vm, idx, pr, scope, at);
+}
+
+/* a file that comes with QUEEN (lib/: raylib.redo, window.qn): found again, or taken from the binary anew */
+int vm_bring_embedded(VM *vm, const Node *at, const char *file, bool *fresh)
+{
+    char real[256], shown[256];
+    snprintf(real, sizeof real, "queen:%s", file);
+    snprintf(shown, sizeof shown, "<queen>/%s", file);
+    *fresh = false;
+    for (size_t i = 0; i < vm->files.len; i++)
+        if (vm->files.data[i].real && !strcmp(vm->files.data[i].real, real)) {
+            int st = vm->files.data[i].state;
+            if (st == FILE_LOADING || st == FILE_FAILED) {
+                StrBuf circle;
+                sb_init(&circle);
+                if (st == FILE_LOADING) circle_text(vm, &circle, (int)i);
+                rt_begin(vm, st == FILE_LOADING ? "use_circular" : "use_file_failed", at);
+                rt_param_cstr(vm, "path", vm->files.data[i].name);
+                rt_param(vm, "circle", sb_cstr(&circle), circle.len);
+                sb_free(&circle);
+                rt_throw(vm);
+            }
+            return (int)i;
+        }
+    const EmbeddedFile *e = NULL;
+    for (const EmbeddedFile *q = EMBEDDED_LANG; q->name && !e; q++)
+        if (!strcmp(q->name, file)) e = q;
+    if (!e) vm_oom(vm);                              /* the build forgot it: can't happen */
+    SrcFile nf;
+    memset(&nf, 0, sizeof nf);
+    nf.name = dup_or_die(shown);
+    nf.real = dup_or_die(real);
+    nf.dir = dup_or_die(vm_file_dir(vm, 0));
+    char *src = malloc(e->len + 1);
+    if (!src) vm_oom(vm);
+    memcpy(src, e->data, e->len);
+    src[e->len] = '\0';
+    nf.src = src;
+    nf.len = e->len;
+    nf.owned = true;
+    nf.state = FILE_LOADING;
+    if (!VEC_PUSH(vm->files, nf)) vm_oom(vm);
+    *fresh = true;
+    return (int)vm->files.len - 1;
+}
+
 /* a mistake in the text of a file brought in: reported like one in the main program, with how it was reached */
 static _Noreturn void file_text_failed(VM *vm, int idx, const QError *e)
 {
@@ -2354,19 +2416,8 @@ static void use_file(VM *vm, const Node *at)
     }
     bool fresh;
     int idx = vm_bring_file(vm, at, &fresh);
-    if (fresh) {
-        NodeList body = parse_file(vm, idx);
-        Proto *pr = compile_program(vm, &body);
-        Scope *wg = scope_new(vm, NULL, vm->sym_builtins);
-        weathergirl_install(vm, wg, NULL);
-        Scope *scope = scope_new(vm, wg, sym_intern(vm, vm->files.data[idx].name, strlen(vm->files.data[idx].name)));
-        Module *m = (Module *)vm_new_obj(vm, O_MODULE, sizeof(Module));
-        m->scope = scope;
-        m->file = idx;
-        vm->files.data[idx].module = v_obj(m);
-        if (!VEC_PUSH(vm->loading, idx)) vm_oom(vm);
-        run_file(vm, idx, pr, scope, at);
-    } else if (vm->files.data[idx].module.tag == V_NOTHING || ((Module *)vm->files.data[idx].module.as.o)->lib) {
+    if (fresh) vm_run_module(vm, idx, at);
+    else if (vm->files.data[idx].module.tag == V_NOTHING || ((Module *)vm->files.data[idx].module.as.o)->lib) {
         rt_begin(vm, "use_not_a_program", at);      /* a .redo file isn't a program to run */
         rt_param_cstr(vm, "path", vm->files.data[idx].name);
         rt_throw(vm);

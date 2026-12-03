@@ -1,0 +1,40 @@
+// The window library on a real raylib (CI: built from source, under Xvfb). Not in tests/: it needs raylib 5.5
+// and a screen. Every friendly function once, in English and in Russian, and a bit of raw raylib.
+as library use "window"
+как библиотеку используй "окно"
+as library use "raylib" named rl
+say window = окно
+
+window.open(320, 200, "smoke")
+say window.width(), окно.высота()
+let frames = 0
+let x = 10
+while window.frame():
+    frames += 1
+    window.clear(window.background)
+    окно.нарисуй_круг(x, 100, 12, окно.красный)
+    window.draw_rect(10, 10, 40, 20, window.blue)
+    окно.нарисуй_линию(0, 0, 320, 200, окно.чёрный)
+    window.draw_triangle(100, 10, 90, 30, 110, 30, window.green)
+    окно.напиши("Привет, QUEEN", 20, 150, 24, окно.цвет(10, 20, 30))
+    window.write(42, 20, 180, 12, window.see_through(window.gray, 0.5))
+    x += 2
+    if window.key_down("space") or окно.нажата("вправо") or window.clicked():
+        say "a key nobody pressed"
+    if frames = 5:
+        rl.TakeScreenshot("smoke.png")
+    if frames = 10:
+        break
+say frames, x
+say window.text_width("QUEEN", 20) > 0, окно.ширина_текста("", 20) = 0
+let m = window.mouse()
+say keys(m), type(m.x)
+say window.touch({x: 0, y: 0, r: 5}, {x: 8, y: 0, r: 4}), window.touch({x: 0, y: 0, r: 5}, {x: 20, y: 0, r: 4})
+say окно.касаются({x: 0, y: 0, w: 10, h: 10}, {x: 5, y: 5, r: 1}), window.touch({x: 0, y: 0, w: 10, h: 10}, {x: 11, y: 0, w: 2, h: 2})
+say rl.ColorFromHSV(0, 1, 1), rl.GetFPS() >= 0
+let font = rl.GetFontDefault()
+say font.glyphCount, type(font.recs)
+say rl.MeasureTextEx(font, "QUEEN", 10, 1).y
+window.close()
+use files
+say exists("smoke.png")

@@ -19,7 +19,7 @@ The anti–Gold Experience Requiem: you **always** reach the truth of why you di
 | **Queen Requiem** | the language | **v1.2** 👑 |
 | **KING** | the engine that runs your code | **v1**: bytecode VM in C ✅ — the `queen` command |
 | **QR Prototype** | KING v0, the Python tree-walker that designed the language | 🫡 retired with honours, [prototype/](prototype/README.md) |
-| **Weathergirl** | the standard library | 1.1: core ✅ (text, sequences, math, time), `files` ✅, `window`/`sound` later |
+| **Weathergirl** | the standard library | 1.1: core ✅ (text, sequences, math, time), `files` ✅, `window` ✅ as a library (1.3), `sound` later |
 | **identity** | the magnifying glass: shows what any value is made of | ✅ |
 | **VMOON** | Virtual Machine Of Ordered Nodes — the bytecode VM inside KING v1 (*Very Much Overengineered, Obviously Not*) | ✅ |
 | **Episode X** | the garbage collector of KING v1: generational mark-and-sweep (D-029) | 🌗 stage 1: mark-and-sweep ✅ |
@@ -200,9 +200,30 @@ struct Vector2:                               rl.DrawCircleV(v, 8, rl.RED)
 func DrawCircleV(center: Vector2, radius: float, color: Color)
 ```
 
+### A window for games (1.3, in `main`)
+
+`window` (`окно`) comes with QUEEN: a friendly layer on raylib 5.5 (`sudo dnf install raylib`), every name in
+English and Russian. The game loop is just a `while`:
+
+```
+as library use "window"
+window.open(800, 450, "Game")
+let x = 400
+while window.frame():
+    window.clear(window.background)
+    window.draw_circle(x, 225, 20, window.red)
+    if window.key_down("right"):
+        x += 300 * window.frame_time()
+```
+
+<p align="center"><img src="docs/img/starfall.png" width="480" alt="Starfall, a QUEEN mini-game"></p>
+
+`examples/13_звездопад.qn` is a whole little game (catch the falling stars) in 50 lines. All of raylib's
+names are there too: `as library use "raylib" named rl`.
+
 Nothing is downloaded behind your back: a file or library is there (by hand or fetched), or it's an
 explained error. If C crashes, QUEEN says which function, from which library, on which line — and stops.
-Details: spec [§8.18](docs/spec.en.md#818-pointers-since-12), [§8.19](docs/spec.en.md#819-bringing-files-in-as-file-use-since-12), [§15](docs/spec.en.md#15-c-libraries-since-12), [§15.1](docs/spec.en.md#151-redo-files-a-library-in-queens-shape-since-13).
+Details: spec [§8.18](docs/spec.en.md#818-pointers-since-12), [§8.19](docs/spec.en.md#819-bringing-files-in-as-file-use-since-12), [§15](docs/spec.en.md#15-c-libraries-since-12), [§15.1](docs/spec.en.md#151-redo-files-a-library-in-queens-shape-since-13), [§15.2](docs/spec.en.md#152-libraries-that-come-with-queen-since-13).
 
 ## Tests
 
@@ -257,7 +278,7 @@ Show the same program in another language:
 5. ~~Tests (golden files, CI)~~ ✅ v0.5.1 · ~~Files~~ ✅ v0.6
 6. ~~Freeze v0.x — spec + tests become the contract~~ 🧊 v0.7 (D-025, D-027)
 7. ~~KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test~~ 👑 **v1.0** — [how](king/README.md) · ~~comments `//`, `/* */`~~ ✅
-8. ~~Redo files: C libraries with structs, in QUEEN's shape~~ ✅ 1.3 (D-056) → `use window` — graphics via raylib, mini-games
+8. ~~Redo files: C libraries with structs, in QUEEN's shape~~ ✅ 1.3 (D-056) · ~~`window` — graphics via raylib, mini-games~~ ✅ 1.3 (D-057) · sound
 9. Goals (`find … where …`), range promises (`let hp: 0..100`, D-031)
 10. ~~Several files (`as file use`), pointers, C libraries (`as library use`)~~ 👑 **v1.2** · manual memory with a watching allocator (D-017)
 11. QRDK — the Queen Requiem Development Kit (D-037), with `.qro` build orders

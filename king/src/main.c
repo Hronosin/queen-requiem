@@ -93,11 +93,18 @@ static int check(const char *path, bool ast, int flag_lang)
     TokenList toks;
     volatile bool lexed = false;   /* changed between setjmp and longjmp: must be volatile (C11 7.13.2.1) */
     int status = 0;
+    size_t plen = strlen(path);
+    ctx.redo = plen > 5 && !strcmp(path + plen - 5, ".redo");     /* a Redo file (D-056) checks as one */
     if (setjmp(ctx.jmp) == 0) {
         lex(&ctx, src, n, &toks);
         lexed = true;
         choose_langs(src, n, &toks, flag_lang, false);
-        NodeList body = parse_program(&ctx, &toks);
+        NodeList body = {0};
+        if (ctx.redo) {
+            Node *redo = parse_redo(&ctx, &toks);
+            body.present = true;
+            AVEC_PUSH(&arena, body, redo);
+        } else body = parse_program(&ctx, &toks);
         if (ast && body.len) {
             StrBuf out;
             sb_init(&out);
@@ -134,11 +141,18 @@ static int run(const char *path, int flag_lang)
     TokenList toks;
     volatile bool lexed = false;
     int status = 0;
+    size_t plen = strlen(path);
+    ctx.redo = plen > 5 && !strcmp(path + plen - 5, ".redo");     /* a Redo file (D-056) checks as one */
     if (setjmp(ctx.jmp) == 0) {
         lex(&ctx, src, n, &toks);
         lexed = true;
         choose_langs(src, n, &toks, flag_lang, false);
-        NodeList body = parse_program(&ctx, &toks);
+        NodeList body = {0};
+        if (ctx.redo) {
+            Node *redo = parse_redo(&ctx, &toks);
+            body.present = true;
+            AVEC_PUSH(&arena, body, redo);
+        } else body = parse_program(&ctx, &toks);
         VM vm;
         vm_init(&vm);
         char *base = files_base_dir(path);

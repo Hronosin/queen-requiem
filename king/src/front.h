@@ -146,6 +146,9 @@ char *source_load(const char *path, size_t *len, int *why);
 /* Could this text be a name in a program? (what the lexer reads as one word, and not a keyword) */
 bool is_name_text(const char *s, size_t n);
 
+/* `as library use "raylib"`: a library that comes with QUEEN (lib/ in the binary), or NULL */
+const char *package_file(Str name);
+
 /* Lexes a source (already decoded from the file: universal newlines, BOMs stripped). */
 void lex(FrontCtx *ctx, const char *src, size_t n, TokenList *out);
 
@@ -155,7 +158,7 @@ typedef enum {
     N_SAY, N_INSPECT, N_USE, N_PLAN, N_MOVE, N_RESIGN, N_NEED, N_WHEN, N_TACTIC, N_SWITCH, N_CLASS, N_FIELD,
     N_NUM, N_STR, N_INTERP, N_NAME, N_CONST, N_LIST, N_DICT, N_BIN, N_LOGIC, N_NOT, N_NEG, N_IN, N_IS,
     N_INDEX, N_ATTR, N_CALL, N_ASK, N_SELF, N_SUPER, N_DEG, N_POINTER, N_DEREF,
-    N_CDECL, N_CPARAM, N_REDO, N_CSTRUCT, N_KIND_COUNT
+    N_CDECL, N_CPARAM, N_REDO, N_CSTRUCT, N_CCONST, N_CVALUE, N_KIND_COUNT
 } NodeKind;
 
 typedef struct Node Node;
@@ -197,8 +200,8 @@ enum { CT_VOID, CT_BOOL, CT_CHAR, CT_SCHAR, CT_UCHAR, CT_SHORT, CT_USHORT, CT_IN
 #define CT_MAKE_STRUCT(no, stars) (CT_STRUCT | ((stars) << 8) | ((no) << 16))
 
 /* A .redo file (D-056): N_REDO, l2 the library files to try (N_STR), l1 the declarations in order —
- * N_CSTRUCT (s1 name, l1 fields as N_CPARAM), N_CDECL (functions), N_CALL for constants (s1 name, n1 value:
- * N_NUM — flag: negative —, N_STR, N_CONST, or N_CALL of a struct: s2 its name, cval its number, l1 values). */
+ * N_CSTRUCT (s1 name, l1 fields as N_CPARAM), N_CDECL (functions), N_CCONST for constants (s1 name, n1 value:
+ * N_NUM — flag: negative —, N_STR, N_CONST, or N_CVALUE of a struct: s2 its name, cval its number, l1 values). */
 Node *parse_redo(FrontCtx *ctx, TokenList *toks);
 
 

@@ -510,6 +510,8 @@ const char *vm_file_dir(VM *vm, int file);           /* where a file's relative 
 /* the file an `as … use "PATH"` line names: found again (same real path), or read anew (*fresh; state LOADING) */
 int vm_bring_file(VM *vm, const Node *at, bool *fresh);
 Node *vm_parse_redo(VM *vm, int idx);                 /* a .redo file's text, or its mistake reported */
+void vm_run_module(VM *vm, int idx, const Node *at);  /* a QUEEN file brought in: its commands, once */
+int vm_bring_embedded(VM *vm, const Node *at, const char *file, bool *fresh);   /* lib/ inside the binary */
 /* calls a QUEEN value (function, method, class, builtin) from C — e.g. sort's key — and gives its result.
  * `args` must not point into the VM stack. An error flies out like any other. */
 Value vm_call(VM *vm, Value fn, const Value *args, int argc, const Node *at);
