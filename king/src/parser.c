@@ -26,6 +26,8 @@ typedef struct {
     size_t pos;
     int func_depth, loop_depth, move_depth;
     bool in_method, in_rule;
+    NodeList *structs;              /* a .redo file's structs so far: C types can name them (D-056) */
+    Str defining;                   /* the struct being described: by value it can't hold itself */
 } Parser;
 
 static Node *statement(Parser *p);
@@ -132,7 +134,7 @@ static Token *expect_close(Parser *p, const char *ch)
 
 NodeList parse_program(FrontCtx *ctx, TokenList *toks)
 {
-    Parser P = {ctx, toks, 0, 0, 0, 0, false, false};
+    Parser P = {ctx, toks, 0, 0, 0, 0, false, false, NULL, {"", 0}};
     Parser *p = &P;
     NodeList body = {0};
     body.present = true;
@@ -294,7 +296,7 @@ static Node *statement(Parser *p)
             n->s1 = name->value;
         } else if (str_eq(v, "use_file") || str_eq(v, "use_module") || str_eq(v, "use_library")) {
             n = use_statement(p);
-            if (n->cval == USE_LIBRARY) return n;                 /* its block ended the statement */
+            if (n->cval == USE_LIBRARY && !n->flag) return n;     /* its block ended the statement */
         } else {
             n = simple_statement(p);
         }
@@ -343,7 +345,11 @@ static Node *use_statement(Parser *p)
         n->s2 = expect_name(p, "named_needs_name", "kw", nt->raw)->value;
         n->has_s2 = true;
     }
-    if (n->cval == USE_LIBRARY) c_block(p, n, tok);
+    if (n->cval == USE_LIBRARY) {
+        n->flag = n->s1.n > 5 && !memcmp(n->s1.s + n->s1.n - 5, ".redo", 5);   /* a .redo file says it all */
+        if (!n->flag) c_block(p, n, tok);
+        else if (is_op(p, ":", 0)) { param(p, "name", n->s1); fail(p, "redo_no_block", peek(p, 0)); }
+    }
     return n;
 }
 
@@ -387,6 +393,34 @@ static int c_type(Parser *p, StrBuf *spelled)
         }
         int k = 0;
         while (k < K_N && !str_eq(w, SPEC[k])) k++;
+        if (p->structs && !specs && named < 0) {                 /* a struct of this .redo file */
+            Str sname = w;
+            if (str_eq(w, "struct") && peek(p, 1)->kind == T_NAME) sname = peek(p, 1)->raw;
+            long found = -1;
+            for (size_t q = 0; q < p->structs->len; q++)
+                if (p->structs->data[q]->s1.n == sname.n && !memcmp(p->structs->data[q]->s1.s, sname.s, sname.n))
+                    found = (long)q;
+            if (found < 0 && p->defining.n && str_eq(sname, "") == false && sname.n == p->defining.n
+                && !memcmp(sname.s, p->defining.s, sname.n))
+                found = (long)p->structs->len;               /* itself: it gets the next number */
+            if (found >= 0) {
+                if (str_eq(w, "struct")) { sb_append_cstr(spelled, "struct "); next(p); }
+                sb_append(spelled, sname.s, sname.n);
+                next(p);
+                int stars = 0;
+                while (is_op(p, "*", 0) || is_op(p, "**", 0)) {
+                    stars += is_op(p, "**", 0) ? 2 : 1;
+                    sb_append_cstr(spelled, is_op(p, "**", 0) ? " **" : " *");
+                    next(p);
+                }
+                return CT_MAKE_STRUCT((int)found, stars);
+            }
+            if ((str_eq(w, "text") || str_eq(w, "текст")) && !specs) {   /* text = const char * */
+                sb_append_cstr(spelled, "const char *");
+                next(p);
+                return CT_MAKE(CT_CHAR, 1);
+            }
+        }
         if (k < K_N) {
             if (named >= 0) break;
             count[k]++;
@@ -474,7 +508,6 @@ static Node *c_decl(Parser *p)
     if (!is_op(p, "(", 0)) { param(p, "name", d->s1); fail(p, "c_needs_parens", peek(p, 0)); }
     next(p);
     d->l1.present = true;
-    int ints = 0, floats = 0;
     if (peek(p, 0)->kind == T_NAME && str_eq(peek(p, 0)->raw, "void") && is_op(p, ")", 1)) next(p);
     else if (!is_op(p, ")", 0)) for (;;) {
         Token *pt = peek(p, 0);
@@ -496,8 +529,6 @@ static Node *c_decl(Parser *p)
         pn->s2 = spelled_str(p, &ps);
         pn->length = (int)pn->s2.n;
         if (pn->cval == CT_MAKE(CT_VOID, 0)) { param(p, "name", d->s1); fail(p, "c_void_param", pt); }
-        if (CT_STARS(pn->cval) == 0 && (CT_BASE(pn->cval) == CT_FLOAT || CT_BASE(pn->cval) == CT_DOUBLE)) floats++;
-        else ints++;
         list_push(p, &d->l1, pn);
         if (!is_op(p, ",", 0)) break;
         next(p);
@@ -506,12 +537,6 @@ static Node *c_decl(Parser *p)
     if (!is_op(p, ")", 0)) { param(p, "got", peek(p, 0)->raw); fail(p, "c_needs_close", peek(p, 0)); }
     next(p);
     if (is_op(p, ";", 0)) next(p);
-    if (ints > C_MAX_INTS || floats > C_MAX_FLOATS) {
-        param(p, "name", d->s1);
-        err_param_int(p->ctx, "ints", ints);
-        err_param_int(p->ctx, "floats", floats);
-        fail(p, "c_too_many_args", name);
-    }
     end_statement(p);
     return d;
 }
@@ -1083,7 +1108,7 @@ static Node *sub_expression(Parser *p, Str code, Token *tok)
             sub.data[i].raw = tok->raw;
             sub.data[i].raw_chars = tok->raw_chars;
         }
-        Parser q = {ctx, &sub, 0, 0, 0, 0, p->in_method, false};   /* {self.name} inside a method's text */
+        Parser q = {ctx, &sub, 0, 0, 0, 0, p->in_method, false, NULL, {"", 0}};   /* {self.name} inside a method's text */
         Node *e = expression(&q);
         if (peek(&q, 0)->kind != T_NEWLINE && peek(&q, 0)->kind != T_EOF) raise_error(ctx, "interp_bad", 0, 0, 1);
         result = e;
@@ -1161,4 +1186,239 @@ static Node *string_node(Parser *p, Token *tok)
     sb_free(&buf);
     sb_free(&all);
     return node_;
+}
+
+/* ====================================================================== .redo files (D-056)
+ *
+ *   library "libraylib.so", "libraylib.so.550"
+ *   struct Vector2:
+ *       x, y: float
+ *   const RED = Color(230, 41, 55, 255)
+ *   func DrawCircleV(center: Vector2, radius: float, color: Color)
+ *   func GetMousePosition() -> Vector2
+ *
+ * A Redo file describes a C library in QUEEN's shape. Its own words (library, struct, const) are words of
+ * the format, not of the language: in a program they stay free for names. Types after ':' are C's. */
+
+static bool redo_word(Token *t, const char *en, const char *ru)
+{
+    return t->kind == T_NAME && (str_eq(t->raw, en) || str_eq(t->raw, ru));
+}
+
+static Token *redo_name(Parser *p, const char *key)
+{
+    Token *t = peek(p, 0);
+    if (t->kind != T_NAME && t->kind != T_KW) { param(p, "got", t->raw); fail(p, key, t); }
+    return next(p);
+}
+
+static void redo_unique(Parser *p, Node *redo, Token *name)
+{
+    for (size_t i = 0; i < redo->l1.len; i++) {
+        Node *d = redo->l1.data[i];
+        if (d->s1.n == name->raw.n && !memcmp(d->s1.s, name->raw.s, name->raw.n)) {
+            param(p, "name", name->raw);
+            err_param_int(p->ctx, "first", d->line);
+            fail(p, "redo_twice", name);
+        }
+    }
+}
+
+/* name: type — a field or a parameter; a struct by value can't hold itself */
+static Node *redo_typed(Parser *p, Token *name, const char *what_key)
+{
+    Node *f = node(p, N_CPARAM, name);
+    f->s1 = name->raw;
+    if (!is_op(p, ":", 0)) { param(p, "name", name->raw); fail(p, what_key, peek(p, 0)); }
+    next(p);
+    Token *tt = peek(p, 0);
+    StrBuf sp;
+    sb_init(&sp);
+    f->cval = c_type(p, &sp);
+    f->s2 = spelled_str(p, &sp);
+    if (is_op(p, "[", 0)) { param(p, "name", name->raw); fail(p, "redo_array", peek(p, 0)); }
+    if (f->cval == CT_MAKE(CT_VOID, 0)) { param(p, "name", name->raw); fail(p, "c_void_param", tt); }
+    return f;
+}
+
+/* a constant's value: a number, a text, true/false/nothing, or Struct(values…) */
+static Node *redo_value(Parser *p, NodeList *structs)
+{
+    Token *t = peek(p, 0);
+    bool neg = false;
+    if (is_op(p, "-", 0) && peek(p, 1)->kind == T_NUM) { neg = true; next(p); t = peek(p, 0); }
+    if (t->kind == T_NUM) {
+        next(p);
+        Node *n = node(p, N_NUM, t);
+        n->s1 = t->value;
+        n->is_float = memchr(t->value.s, '.', t->value.n) != NULL;
+        n->flag = neg;
+        return n;
+    }
+    if (t->kind == T_STR) {
+        next(p);
+        Node *n = string_node(p, t);
+        if (n->kind != N_STR) fail(p, "use_text_plain", t);
+        return n;
+    }
+    if (t->kind == T_KW && (str_eq(t->value, "true") || str_eq(t->value, "false") || str_eq(t->value, "nothing"))) {
+        next(p);
+        Node *n = node(p, N_CONST, t);
+        n->cval = str_eq(t->value, "nothing") ? 0 : str_eq(t->value, "true") ? 1 : 2;
+        return n;
+    }
+    if (t->kind == T_NAME && is_op(p, "(", 1)) {
+        long no = -1;
+        for (size_t q = 0; q < structs->len; q++)
+            if (structs->data[q]->s1.n == t->raw.n && !memcmp(structs->data[q]->s1.s, t->raw.s, t->raw.n)) no = (long)q;
+        if (no < 0) { param(p, "name", t->raw); fail(p, "redo_not_struct", t); }
+        next(p);
+        next(p);
+        Node *n = node(p, N_CALL, t);
+        n->s2 = t->raw;
+        n->cval = (int)no;
+        n->l1.present = true;
+        while (!is_op(p, ")", 0)) {
+            list_push(p, &n->l1, redo_value(p, structs));
+            if (!is_op(p, ",", 0)) break;
+            next(p);
+        }
+        if (!is_op(p, ")", 0)) { param(p, "got", peek(p, 0)->raw); fail(p, "c_needs_close", peek(p, 0)); }
+        next(p);
+        if (n->l1.len > structs->data[no]->l1.len) {
+            param(p, "name", t->raw);
+            err_param_int(p->ctx, "want", (long)structs->data[no]->l1.len);
+            err_param_int(p->ctx, "got", (long)n->l1.len);
+            fail(p, "redo_struct_values", t);
+        }
+        return n;
+    }
+    param(p, "got", t->raw);
+    fail(p, "redo_const_value", t);
+}
+
+Node *parse_redo(FrontCtx *ctx, TokenList *toks)
+{
+    NodeList structs = {0};
+    Parser P = {ctx, toks, 0, 0, 0, 0, false, false, &structs, {"", 0}};
+    Parser *p = &P;
+    Token *first = peek(p, 0);
+    Node *redo = node(p, N_REDO, first);
+    redo->l1.present = redo->l2.present = true;
+    while (peek(p, 0)->kind != T_EOF) {
+        Token *t = peek(p, 0);
+        if (t->kind == T_NEWLINE) { next(p); continue; }
+        if (t->kind == T_INDENT) fail(p, "unexpected_indent", t);
+        if (redo_word(t, "library", "библиотека")) {
+            next(p);
+            if (redo->l2.len) { err_param_int(ctx, "first", redo->l2.data[0]->line); fail(p, "redo_library_twice", t); }
+            for (;;) {
+                Token *s = peek(p, 0);
+                if (s->kind != T_STR) { param(p, "kw", t->raw); fail(p, "use_needs_text", s); }
+                next(p);
+                Node *sn = string_node(p, s);
+                if (sn->kind != N_STR || !sn->s1.n) fail(p, "use_text_plain", s);
+                list_push(p, &redo->l2, sn);
+                if (!is_op(p, ",", 0)) break;
+                next(p);
+            }
+            end_statement(p);
+        } else if (redo_word(t, "struct", "структура")) {
+            next(p);
+            Token *name = redo_name(p, "c_needs_name");
+            redo_unique(p, redo, name);
+            Node *st = node(p, N_CSTRUCT, name);
+            st->s1 = name->raw;
+            st->l1.present = true;
+            p->defining = name->raw;
+            if (!is_op(p, ":", 0) || peek(p, 1)->kind != T_NEWLINE || peek(p, 2)->kind != T_INDENT) {
+                param(p, "name", name->raw);
+                fail(p, "redo_struct_block", peek(p, 0));
+            }
+            next(p);
+            next(p);
+            next(p);
+            while (peek(p, 0)->kind != T_DEDENT && peek(p, 0)->kind != T_EOF) {
+                if (peek(p, 0)->kind == T_NEWLINE) { next(p); continue; }
+                Token *names[64];
+                int nn = 0;
+                for (;;) {                                            /* x, y: float */
+                    Token *fname = redo_name(p, "redo_field_name");
+                    for (size_t q = 0; q < st->l1.len; q++)
+                        if (st->l1.data[q]->s1.n == fname->raw.n
+                            && !memcmp(st->l1.data[q]->s1.s, fname->raw.s, fname->raw.n)) {
+                            param(p, "name", fname->raw);
+                            err_param_int(ctx, "first", st->l1.data[q]->line);
+                            fail(p, "redo_twice", fname);
+                        }
+                    if (nn == 64) fail(p, "redo_field_name", fname);
+                    names[nn++] = fname;
+                    if (!is_op(p, ",", 0)) break;
+                    next(p);
+                }
+                Node *f = redo_typed(p, names[nn - 1], "redo_field_type");
+                if (CT_BASE(f->cval) == CT_STRUCT && CT_STARS(f->cval) == 0 && CT_STRUCT_NO(f->cval) == (int)structs.len) {
+                    param(p, "name", name->raw);
+                    fail(p, "redo_struct_itself", names[nn - 1]);
+                }
+                for (int q = 0; q < nn; q++) {
+                    Node *fq = q == nn - 1 ? f : node(p, N_CPARAM, names[q]);
+                    if (fq != f) { fq->s1 = names[q]->raw; fq->cval = f->cval; fq->s2 = f->s2; }
+                    list_push(p, &st->l1, fq);
+                }
+                end_statement(p);
+            }
+            if (!st->l1.len) { param(p, "name", name->raw); fail(p, "redo_struct_block", name); }
+            p->defining = (Str){"", 0};
+            if (peek(p, 0)->kind == T_DEDENT) next(p);
+            list_push(p, &structs, st);
+            list_push(p, &redo->l1, st);
+        } else if (redo_word(t, "const", "константа")) {
+            next(p);
+            Token *name = redo_name(p, "c_needs_name");
+            redo_unique(p, redo, name);
+            if (!is_op(p, "=", 0)) { param(p, "name", name->raw); fail(p, "redo_const_value", peek(p, 0)); }
+            next(p);
+            Node *c = node(p, N_CALL, name);
+            c->s1 = name->raw;
+            c->n1 = redo_value(p, &structs);
+            list_push(p, &redo->l1, c);
+            end_statement(p);
+        } else if (t->kind == T_KW && str_eq(t->value, "func")) {
+            next(p);
+            Token *name = redo_name(p, "c_needs_name");
+            redo_unique(p, redo, name);
+            Node *d = node(p, N_CDECL, name);
+            d->s1 = name->raw;
+            d->l1.present = true;
+            if (!is_op(p, "(", 0)) { param(p, "name", name->raw); fail(p, "c_needs_parens", peek(p, 0)); }
+            next(p);
+            while (!is_op(p, ")", 0)) {
+                if (is_op(p, "...", 0)) { param(p, "name", d->s1); fail(p, "c_varargs", peek(p, 0)); }
+                Token *pname = redo_name(p, "redo_param_name");
+                list_push(p, &d->l1, redo_typed(p, pname, "redo_param_type"));
+                if (!is_op(p, ",", 0)) break;
+                next(p);
+            }
+            if (!is_op(p, ")", 0)) { param(p, "got", peek(p, 0)->raw); fail(p, "c_needs_close", peek(p, 0)); }
+            next(p);
+            if (is_op(p, "->", 0)) {
+                next(p);
+                StrBuf sp;
+                sb_init(&sp);
+                d->cval = c_type(p, &sp);
+                d->s2 = spelled_str(p, &sp);
+            } else {
+                d->cval = CT_MAKE(CT_VOID, 0);
+                d->s2 = (Str){"void", 4};
+            }
+            list_push(p, &redo->l1, d);
+            end_statement(p);
+        } else {
+            param(p, "got", t->raw);
+            fail(p, "redo_unknown_line", t);
+        }
+    }
+    if (!redo->l2.len) fail(p, "redo_no_library", first);
+    return redo;
 }

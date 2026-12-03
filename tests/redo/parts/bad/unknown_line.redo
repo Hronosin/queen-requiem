@@ -1,0 +1,5 @@
+library "libm.so.6"
+struct V:
+    x: float
+function f(a: int)
+funk g()

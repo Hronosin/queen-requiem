@@ -1,6 +1,6 @@
-💀 Error — err_too_many.qn, line 2
-  2 │     int f(int a, int b, int c, int d, int e, int f, int g);
-              ^
-  f takes 7 whole numbers or pointers and 0 fractions: QUEEN can pass at most 6 and 8.
-  💡 Split the call in C, or wait for Redo files.
+💀 Error — err_too_many.qn, line 3
+  3 │     long labs(long a1, long a2, long a3, long a4, long a5, long a6, long a7, long a8, long a9, long a10, long a11, long a12, long a13, long a14, long a15, long a16, long a17, long a18, long a19, long a20, long a21, long a22, long a23, long a24, long a25, long a26, long a27, long a28, long a29, long a30);
+          ^^^^
+  labs takes more values than fit in one call: all the registers, then the stack words QUEEN can fill.
+  💡 Pass a struct by pointer instead, or split the call into smaller ones on the C side.
 [exit 1]

@@ -1,2 +1,3 @@
-as library use "libx.so" named x:
-    int f(int a, int b, int c, int d, int e, int f, int g);
+// 30 values: past the registers and the 16 stack words QUEEN can fill
+as library use "libc.so.6" named c:
+    long labs(long a1, long a2, long a3, long a4, long a5, long a6, long a7, long a8, long a9, long a10, long a11, long a12, long a13, long a14, long a15, long a16, long a17, long a18, long a19, long a20, long a21, long a22, long a23, long a24, long a25, long a26, long a27, long a28, long a29, long a30);

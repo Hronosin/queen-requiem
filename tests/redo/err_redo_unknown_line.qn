@@ -1,0 +1,2 @@
+say "start"
+as library use "parts/bad/unknown_line.redo"

@@ -1,5 +1,5 @@
 # Queen Requiem — `make` builds the `queen` command: KING v1, C11, no dependencies.
-#   make              ./queen
+#   make              ./queen (and the little C library the Redo tests call)
 #   make install      copies it to $(PREFIX)/bin (default ~/.local/bin)
 #   make test         golden tests with ./queen, then king/'s full set: the same on a build with
 #                     ASan and UBSan, and differential tests against the prototype (needs Python 3)
@@ -11,7 +11,7 @@ PREFIX ?= $(HOME)/.local
 all: queen
 
 queen:
-	$(MAKE) -C king release
+	$(MAKE) -C king release testlib
 	cp king/build/release/queen queen
 
 install: queen

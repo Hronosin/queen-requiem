@@ -2213,19 +2213,11 @@ static void circle_text(VM *vm, StrBuf *out, int to)
 }
 
 /* reads a file brought in: a mistake in it is reported like one in the main program, at its own line */
-static NodeList parse_file(VM *vm, int idx)
+/* a mistake in the text of a file brought in: reported like one in the main program, with how it was reached */
+static _Noreturn void file_text_failed(VM *vm, int idx, const QError *e)
 {
-    FrontCtx ctx;
-    memset(&ctx, 0, sizeof ctx);
-    ctx.arena = &vm->files.data[idx].arena;
-    ctx.file = idx;
-    TokenList toks;
-    if (setjmp(ctx.jmp) == 0) {
-        lex(&ctx, vm->files.data[idx].src, vm->files.data[idx].len, &toks);
-        return parse_program(&ctx, &toks);
-    }
     vm->files.data[idx].state = FILE_FAILED;
-    vm->err = ctx.err;
+    vm->err = *e;
     StrBuf chain, line;                              /* how the program got to this file */
     sb_init(&chain);
     sb_init(&line);
@@ -2245,25 +2237,42 @@ static NodeList parse_file(VM *vm, int idx)
     rt_throw(vm);
 }
 
-static void use_file(VM *vm, const Node *at)
+static NodeList parse_file(VM *vm, int idx)
+{
+    FrontCtx ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.arena = &vm->files.data[idx].arena;
+    ctx.file = idx;
+    TokenList toks;
+    if (setjmp(ctx.jmp) == 0) {
+        lex(&ctx, vm->files.data[idx].src, vm->files.data[idx].len, &toks);
+        return parse_program(&ctx, &toks);
+    }
+    file_text_failed(vm, idx, &ctx.err);
+}
+
+Node *vm_parse_redo(VM *vm, int idx)
+{
+    FrontCtx ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.arena = &vm->files.data[idx].arena;
+    ctx.file = idx;
+    ctx.redo = true;
+    TokenList toks;
+    if (setjmp(ctx.jmp) == 0) {
+        lex(&ctx, vm->files.data[idx].src, vm->files.data[idx].len, &toks);
+        return parse_redo(&ctx, &toks);
+    }
+    file_text_failed(vm, idx, &ctx.err);
+}
+
+int vm_bring_file(VM *vm, const Node *at, bool *fresh)
 {
     const SrcFile *from = &vm->files.data[at->file];
-    int bind = -1;
-    if (at->has_s2) bind = sym_intern(vm, at->s2.s, at->s2.n);
-    else {
-        Str stem = file_stem(at->s1);
-        if (!is_name_text(stem.s, stem.n)) {
-            rt_begin(vm, "use_bad_name", at);
-            rt_param(vm, "path", at->s1.s, at->s1.n);
-            rt_param(vm, "stem", stem.s, stem.n);
-            rt_throw(vm);
-        }
-        bind = sym_intern(vm, stem.s, stem.n);
-    }
+    *fresh = false;
     if (memchr(at->s1.s, '\0', at->s1.n)) {          /* a path can't hold NUL: no such file */
         rt_begin(vm, "use_file_missing", at);
         rt_param(vm, "path", at->s1.s, at->s1.n);
-        rt_param_cstr(vm, "dir", from->dir ? from->dir : ".");
         rt_throw(vm);
     }
     char *written = malloc(at->s1.n + 1);
@@ -2281,12 +2290,12 @@ static void use_file(VM *vm, const Node *at)
     int idx = -1;
     for (size_t i = 0; found && i < vm->files.len; i++)
         if (vm->files.data[i].real && !strcmp(vm->files.data[i].real, real)) { idx = (int)i; break; }
-    const char *problem = NULL;
     if (idx >= 0) {
-        if (vm->files.data[idx].state == FILE_LOADING) problem = "use_circular";
-        else if (vm->files.data[idx].state == FILE_FAILED) problem = "use_file_failed";
+        free(full);
+        free(shown);
+        const char *problem = vm->files.data[idx].state == FILE_LOADING ? "use_circular"
+                            : vm->files.data[idx].state == FILE_FAILED ? "use_file_failed" : NULL;
         if (problem) {
-            free(full);
             StrBuf circle;
             sb_init(&circle);
             if (!strcmp(problem, "use_circular")) circle_text(vm, &circle, idx);
@@ -2294,37 +2303,58 @@ static void use_file(VM *vm, const Node *at)
             rt_param_cstr(vm, "path", vm->files.data[idx].name);
             rt_param(vm, "circle", sb_cstr(&circle), circle.len);
             sb_free(&circle);
-            free(shown);
             rt_throw(vm);
         }
+        return idx;
+    }
+    int why = SRC_MISSING;
+    size_t n = 0;
+    char *src = found ? source_load(real, &n, &why) : NULL;
+    if (!src) {
+        rt_begin(vm, why == SRC_FOLDER ? "use_file_folder" : why == SRC_NOT_UTF8 ? "use_file_not_utf8" : "use_file_missing", at);
+        rt_param_cstr(vm, "path", shown);
         free(full);
         free(shown);
-    } else {
-        int why = SRC_MISSING;
-        size_t n = 0;
-        char *src = found ? source_load(real, &n, &why) : NULL;
-        if (!src) {
-            rt_begin(vm, why == SRC_FOLDER ? "use_file_folder" : why == SRC_NOT_UTF8 ? "use_file_not_utf8" : "use_file_missing", at);
-            rt_param_cstr(vm, "path", shown);
-            rt_param_cstr(vm, "full", full);
-            free(full);
-            free(shown);
-            rt_hint(vm, why == SRC_MISSING ? "use_file_missing" : why == SRC_FOLDER ? "use_file_folder" : "use_file_not_utf8");
+        rt_hint(vm, why == SRC_MISSING ? "use_file_missing" : why == SRC_FOLDER ? "use_file_folder" : "use_file_not_utf8");
+        rt_throw(vm);
+    }
+    SrcFile nf;
+    memset(&nf, 0, sizeof nf);
+    nf.name = shown;
+    nf.real = dup_or_die(real);
+    nf.dir = files_base_dir(full);
+    free(full);
+    nf.src = src;
+    nf.len = n;
+    nf.owned = true;
+    nf.state = FILE_LOADING;
+    if (!VEC_PUSH(vm->files, nf)) { free(nf.name); free(nf.real); free(nf.dir); free(src); vm_oom(vm); }
+    *fresh = true;
+    return (int)vm->files.len - 1;
+}
+
+static void use_file(VM *vm, const Node *at)
+{
+    int bind = -1;
+    if (at->has_s2) bind = sym_intern(vm, at->s2.s, at->s2.n);
+    else {
+        Str stem = file_stem(at->s1);
+        if (!is_name_text(stem.s, stem.n)) {
+            rt_begin(vm, "use_bad_name", at);
+            rt_param(vm, "path", at->s1.s, at->s1.n);
+            rt_param(vm, "stem", stem.s, stem.n);
             rt_throw(vm);
         }
-        SrcFile nf;
-        memset(&nf, 0, sizeof nf);
-        nf.name = shown;
-        nf.real = dup_or_die(real);
-        nf.dir = files_base_dir(full);
-        free(full);
-        nf.src = src;
-        nf.len = n;
-        nf.owned = true;
-        nf.state = FILE_LOADING;
-        if (!VEC_PUSH(vm->files, nf)) { free(nf.name); free(nf.real); free(nf.dir); free(src); vm_oom(vm); }
-        idx = (int)vm->files.len - 1;
-
+        bind = sym_intern(vm, stem.s, stem.n);
+    }
+    if (at->s1.n > 5 && !memcmp(at->s1.s + at->s1.n - 5, ".redo", 5)) {
+        rt_begin(vm, "use_not_a_program", at);       /* a .redo file describes a library: as library use */
+        rt_param(vm, "path", at->s1.s, at->s1.n);
+        rt_throw(vm);
+    }
+    bool fresh;
+    int idx = vm_bring_file(vm, at, &fresh);
+    if (fresh) {
         NodeList body = parse_file(vm, idx);
         Proto *pr = compile_program(vm, &body);
         Scope *wg = scope_new(vm, NULL, vm->sym_builtins);
@@ -2336,6 +2366,10 @@ static void use_file(VM *vm, const Node *at)
         vm->files.data[idx].module = v_obj(m);
         if (!VEC_PUSH(vm->loading, idx)) vm_oom(vm);
         run_file(vm, idx, pr, scope, at);
+    } else if (vm->files.data[idx].module.tag == V_NOTHING || ((Module *)vm->files.data[idx].module.as.o)->lib) {
+        rt_begin(vm, "use_not_a_program", at);      /* a .redo file isn't a program to run */
+        rt_param_cstr(vm, "path", vm->files.data[idx].name);
+        rt_throw(vm);
     }
     scope_set(vm, frame_scope(vm), bind, vm->files.data[idx].module);
 }
@@ -2367,6 +2401,7 @@ Value vm_call(VM *vm, Value fn, const Value *args, int argc, const Node *at)
         return b->fn(vm, copy, argc, at, name);
     }
     if (is_obj(fn, O_CFUNC)) return clib_call(vm, (CFunc *)fn.as.o, args, argc, at);
+    if (is_obj(fn, O_CSTRUCT)) return clib_make(vm, (CMaker *)fn.as.o, args, argc, at);
     push(vm, fn);
     for (int i = 0; i < argc; i++) push(vm, args[i]);
     call_value(vm, argc, at);
@@ -2467,8 +2502,9 @@ static void call_value(VM *vm, int argc, const Node *at)
         push(vm, r);
         return;
     }
-    if (is_obj(fv, O_CFUNC)) {                       /* a function of a C library (D-055) */
-        Value r = clib_call(vm, (CFunc *)fv.as.o, &vm->stack[base + 1], argc, at);
+    if (is_obj(fv, O_CFUNC) || is_obj(fv, O_CSTRUCT)) {    /* a function of a C library (D-055), a struct maker */
+        Value r = is_obj(fv, O_CFUNC) ? clib_call(vm, (CFunc *)fv.as.o, &vm->stack[base + 1], argc, at)
+                                      : clib_make(vm, (CMaker *)fv.as.o, &vm->stack[base + 1], argc, at);
         vm->sp = base;
         push(vm, r);
         return;

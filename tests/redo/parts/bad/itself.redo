@@ -1,0 +1,4 @@
+library "libm.so.6"
+struct Node:
+    value: int
+    next: Node

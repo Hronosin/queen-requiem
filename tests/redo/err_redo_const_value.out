@@ -1,0 +1,8 @@
+start
+💀 Error — parts/bad/const_value.redo, line 2
+  2 │ const WHERE = here
+                    ^^^^
+  A constant is a number, a text, true, false, nothing, or a struct with such values.
+  📥 brought in: err_redo_const_value.qn → parts/bad/const_value.redo
+  💡 For example: const RED = Color(230, 41, 55, 255)
+[exit 1]

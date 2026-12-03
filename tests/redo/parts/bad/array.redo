@@ -1,0 +1,3 @@
+library "libm.so.6"
+struct Name:
+    text: char[32]

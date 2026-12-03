@@ -1,0 +1,5 @@
+💀 Error — err_redo_block.qn, line 1
+  1 │ as library use "parts/qrtest.redo" named q:
+                                                ^
+  'parts/qrtest.redo' is a Redo file: it says itself what's inside, so there's no block under it.
+[exit 1]

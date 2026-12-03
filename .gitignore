@@ -4,3 +4,4 @@ examples/*.json
 examples/*.txt
 king/build/
 /queen
+tests/redo/parts/*.so

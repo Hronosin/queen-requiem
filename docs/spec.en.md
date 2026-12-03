@@ -1112,9 +1112,9 @@ header** — the program says what it expects, because a library can't tell (unt
   `long`, `long long` (with `unsigned`), `float`, `double`, `int8_t`…`uint64_t`, `size_t`, `ssize_t`,
   `intptr_t`, `uintptr_t`, `ptrdiff_t`, `off_t`, `time_t`, `wchar_t`, an `enum` (an `int`), and any type
   followed by `*` — including names QUEEN doesn't know (`FILE *`, `struct window *`). `const`, `volatile`,
-  `restrict` are ignored; `int a[]` is `int *a`. Not yet: structs and unknown typedefs by value
-  (`c_type_unknown`), `long double`, `...` (`c_varargs`), functions as parameters (`c_callback`), more than
-  6 whole/pointer and 8 fraction parameters (`c_too_many_args`). A name the library doesn't have is an error
+  `restrict` are ignored; `int a[]` is `int *a`. Not in a block: structs and unknown typedefs by value
+  (`c_type_unknown` — a struct is described in a Redo file, §15.1). Not yet: `long double`, `...`
+  (`c_varargs`), functions as parameters (`c_callback`), more values than fit in one call (`c_too_many_args`). A name the library doesn't have is an error
   at its line (`c_no_function`); a name not in the block is `library_no_name`.
 - **Values in.** Whole types take whole numbers within the type's range (`c_arg_range`); `float`/`double`
   take any number; `bool` takes true or false. `char *` (and `const char *`) takes text — a copy ending in a
@@ -1131,9 +1131,72 @@ header** — the program says what it expects, because a library can't tell (unt
 - **Crashes.** C can't be checked from QUEEN. If a C function crashes (segmentation fault, bus error,
   arithmetic error, illegal instruction), the program reports which function, from which library, at which
   line, with the autopsy, and stops (`c_crashed`) — a plan can't catch it: memory C touched can't be trusted.
-- **Where it works.** 64-bit x86 and ARM with Linux, the BSDs or macOS (`library_platform` elsewhere).
-  Under the hood there is no libffi: on these systems whole numbers/pointers and fractions travel in
-  separate registers, so every function is called with 6 + 8 register arguments (D-055).
+- **Where it works.** x86-64 with Linux, the BSDs or macOS, and AArch64 with Linux or the BSDs
+  (`library_platform` elsewhere). Under the hood there is no libffi: on these systems whole numbers/pointers
+  and fractions travel in separate registers and the rest on the stack in order, so every function is called
+  through one shape — 8 whole, 8 fraction and 16 stack words — laid out the way that machine's ABI wants
+  (D-055, D-056).
+
+### §15.1 Redo files: a library in QUEEN's shape (since 1.3)
+
+```
+// raylib.redo
+library "libraylib.so.550", "libraylib.so"
+
+struct Vector2:
+    x, y: float
+struct Color:
+    r, g, b, a: unsigned char
+
+const RED = Color(230, 41, 55, 255)
+
+func DrawCircleV(center: Vector2, radius: float, color: Color)
+func GetMousePosition() -> Vector2
+```
+```
+as library use "redo/raylib.redo" named rl
+let v = rl.Vector2(10, 20)                 # {x: 10, y: 20}
+rl.DrawCircleV(v, 8, rl.RED)
+say rl.GetMousePosition().x
+```
+
+A **Redo file** (`.redo`, D-047, D-056) describes a C library once, so programs don't repeat its prototypes.
+`as library use "NAME.redo" [named X]` reads it — a path from the folder of the file that has the line, read
+once however many times it's used — and has no block under it (`redo_no_block`); without `named` the library
+goes by the file's name (`raylib`). A Redo file has four kinds of lines (`redo_unknown_line`); their words are
+the format's own and stay free as names in programs:
+
+- `library "FILE", "FILE"…` (`библиотека`) — exactly one line, required (`redo_no_library`): the library it
+  was written for, the files to try in order (by name: the system's; with `/`: from the .redo's folder). It is
+  loaded **before anything else**, and if none loads, the error stands its ground at that line — the file said
+  so up front (`redo_library_missing`).
+- `struct NAME:` (`структура`) and a block of fields `name: TYPE`, several names a line allowed (`x, y: float`).
+  A field may be another struct declared above, or a pointer to anything. Not yet: fixed arrays
+  (`redo_array`). A struct can't hold itself by value (`redo_struct_itself`).
+- `const NAME = VALUE` (`константа`): a number (a `-` allowed), a text, `true`/`false`/`nothing`, or
+  `Struct(values…)` (`redo_const_value`).
+- `func NAME(param: TYPE, …) [-> TYPE]` (`функция`): no arrow means `void`.
+
+Types are C's, as in §15, plus the structs of the file and `text` (`const char *`). A name appears once in a
+file (`redo_twice`).
+
+**Structs travel as dictionaries** — procedural: data apart, functions apart. `X.Vector2(10, 20)` is the
+struct's **maker**: values fill the fields in order, the rest are zero (`0`, `0.0`, `false`, `nothing`, nested
+zero structs), each value checked against its C type (`c_struct_values`). Any dictionary with **exactly** the
+struct's fields works too: a missing field (`c_struct_missing`), an extra key (`c_struct_extra`) or something
+that isn't a dictionary (`c_struct_not_dict`) is an error that names the field (`Vec2 target, field x`).
+Structs come back from C as new dictionaries, fields in order; nested structs nested. A pointer to a struct
+(`Vector2 *`) takes `pointer to v`: C gets v's fields (zeros if v is `nothing`), and what C wrote comes back
+into v as a new dictionary. Constants are values in the library's names (a struct constant is a dictionary:
+changing it changes it for everyone who reads it later; passing it to C never does). A maker is shown as
+`<struct Vector2 — C, redo/raylib.redo>`.
+
+**How structs are passed.** Each machine's C rules: on x86-64 a struct of up to 16 bytes is split into
+8-byte parts, each going in a whole-number or fraction register by what it holds, and bigger ones are copied
+onto the stack; a bigger result comes back through a place the caller gives. On AArch64 a struct of 1–4
+fractions of one kind goes in fraction registers, others up to 16 bytes in whole-number registers, bigger ones
+as a pointer to a copy; results likewise (x8 for big ones). When registers run out, values go to the stack in
+order — up to the words the call shape can fill (`c_too_many_args`, checked when the library is brought in).
 
 ---
 
@@ -1201,6 +1264,15 @@ primary     = NUMBER | TEXT | "true" | "false" | "nothing" | NAME
             | "{" [ pair { "," pair } [ "," ] ] "}"
             | "ask" [ unary ] ;
 pair        = ( NAME | expression ) ":" expression ;   (* a bare NAME before ":" is a text key *)
+
+(* a .redo file, §15.1 (since 1.3); its words are the format's own: library/библиотека, struct/структура,
+   const/константа; func is the keyword *)
+redo_file   = { "library" STRING { "," STRING } NEWLINE
+              | "struct" NAME ":" NEWLINE INDENT { NAME { "," NAME } ":" C_TYPE NEWLINE } DEDENT
+              | "const" NAME "=" redo_value NEWLINE
+              | "func" NAME "(" [ NAME ":" C_TYPE { "," NAME ":" C_TYPE } ] ")" [ "->" C_TYPE ] NEWLINE } ;
+redo_value  = [ "-" ] NUMBER | STRING | "true" | "false" | "nothing"
+            | NAME "(" [ redo_value { "," redo_value } ] ")" ;
 ```
 
 A statement is recognised as an assignment when, after a name and any call/index suffixes, the

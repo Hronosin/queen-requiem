@@ -1,0 +1,2 @@
+say "start"
+as library use "parts/bad/const_value.redo"

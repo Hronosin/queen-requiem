@@ -429,6 +429,14 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
                 continue;
             }
 
+            /* --- -> in a .redo file: what a function gives back (D-056) --- */
+            if (ctx->redo && starts_with(&L, i, "->")) {
+                Str s = str_cstr("->");
+                push(ctx, out, T_OP, s, ln, col, s, 2);
+                i += 2;
+                continue;
+            }
+
             /* --- operators and brackets --- */
             bool found = false;
             for (size_t o = 0; o < sizeof OPS / sizeof OPS[0]; o++) {

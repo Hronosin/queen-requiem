@@ -1,0 +1,4 @@
+library "libm.so.6"
+struct C:
+    r: unsigned char
+const WHITE = C(256)

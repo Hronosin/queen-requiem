@@ -1,0 +1,2 @@
+say "start"
+as library use "parts/bad/too_many_values.redo"

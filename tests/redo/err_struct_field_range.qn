@@ -1,0 +1,2 @@
+as library use "parts/qrtest.redo" named q
+say q.color_mix(q.RED, {r: 1, g: 2, b: 300, a: 4})

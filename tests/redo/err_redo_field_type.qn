@@ -1,0 +1,2 @@
+say "start"
+as library use "parts/bad/field_type.redo"

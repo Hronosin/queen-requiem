@@ -1,0 +1,3 @@
+library "libm.so.6"
+func cos(x: double) -> double
+func cosine(x: double) -> double

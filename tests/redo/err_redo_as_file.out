@@ -1,0 +1,5 @@
+💀 Error — err_redo_as_file.qn, line 1
+  1 │ as file use "parts/qrtest.redo"
+      ^^^^^^^^^^^
+  parts/qrtest.redo is a Redo file, not a program.
+[exit 1]

@@ -2,5 +2,5 @@
   2 │     void DrawCircleV(Vector2 center, float radius, Color color);
                            ^^^^^^^
   I don't know what Vector2 is in C. Behind a * it would be fine (a pointer to one), but by value I'd have to know its size and insides.
-  💡 Look up its typedef in the header and write the type it stands for (e.g. unsigned int for GLuint). Structs by value come with Redo.
+  💡 Look up its typedef in the header and write the type it stands for (e.g. unsigned int for GLuint). A struct by value is described in a .redo file.
 [exit 1]

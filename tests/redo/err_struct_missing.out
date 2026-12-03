@@ -1,0 +1,9 @@
+💀 Error — err_struct_missing.qn, line 2
+  2 │ say q.vec2_len2({x: 1})
+                     ^
+  Value 1 of vec2_len2 (Vec2 v) has no field y, and a Vec2 needs all of them.
+  💡 Give it every field; the struct's maker fills the missing ones with zeros.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     q = <library parts/qrtest.redo>
+[exit 1]

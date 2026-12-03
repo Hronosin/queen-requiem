@@ -1,0 +1,3 @@
+library "libm.so.6"
+struct V:
+    x float

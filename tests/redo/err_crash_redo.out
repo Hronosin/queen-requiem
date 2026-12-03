@@ -1,0 +1,9 @@
+💀 Error — err_crash_redo.qn, line 2
+  2 │ say q.poke(nothing)
+                ^
+  The C function poke from parts/qrtest.redo crashed the program (it touched memory it shouldn't: segmentation fault).
+  💡 QUEEN can't look inside C. Check the prototype against the library's header, and what was passed in: nothing where C wants a pointer, or a wrong type in the block, is the usual cause. The program stops: memory C touched can't be trusted.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     q = <library parts/qrtest.redo>
+[exit 1]

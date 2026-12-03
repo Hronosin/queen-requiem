@@ -1,0 +1,14 @@
+// a struct through a pointer: C writes into the variable
+as library use "parts/qrtest.redo" named q
+let v = q.Vec2(1.5, -2)
+q.vec2_double(pointer to v)
+say v
+let c = q.RED
+q.color_invert(pointer to c)
+say c
+say q.RED                                # the constant itself stays as it was
+let n = 7
+say q.poke(pointer to n)
+let fresh = nothing
+q.vec2_double(pointer to fresh)          # nothing there yet: C starts from zeros
+say fresh

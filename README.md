@@ -190,14 +190,24 @@ let e = 0
 say m.cos(0), m.frexp(8, pointer to e), e    # 1 0.5 4 — C wrote into e
 ```
 
+A **Redo file** describes a whole library once, structs included (next version, 1.3 — already in `main`):
+
+```
+// raylib.redo                                as library use "redo/raylib.redo" named rl
+library "libraylib.so"                        let v = rl.Vector2(10, 20)     # {x: 10, y: 20}
+struct Vector2:                               rl.DrawCircleV(v, 8, rl.RED)
+    x, y: float
+func DrawCircleV(center: Vector2, radius: float, color: Color)
+```
+
 Nothing is downloaded behind your back: a file or library is there (by hand or fetched), or it's an
 explained error. If C crashes, QUEEN says which function, from which library, on which line — and stops.
-Details: spec [§8.18](docs/spec.en.md#818-pointers-since-12), [§8.19](docs/spec.en.md#819-bringing-files-in-as-file-use-since-12), [§15](docs/spec.en.md#15-c-libraries-since-12).
+Details: spec [§8.18](docs/spec.en.md#818-pointers-since-12), [§8.19](docs/spec.en.md#819-bringing-files-in-as-file-use-since-12), [§15](docs/spec.en.md#15-c-libraries-since-12), [§15.1](docs/spec.en.md#151-redo-files-a-library-in-queens-shape-since-13).
 
 ## Tests
 
 ```bash
-./queen test                 # 👑 277/277 passed
+./queen test                 # 👑 304/304 passed
 ./queen test tests/plans     # one folder (or one file)
 make test                    # everything: also sanitizers and the differential tests (needs Python 3)
 ```
@@ -247,7 +257,7 @@ Show the same program in another language:
 5. ~~Tests (golden files, CI)~~ ✅ v0.5.1 · ~~Files~~ ✅ v0.6
 6. ~~Freeze v0.x — spec + tests become the contract~~ 🧊 v0.7 (D-025, D-027)
 7. ~~KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test~~ 👑 **v1.0** — [how](king/README.md) · ~~comments `//`, `/* */`~~ ✅
-8. `use window` — graphics via raylib, mini-games (on the C engine)
+8. ~~Redo files: C libraries with structs, in QUEEN's shape~~ ✅ 1.3 (D-056) → `use window` — graphics via raylib, mini-games
 9. Goals (`find … where …`), range promises (`let hp: 0..100`, D-031)
 10. ~~Several files (`as file use`), pointers, C libraries (`as library use`)~~ 👑 **v1.2** · manual memory with a watching allocator (D-017)
 11. QRDK — the Queen Requiem Development Kit (D-037), with `.qro` build orders

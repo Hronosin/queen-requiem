@@ -1,0 +1,8 @@
+start
+💀 Error — parts/bad/field_type.redo, line 3
+  3 │     x float
+            ^^^^^
+  After the field x come ':' and its C type.
+  📥 brought in: err_redo_field_type.qn → parts/bad/field_type.redo
+  💡 For example: x: float
+[exit 1]

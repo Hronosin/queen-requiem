@@ -1,0 +1,6 @@
+start
+💀 Error — parts/bad/const_range.redo, line 4
+  4 │ const WHITE = C(256)
+                    ^
+  Value 1 of C (unsigned char r) must be a whole number from 0 to 255, not 256.
+[exit 1]

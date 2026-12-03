@@ -36,3 +36,21 @@ jobs:
         run: make CC=${{ matrix.cc }} && ./queen test
       - name: KING v1 (${{ matrix.cc }}) — unit, golden and differential tests vs the prototype
         run: make -C king test CC=${{ matrix.cc }} SAN="${{ matrix.san }}"
+
+  king-arm64:
+    # C calls follow each machine's ABI (D-055, D-056): the AArch64 build runs every golden test under qemu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: an AArch64 cross compiler and qemu
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user
+      - name: the host `queen` (it runs the tests)
+        run: make
+      - name: KING v1 for AArch64 passes every golden test
+        run: |
+          aarch64-linux-gnu-gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wconversion -Wno-sign-conversion \
+            -O2 -DNDEBUG -Iking/src -o queen-arm64 king/src/*.c king/build/lang_embed.c -lm -ldl
+          aarch64-linux-gnu-gcc -std=c11 -O2 -shared -fPIC -o tests/redo/parts/libqrtest.so tests/redo/parts/qrtest.c
+          printf '#!/bin/sh\nexec qemu-aarch64 -L /usr/aarch64-linux-gnu "%s/queen-arm64" "$@"\n' "$PWD" > queen-arm64.sh
+          chmod +x queen-arm64.sh
+          ./queen test --engine "$PWD/queen-arm64.sh"

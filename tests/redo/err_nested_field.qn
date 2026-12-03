@@ -1,0 +1,2 @@
+as library use "parts/qrtest.redo" named q
+say q.cam_zoom(q.Cam2D(q.Vec2(1, 2), {x: "3", y: 4}), 2)

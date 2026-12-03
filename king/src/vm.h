@@ -39,7 +39,7 @@ typedef struct {
 } Value;
 
 typedef enum { O_BIG, O_TEXT, O_LIST, O_DICT, O_SCOPE, O_FUNC, O_BUILTIN, O_ITER, O_GAME, O_TACTIC, O_WATCHER,
-              O_CLASS, O_INSTANCE, O_BOUND, O_POINTER, O_MODULE, O_CFUNC } ObjType;
+              O_CLASS, O_INSTANCE, O_BOUND, O_POINTER, O_MODULE, O_CFUNC, O_CSTRUCT } ObjType;
 
 struct Obj {
     Obj *next;          /* every managed object is on one list (Episode X sweeps it) */
@@ -126,7 +126,11 @@ typedef struct {
     int lib_sym;            /* the library's name as written */
 } Module;
 /* a function of a C library: its address and its prototype from the block (N_CDECL, lives with its file) */
-typedef struct { Obj h; void *fn; const Node *decl; int lib_sym; } CFunc;
+typedef struct { Obj h; void *fn; const Node *decl; int lib_sym; int sbase; } CFunc;   /* sbase: its .redo's structs */
+/* a struct of a .redo file (D-056): its layout, as this machine's C lays it out */
+typedef struct { const Node *decl; size_t size, align; size_t *off; int base; } CStructInfo;
+/* rl.Vector2(10, 20): makes the dictionary a struct travels as */
+typedef struct { Obj h; int sidx; int lib_sym; } CMaker;
 
 /* the source files of a program: 0 is the main program, the rest came with `as file use` */
 enum { FILE_LOADING = 1, FILE_DONE, FILE_FAILED };
@@ -382,6 +386,8 @@ typedef struct VM {
     /* the program: its files (vm_main_file sets the first) */
     struct { SrcFile *data; size_t len, cap; } files;
     struct { int *data; size_t len, cap; } loading;          /* files running their commands, in order */
+    struct { CStructInfo *data; size_t len, cap; } cstructs;  /* every struct of every .redo file (D-056) */
+    struct { void **data; size_t len, cap; } ctemps;         /* memory one C call lends to C; freed after it */
     bool repl;              /* interactive mode: expression commands show their value */
     const Node *ptr_at;     /* where the pointer being written was written: for errors in OP_SETITEM */
     size_t stop_frames;     /* vm_call: a return that leaves this many frames ends the nested run (0: none) */
@@ -501,6 +507,9 @@ bool vm_begin(VM *vm);
  * its folder, its real path (NULL: nothing can `use` it back) */
 void vm_main_file(VM *vm, const char *name, const char *src, size_t len, const char *dir, const char *real);
 const char *vm_file_dir(VM *vm, int file);           /* where a file's relative paths start */
+/* the file an `as … use "PATH"` line names: found again (same real path), or read anew (*fresh; state LOADING) */
+int vm_bring_file(VM *vm, const Node *at, bool *fresh);
+Node *vm_parse_redo(VM *vm, int idx);                 /* a .redo file's text, or its mistake reported */
 /* calls a QUEEN value (function, method, class, builtin) from C — e.g. sort's key — and gives its result.
  * `args` must not point into the VM stack. An error flies out like any other. */
 Value vm_call(VM *vm, Value fn, const Value *args, int argc, const Node *at);
@@ -515,7 +524,9 @@ bool ptr_value_word(const Node *attr);          /* `.value` / `.значение
 Value wg_radians(VM *vm, Value deg, const Node *at);
 /* C libraries (clib.c, D-055) */
 void clib_use(VM *vm, const Node *at);                         /* as library use "…" [named x]: + prototypes */
-Value clib_call(VM *vm, CFunc *f, const Value *args, int argc, const Node *at);   /* degrees -> radians while running (weathergirl.c) */
+Value clib_call(VM *vm, CFunc *f, const Value *args, int argc, const Node *at);
+Value clib_make(VM *vm, CMaker *m, const Value *args, int argc, const Node *at);   /* rl.Vector2(10, 20) */
+void clib_free(VM *vm);                                        /* layouts and lent memory, at the end */   /* degrees -> radians while running (weathergirl.c) */
 int vm_order(Value a, Value b, bool *ok);   /* <0, 0, >0 like `<` (§6.6); *ok false: they can't be compared */
 void vm_root(VM *vm, Value v);          /* keeps a value alive for Episode X while a builtin calls QUEEN code */
 void vm_unroot(VM *vm, size_t n);                            /* builtins, the main scope, signals; false on failure */

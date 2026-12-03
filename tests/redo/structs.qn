@@ -1,0 +1,24 @@
+// a Redo file: a C library in QUEEN's shape. Structs travel as dictionaries.
+as library use "parts/qrtest.redo" named q
+
+let v = q.Vec2(3, 4)                     # the maker: values fill the fields in order
+say v
+say q.vec2_len2(v)
+say q.vec2_add(v, {x: 0.5, y: 0.25})     # or a dictionary with exactly the fields
+say q.vec2_scale(v, 2)
+say q.vec3_cross(q.Vec3(1, 0, 0), q.Vec3(0, 1, 0))
+say q.color_mix(q.RED, q.Color(0, 0, 0, 255))
+say q.rect_grow(q.Rect(10, 10, 5, 5), 1)
+say q.rect_contains(q.Rect(0, 0, 10, 10), q.Vec2(5, 5)), q.rect_contains(q.Rect(0, 0, 10, 10), q.Vec2(15, 5))
+say q.d2_swap(q.D2(1.5, -2.25))
+say q.mixed_heavier(q.Mixed(7, 1.5), 0.25)
+say q.id_flip(q.id_make(21, 1.25))
+let cam = q.Cam2D(q.Vec2(1, 2), q.Vec2(3, 4), 0, 2)
+say q.cam_zoom(cam, 1.5)                 # bigger than 16 bytes: memory both ways
+say q.texture_fake(640, 480)
+say q.texture_area(q.texture_fake(640, 480))
+let hero = q.Named("Hronos", 1)
+say q.named_name(hero), q.named_up(hero, 2).level
+say q.ORIGIN, q.ANSWER, q.COLD, q.GREETING
+say q.Vec2(1)                            # missing fields are zero
+say q.Cam2D()

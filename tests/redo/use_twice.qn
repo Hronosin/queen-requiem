@@ -1,0 +1,5 @@
+// one .redo, two names: it is read once
+as library use "parts/qrtest.redo" named q
+as library use "parts/qrtest.redo" named again
+say again.vec2_len2(q.Vec2(1, 1))
+say q = again

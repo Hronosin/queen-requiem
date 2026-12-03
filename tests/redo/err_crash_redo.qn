@@ -1,0 +1,2 @@
+as library use "parts/qrtest.redo" named q
+say q.poke(nothing)

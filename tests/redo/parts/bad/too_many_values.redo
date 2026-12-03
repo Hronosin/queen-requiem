@@ -1,0 +1,4 @@
+library "libm.so.6"
+struct V:
+    x, y: float
+const P = V(1, 2, 3)

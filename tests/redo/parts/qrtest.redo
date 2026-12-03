@@ -1,0 +1,62 @@
+// Redo for qrtest: the little library tests/redo calls (parts/qrtest.c)
+library "./libqrtest.so"
+
+struct Vec2:
+    x, y: float
+struct Vec3:
+    x, y, z: float
+struct Color:
+    r, g, b, a: unsigned char
+struct Rect:
+    x, y, w, h: float
+struct D2:
+    a, b: double
+struct Mixed:
+    id: int
+    weight: float
+struct ID:
+    n: long
+    d: double
+struct DI:
+    d: double
+    n: long
+struct Cam2D:
+    offset, target: Vec2
+    rotation, zoom: float
+struct Texture:
+    id: unsigned int
+    width, height, mipmaps, format: int
+struct Named:
+    name: text
+    level: int
+
+const RED = Color(230, 41, 55, 255)
+const ORIGIN = Vec2()
+const ANSWER = 42
+const COLD = -1.5
+const GREETING = "hello"
+
+func vec2_len2(v: Vec2) -> float
+func vec2_add(a: Vec2, b: Vec2) -> Vec2
+func vec2_scale(v: Vec2, k: float) -> Vec2
+func vec3_cross(a: Vec3, b: Vec3) -> Vec3
+func color_mix(a: Color, b: Color) -> Color
+func rect_grow(r: Rect, by: float) -> Rect
+func rect_contains(r: Rect, p: Vec2) -> bool
+func d2_swap(v: D2) -> D2
+func mixed_heavier(m: Mixed, extra: float) -> Mixed
+func id_make(n: long, d: double) -> ID
+func id_flip(v: ID) -> DI
+func cam_zoom(c: Cam2D, by: float) -> Cam2D
+func texture_fake(w: int, h: int) -> Texture
+func texture_area(t: Texture) -> int
+func named_name(n: Named) -> text
+func named_up(n: Named, by: int) -> Named
+func vec2_double(v: Vec2 *)
+func color_invert(c: Color *)
+func sum10(a: long, b: long, c: long, d: long, e: long, f: long, g: long, h: long, i: long, j: long) -> long
+func dsum10(a: double, b: double, c: double, d: double, e: double, f: double, g: double, h: double, i: double, j: double) -> double
+func medley(a: int, b: double, c: Color, r: Rect, d: long, t: Texture, e: float, v: Vec2, f: int, g: int, h: int, w: D2) -> double
+func both(a: bool, b: bool) -> bool
+func biggest() -> uint64_t
+func poke(p: int *) -> int

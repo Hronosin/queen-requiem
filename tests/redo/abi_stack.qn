@@ -1,0 +1,8 @@
+// more values than registers: the rest go to the stack, in order
+as library use "parts/qrtest.redo" named q
+say q.sum10(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+say q.dsum10(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+let t = q.texture_fake(3, 4)
+say q.medley(1, 2, q.Color(3, 4, 5, 6), q.Rect(0, 0, 7, 8), 9, t, 0.5, q.Vec2(0, 0.25), 11, 12, 13, q.D2(0.125, 0.0625))
+say q.both(true, true), q.both(true, false)
+say q.biggest()

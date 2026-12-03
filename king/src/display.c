@@ -172,6 +172,18 @@ static void fmt_rec(VM *vm, StrBuf *out, Value v, bool nested, int depth, const 
         sb_append_char(out, '>');
         return;
     }
+    case O_CSTRUCT: {                                /* <struct Vector2 — C, raylib.redo> */
+        const CMaker *mk = (const CMaker *)v.as.o;
+        const Node *d = vm->cstructs.data[mk->sidx].decl;
+        sb_append_char(out, '<');
+        sb_append_cstr(out, catalog_get("type", "struct", g_display));
+        sb_append_char(out, ' ');
+        sb_append(out, d->s1.s, d->s1.n);
+        sb_append_cstr(out, " — C, ");
+        sb_append_cstr(out, sym_name(vm, mk->lib_sym));
+        sb_append_char(out, '>');
+        return;
+    }
     case O_CFUNC: {                                  /* <func double cos(double x) — C, libm.so.6> */
         const CFunc *f = (const CFunc *)v.as.o;
         const Node *d = f->decl;

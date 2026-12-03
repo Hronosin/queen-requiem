@@ -1,0 +1,7 @@
+as library use "parts/qrtest.redo" named q
+say q
+say q.Vec2
+say q.vec2_add
+say q.medley
+say type(q.Vec2(1, 2)), type(q.Vec2)
+inspect q

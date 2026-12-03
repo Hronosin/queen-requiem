@@ -106,6 +106,7 @@ typedef struct {
     QError err;
     Arena *arena;
     int file;           /* the file being read: its nodes and errors carry this number */
+    bool redo;          /* a .redo file (D-056): -> is a token */
 } FrontCtx;
 
 _Noreturn void raise_error(FrontCtx *ctx, const char *key, int line, int col, int length);
@@ -154,7 +155,7 @@ typedef enum {
     N_SAY, N_INSPECT, N_USE, N_PLAN, N_MOVE, N_RESIGN, N_NEED, N_WHEN, N_TACTIC, N_SWITCH, N_CLASS, N_FIELD,
     N_NUM, N_STR, N_INTERP, N_NAME, N_CONST, N_LIST, N_DICT, N_BIN, N_LOGIC, N_NOT, N_NEG, N_IN, N_IS,
     N_INDEX, N_ATTR, N_CALL, N_ASK, N_SELF, N_SUPER, N_DEG, N_POINTER, N_DEREF,
-    N_CDECL, N_CPARAM, N_KIND_COUNT
+    N_CDECL, N_CPARAM, N_REDO, N_CSTRUCT, N_KIND_COUNT
 } NodeKind;
 
 typedef struct Node Node;
@@ -182,17 +183,24 @@ struct Node {
 NodeList parse_program(FrontCtx *ctx, TokenList *toks);
 
 /* N_USE: cval says which kind (`use files` is USE_PLAIN) */
-enum { USE_PLAIN, USE_FILE, USE_MODULE, USE_LIBRARY };
+enum { USE_PLAIN, USE_FILE, USE_MODULE, USE_LIBRARY };   /* library: flag = a .redo file, no block */
 
 /* C types in the block of `as library use` (D-055). N_USE(library).l1 holds N_CDECL: s1 the function's name,
  * cval its result type, s2 that type as written, l1 the N_CPARAMs (cval type, s1 name or "", s2 as written). */
 enum { CT_VOID, CT_BOOL, CT_CHAR, CT_SCHAR, CT_UCHAR, CT_SHORT, CT_USHORT, CT_INT, CT_UINT, CT_LONG, CT_ULONG,
-       CT_LLONG, CT_ULLONG, CT_FLOAT, CT_DOUBLE, CT_OTHER };   /* CT_OTHER: FILE, struct x… — only behind a * */
+       CT_LLONG, CT_ULLONG, CT_FLOAT, CT_DOUBLE, CT_OTHER,     /* CT_OTHER: FILE, struct x… — only behind a * */
+       CT_STRUCT };                                            /* a struct of a .redo file: its number there */
 #define CT_BASE(t) ((t) & 0xFF)
-#define CT_STARS(t) ((t) >> 8)
+#define CT_STARS(t) (((t) >> 8) & 0xFF)
+#define CT_STRUCT_NO(t) ((t) >> 16)
 #define CT_MAKE(base, stars) ((base) | ((stars) << 8))
-#define C_MAX_INTS 6                    /* whole numbers and pointers: registers rdi…r9 / x0…x5 */
-#define C_MAX_FLOATS 8                  /* fractions: xmm0…7 / v0…7 */
+#define CT_MAKE_STRUCT(no, stars) (CT_STRUCT | ((stars) << 8) | ((no) << 16))
+
+/* A .redo file (D-056): N_REDO, l2 the library files to try (N_STR), l1 the declarations in order —
+ * N_CSTRUCT (s1 name, l1 fields as N_CPARAM), N_CDECL (functions), N_CALL for constants (s1 name, n1 value:
+ * N_NUM — flag: negative —, N_STR, N_CONST, or N_CALL of a struct: s2 its name, cval its number, l1 values). */
+Node *parse_redo(FrontCtx *ctx, TokenList *toks);
+
 
 /* The canonical text form of a program (astdump.py). */
 void dump_program(StrBuf *out, const NodeList *body);

@@ -1178,3 +1178,41 @@ C пишет, x меняется (связь с D-053); прочие указа�
 (D-054), указатели (D-053), библиотеки на C — всё только в KING (прототип остаётся 1.0), всё прячется под
 `QUEEN_LEVEL=1.0`. Спека §15 (новый), §8.19, §14, грамматика; эталонные тесты `tests/clib` (glibc: Linux на
 x86-64/AArch64).
+
+### D-056 — Redo files: C libraries with structs, in QUEEN's shape (1.3) · Файлы Redo: библиотеки C со структурами в форме QUEEN (1.3) (2026-12-03)
+
+**EN.** The Redo of D-047, first layer: a `.redo` file describes a C library once. Three choices by Hronosin:
+structs are **dictionaries plus a maker** (`rl.Vector2(10, 20)` = `{x: 10, y: 20}` — procedural, data apart
+from functions), the file is in **QUEEN's own shape** (`struct Vector2:` / `x, y: float`, `func f(a: int) -> T`,
+`const RED = Color(…)`), not a header excerpt, and it is used with the same `as library use "raylib.redo"`.
+The `library` line comes first and is loaded before anything else: if it's missing, the error stands on that
+line ("it said so up front") — D-047's "falls and stands its ground". The format's words (library, struct,
+const, and Russian ones) are words of the format only: programs keep them as names (1.x stability); `->`
+exists only in .redo files. Decisions made on the way: a maker fills fields in order and zeroes the rest,
+checking each value against its C type; a dictionary must have exactly the struct's fields; structs come back
+as new dictionaries; `Vector2 *` takes `pointer to v` like `int *` (copy in, copy back); constants are values in
+the namespace; a .redo is read once. **The ABI work** — still no libffi: the call shape grew to 8 whole + 8
+fraction registers + 16 stack words, and arguments are laid out per machine — x86-64 eightbyte classes
+(INTEGER/SSE, memory over 16 bytes, hidden result pointer) and AArch64 rules (HFAs in v-registers, ≤16 bytes in
+x-registers, a pointer to a copy above that, x8 for big results); whatever doesn't fit in registers goes to the
+stack in order, so the old "6 + 8" limit is gone (checked when the library is brought in). Tested against a
+little C library built by `make` (`tests/redo/parts/qrtest.c`: every class both ways, stack overflow, a medley
+of everything), on x86-64 (gcc, clang, ASan/UBSan) and on AArch64 under qemu — a new CI job. macOS on ARM is
+left out for now (its stack packing differs).
+**RU.** Redo из D-047, первый слой: файл `.redo` описывает библиотеку C один раз. Три выбора Hronosin: структуры —
+**словари плюс сборщик** (`rl.Vector2(10, 20)` = `{x: 10, y: 20}` — процедурно, данные отдельно от функций), файл —
+в **собственной форме QUEEN** (`struct Vector2:` / `x, y: float`, `func f(a: int) -> T`, `const RED = Color(…)`), а
+не кусок заголовка, и подключается тем же `как библиотеку используй "raylib.redo"`. Строка `library` идёт первой и
+загружается раньше всего: если библиотеки нет, ошибка стоит на этой строке («я же сказал заранее») — то самое
+«падает и качает права» из D-047. Слова формата (library, struct, const и русские) — только слова формата: в
+программах они остаются именами (стабильность 1.x); `->` есть только в файлах .redo. Решения по дороге: сборщик
+заполняет поля по порядку и обнуляет остальные, сверяя каждое значение с типом C; у словаря должны быть ровно поля
+структуры; структуры возвращаются новыми словарями; `Vector2 *` берёт `указатель на в`, как `int *` (копия туда,
+копия обратно); константы — значения среди имён; .redo читается один раз. **Работа с ABI** — по-прежнему без libffi:
+форма вызова выросла до 8 целых + 8 дробных регистров + 16 слов стека, и аргументы раскладываются по правилам
+машины — классы восьмибайтов x86-64 (INTEGER/SSE, память больше 16 байт, скрытый указатель на результат) и правила
+AArch64 (HFA в v-регистрах, ≤16 байт в x-регистрах, указатель на копию — больше, x8 для больших результатов); что не
+влезло в регистры — на стек по порядку, так что старого предела «6 + 8» больше нет (проверяется при подключении).
+Проверено на маленькой библиотеке C, которую собирает `make` (`tests/redo/parts/qrtest.c`: каждый класс в обе
+стороны, переполнение на стек, смесь всего сразу), на x86-64 (gcc, clang, ASan/UBSan) и на AArch64 под qemu — новая
+задача в CI. macOS на ARM пока не поддерживается (там иначе упаковывается стек).

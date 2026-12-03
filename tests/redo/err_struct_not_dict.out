@@ -1,0 +1,9 @@
+💀 Error — err_struct_not_dict.qn, line 2
+  2 │ say q.vec2_len2([1, 2])
+                     ^
+  Value 1 of vec2_len2 (Vec2 v) is a struct: it must be a dictionary with its fields, not list.
+  💡 Make it with the struct's maker (Vector2(10, 20)) or as a dictionary ({x: 10, y: 20}).
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     q = <library parts/qrtest.redo>
+[exit 1]

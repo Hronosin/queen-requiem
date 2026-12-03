@@ -19,9 +19,16 @@ RELEASE  = -O2 -DNDEBUG
 VMOONH   = src/vm.h
 BUILD    = build
 
-.PHONY: release test clean
+.PHONY: release test clean testlib
 
 release: $(BUILD)/release/queen
+
+# the C library tests/redo calls (D-056): built here, never shipped
+TESTLIB = ../tests/redo/parts/libqrtest.so
+testlib: $(TESTLIB)
+
+$(TESTLIB): ../tests/redo/parts/qrtest.c
+	$(CC) -std=c11 -O2 -shared -fPIC -o $@ $<
 
 $(BUILD)/release/queen: $(SRC) $(HDR) $(FRONT) $(FRONTH) $(VMOON) $(VMOONH) $(BUILD)/lang_embed.c | $(BUILD)
 	mkdir -p $(BUILD)/release
@@ -33,7 +40,7 @@ $(BUILD)/embed: tools/embed.c | $(BUILD)
 $(BUILD)/lang_embed.c: $(BUILD)/embed $(LANGS)
 	$(BUILD)/embed $@ $(LANGS)
 
-test: $(BUILD)/test_base $(BUILD)/bigcalc $(BUILD)/closematch $(BUILD)/king
+test: $(BUILD)/test_base $(BUILD)/bigcalc $(BUILD)/closematch $(BUILD)/king $(TESTLIB)
 	$(BUILD)/test_base
 	cd .. && $(abspath $(BUILD)/king) test tests
 	$(PYTHON) tests/diff_difflib.py $(BUILD)/closematch 20000 2026

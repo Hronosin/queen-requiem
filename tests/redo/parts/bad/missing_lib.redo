@@ -1,0 +1,3 @@
+// this Redo file was written for a library that is not here
+library "libqueen-surely-missing.so.9", "./libmissing.so"
+func f() -> int
