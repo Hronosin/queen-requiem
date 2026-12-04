@@ -2,6 +2,7 @@
 # Format:  canonical = word | another word
 # The left side is what the KING engine understands.
 # The right side is what you are allowed to type.
+# "[1.2] …" before a line: that word came in 1.2 — QUEEN_LEVEL=1.0 does not know it (D-060).
 
 # --- keywords ---
 let = let
@@ -27,11 +28,11 @@ times = times
 inspect = inspect
 use = use
 # bringing things in (1.2, D-054):  as KIND use "NAME" [named X] [version "V"] (D-059)
-use_file = as file use
-use_module = as module use
-use_library = as library use
-named = named
-version = version
+[1.2] use_file = as file use
+[1.2] use_module = as module use
+[1.2] use_library = as library use
+[1.2] named = named
+[1.3] version = version
 
 # --- plans (chess-style tactics) ---
 plan = plan
@@ -51,7 +52,7 @@ self = self
 super = super
 is = is
 # pointers (1.2, D-050)
-pointer = pointer to
+[1.2] pointer = pointer to
 
 # --- Weathergirl (built-in functions) ---
 length = length | len

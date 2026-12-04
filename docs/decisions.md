@@ -1356,3 +1356,28 @@ Homebrew), — это `libraylib.so.450`, имя 4.5, так что этот ф�
 `окно.ширина_текста("")` — 0 везде. В CI задача window теперь гоняет raylib 5.5 и 5.0. Проверено на x86-64 (gcc,
 clang, ASan/UBSan, Episode X на каждой команде) и AArch64 под qemu; raylib 5.0 и 5.5 — руками и в CI. Дальше:
 загрузчик GL и проверка драйвера (`апи`).
+
+### D-060 — `нет` is `false`; map lines carry their version (1.3) · `нет` — это `ложь`; строки карт знают свою версию (1.3) (2026-12-04)
+
+**EN.** Writing the parkour example, the first thing typed was `нет` — and QUEEN didn't know it, while English had
+`yes`/`no` since 1.0 and Russian only `да` without its pair. Hronosin: all for such conveniences. So `нет` is a
+second spelling of `false`; `ложь` stays the one shown. A new spelling reserves a word, which 1.x promises not to do
+to 1.0 programs — `named` and `version` dodged that by being contextual, a value word can't. Two parts, then:
+(1) **map lines carry their version**: `[1.3] false = нет`. `QUEEN_LEVEL=1.0` skips bracketed lines, the frozen
+prototype skips them too, so the 1.0 language and the differential tests stay exactly as they were. The words of
+1.2 and 1.3 (`pointer`, the `as … use` kinds, `named`, `version`) moved to this mark, replacing the list that was
+hard-coded in `queen` — which words are newer now lives in one place, the maps. (2) **The honest error** for the
+rare 1.0 program that used such a word as a name: not "a keyword can't be a value" (it *is* a value) but
+`value_not_name` — "«нет» is already a value (ложь), so it can't be a name; pick another, e.g. «нет_»". The parkour
+example now says `нет`.
+**RU.** Когда писался пример с паркуром, первым набралось `нет` — и QUEEN его не знал, хотя в английском `yes`/`no`
+есть с 1.0, а в русском было только `да` без пары. Hronosin: только за такие удобства. Так что `нет` — второе
+написание `false`; показывается по-прежнему `ложь`. Новое написание резервирует слово, а 1.x обещает не делать так с
+программами 1.0 — `под именем` и `версии` обошли это, будучи контекстными, слово-значение так не может. Поэтому две
+части: (1) **строки карт знают свою версию**: `[1.3] false = нет`. `QUEEN_LEVEL=1.0` пропускает строки со скобками,
+замороженный прототип тоже, так что язык 1.0 и сравнительные тесты остались ровно какими были. Слова 1.2 и 1.3
+(`pointer`, виды `как … используй`, `под именем`, `версии`) переехали на эту метку вместо списка, зашитого в `queen`, —
+какие слова новее, теперь хранится в одном месте, в картах. (2) **Честная ошибка** для редкой программы 1.0, где такое
+слово было именем: не «служебное слово нельзя использовать как значение» (оно и *есть* значение), а `value_not_name` —
+«„нет“ — это уже значение (ложь), поэтому именем оно быть не может; придумай другое, например „нет_“». Пример с
+паркуром теперь говорит `нет`.

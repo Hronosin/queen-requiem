@@ -198,6 +198,12 @@ canonical = word | another word | ...
 name; the right side lists the accepted spellings. Map files are the **normative source** of the
 accepted spellings; the tables in §4.4 are informative copies.
 
+A line may start with a version in brackets — `[1.3] false = нет` — when its spellings came after 1.0
+(D-060); `QUEEN_LEVEL=1.0` (the language of 1.0, for comparing with the prototype) skips such lines. A
+canonical word may have several lines; the first spelling of its first line is the one a program shows
+(`ложь`, not `нет`). New spellings of value words (`true`, `false`, `nothing`) are names no more: a 1.0
+program using one as a name gets `value_not_name` from 1.3 on.
+
 ### §4.3 Mixing
 
 All maps are active at the same time. A program may mix languages freely, even inside one line.
@@ -219,7 +225,7 @@ not reserved on their own: `each` and `каждого` are ordinary names.
 | `and` | `and` | `и` |
 | `or` | `or` | `или` |
 | `true` | `true`, `yes` | `правда`, `да` |
-| `false` | `false`, `no` | `ложь` |
+| `false` | `false`, `no` | `ложь`, `нет` (since 1.3) |
 | `nothing` | `nothing` | `ничего` |
 | `func` | `func` | `функция` |
 | `return` | `return` | `верни` |

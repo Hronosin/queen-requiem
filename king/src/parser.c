@@ -119,7 +119,18 @@ static void list_push(Parser *p, NodeList *l, Node *n) { l->present = true; AVEC
 static Token *expect_name(Parser *p, const char *key, const char *pname, Str pvalue)
 {
     Token *t = peek(p, 0);
-    if (t->kind == T_KW) { param(p, "word", t->raw); fail(p, "kw_not_value", t); }
+    if (t->kind == T_KW) {
+        param(p, "word", t->raw);
+        const char *const VALUES[] = {"true", "false", "nothing"};
+        for (int i = 0; i < 3 && !g_level_1_0; i++)      /* да, нет, ничего are values already (D-060) */
+            if (str_eq(t->value, VALUES[i])) {
+                const char *shown = maps_word_for(VALUES[i], g_display);
+                param(p, "shown", (Str){shown, strlen(shown)});
+                bool same = t->raw.n == strlen(shown) && !memcmp(t->raw.s, shown, t->raw.n);
+                fail(p, same ? "value_not_name_same" : "value_not_name", t);
+            }
+        fail(p, "kw_not_value", t);
+    }
     if (t->kind != T_NAME) { if (pname) param(p, pname, pvalue); fail(p, key, t); }
     return next(p);
 }

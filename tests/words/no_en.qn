@@ -1,0 +1,3 @@
+// the same in English has been there since 1.0: yes / no
+let door_open = no
+say door_open, not no, yes and no

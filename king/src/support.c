@@ -157,14 +157,6 @@ static const char *const KEYWORDS[] = {
 };
 
 /* keywords that came after 1.0: QUEEN_LEVEL=1.0 doesn't know them (the prototype's language) */
-static bool newer_than_1_0(const char *w)
-{
-    static const char *const NEWER[] = {"pointer", "use_file", "use_module", "use_library", "named",
-                                         "version"};
-    for (size_t i = 0; i < sizeof NEWER / sizeof NEWER[0]; i++) if (!strcmp(NEWER[i], w)) return true;
-    return false;
-}
-
 typedef struct {
     char **canon;            /* canonical words */
     int ncanon;
@@ -222,15 +214,17 @@ static bool load_map(const char *dir, int lang)
         const char *hash = memchr(line, '#', n);
         if (hash) n = (size_t)(hash - line);
         strip(&line, &n);
+        if (n && line[0] == '[') {               /* "[1.2] pointer = …": a word newer than 1.0 (D-060) */
+            const char *close = memchr(line, ']', n);
+            if (!close || g_level_1_0) continue; /* QUEEN_LEVEL=1.0 speaks only the language of 1.0 */
+            n -= (size_t)(close + 1 - line);
+            line = close + 1;
+            strip(&line, &n);
+        }
         const char *eq = memchr(line, '=', n);
         if (!n || !eq) continue;
         MapEntry e = {0};
         e.ncanon = split_words(line, (size_t)(eq - line), &e.canon);
-        if (g_level_1_0 && e.ncanon == 1 && newer_than_1_0(e.canon[0])) {          /* a 1.2 keyword */
-            free(e.canon[0]);
-            free(e.canon);
-            continue;
-        }
         const char *right = eq + 1;
         size_t rn = n - (size_t)(right - line);
         size_t i = 0;

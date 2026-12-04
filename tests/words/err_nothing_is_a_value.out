@@ -1,0 +1,6 @@
+💀 Error — err_nothing_is_a_value.qn, line 1
+  1 │ let nothing = 1
+          ^^^^^^^
+  'nothing' is already a value, so it can't be a name.
+  💡 Pick another name, e.g. 'nothing_'.
+[exit 1]

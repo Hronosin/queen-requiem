@@ -24,7 +24,7 @@ def _load(code):
     with open(path, encoding="utf-8") as f:
         for raw in f:
             line = raw.split("#", 1)[0].strip()
-            if not line or "=" not in line:
+            if not line or "=" not in line or line.startswith("["):   # "[1.2] …": newer than 1.0 (D-060)
                 continue
             left, right = line.split("=", 1)
             canon = tuple(left.split())
