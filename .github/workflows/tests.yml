@@ -73,7 +73,7 @@ jobs:
       - name: raylib ${{ matrix.raylib }}
         run: |
           git clone -q --depth 1 --branch ${{ matrix.raylib }} https://github.com/raysan5/raylib.git /tmp/raylib
-          cmake -S /tmp/raylib -B /tmp/raylib/build -DBUILD_SHARED_LIBS=ON -DBUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake -S /tmp/raylib -B /tmp/raylib/build -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_SHARED_LIBS=ON -DBUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/raylib/build -j4
           sudo cmake --install /tmp/raylib/build
           sudo ldconfig
