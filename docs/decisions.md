@@ -1441,3 +1441,75 @@ path to it; pointing at the program's own line is a polish item for the standard
 «есть». (3) Имя, которого нет в библиотеке из Redo, теперь получает подсказку про файл .redo, а не про блок C
 (`library_no_name_redo`). Пока нет: ошибки внутри `окна` показывают строку `window.qn` с путём до неё; показывать
 строку самой программы — пункт причёсывания стандартной библиотеки.
+
+### D-063 — PLAN: Hero, Execution Clap, Snow Drive — zones for QUEEN code · ПЛАН: Hero, Execution Clap, Snow Drive — зоны для кода на QUEEN (2026-12-04)
+
+*Status: a plan, agreed in outline; Hronosin reviews it before any code. Target: after 1.3 and the standard-library
+polish, before GL.* · *Статус: план, согласован в общих чертах; Hronosin проверяет его до кода. Когда: после 1.3 и
+причёсывания стандартной библиотеки, до GL.*
+
+**EN.** Hronosin's idea: you don't want to trust someone else's QUEEN code, so the VM is split into zones, and a zone
+can be killed without killing the VM. The names are his, after songs and their lyrics: **Hero** (Mili — the first
+Project Moon reference) — the zones; **Execution Clap** (Trap Chick) — forced death of a zone's code inside the VM;
+**Snow Drive** (Omoi) — the marks that tell Execution Clap what belongs to which zone. Every file that carries
+logic is a program — the Unix way.
+- **Scope.** QUEEN code only. C libraries are at your own risk: C in the same process sees all its memory, and no
+  VM can wall it in (that would take a separate process — not planned). So a zone may not `as library use` by
+  default; allowing it is an explicit "yes", and the zone then says plainly it has no protection. `window` is a
+  permission of its own: QUEEN on top of raylib, a narrow, checked API — still a conscious "yes".
+- **Hero — a zone is like a C++ namespace:** a block with a beginning and an end, opened anywhere, as often as
+  needed; reopening continues the same zone. Names inside are reached as `zone.name`. Nothing new is needed to
+  bring code in: whatever is brought in inside the block lives in the zone.
+  ```
+  зона "чужое" (время: 2 секунды):
+      как файл используй "мод.qn" под именем мод
+  скажи чужое.мод.что_то()
+  ```
+- **Snow Drive — a mark on every object, like ZGC's colored pointers.** The VM sets it itself on every function,
+  list, dictionary, made in controlled code; in uncontrolled code (manual memory, D-017 — not there yet) you set
+  it yourself, on memory. In KING the mark is a field in the object header, not bits of the pointer: values are
+  already tagged, pointer bits buy nothing and sanitizers dislike them — same idea as ZGC. The marks give
+  Execution Clap its view of the zone. Two things follow from them:
+  1. **A write barrier, as in ZGC:** zone code may read what it is given and may not change objects with another
+     zone's mark — the program's dictionaries, lists, variables. So nothing needs copying at the border; the mark
+     says whose it is. Pointers (D-053) stay inside their zone.
+  2. **Execution by marks:** the stack unwinds to where the zone was entered; the zone is marked dead; calling its
+     functions afterwards is an honest error: "чужое.помощник: the zone «чужое» was executed (over 2 seconds on
+     line 14, мод.qn)". The program goes on.
+- **Execution Clap's triggers:** time, steps, memory — checked where the VM already stops at every statement (where
+  Episode X lives). Useful even without distrust: a beginner's endless loop becomes "killed: ran 10 seconds on
+  line 7".
+- **Open points, with the proposed answers:** limits are written on the first opening (`зона "…" (время: 2
+  секунды):`) and reopenings inherit them; zone code may read data passed in and may not change it.
+- **Order:** (1) the `зона` block, reopening, `zone.name`, marks on objects; (2) Execution Clap — time and steps,
+  killing a zone, dead functions; (3) the write barrier; (4) permissions — files, `window`, C (explicit, and
+  honest about it).
+
+**RU.** Идея Hronosin: не хочешь доверять чужому коду на QUEEN — VM делится на зоны, и зону можно убить, не убивая VM.
+Имена его, по песням и их текстам: **Hero** (Mili — первая отсылка к Project Moon) — зоны; **Execution Clap** (Trap
+Chick) — принудительная смерть кода зоны внутри VM; **Snow Drive** (Omoi) — метки, которые говорят Execution Clap,
+что какой зоне принадлежит. Каждый файл, который несёт логику, — программа, по-юниксовски.
+- **Границы.** Только код на QUEEN. C-библиотеки — на свой страх и риск: C в том же процессе видит всю его память, и
+  никакая VM его не запрёт (для этого нужен отдельный процесс — не в планах). Поэтому зоне по умолчанию нельзя `как
+  библиотеку используй`; разрешить — явное «да», и тогда зона прямо говорит, что защиты у неё нет. `окно` — отдельное
+  разрешение: QUEEN поверх raylib, узкий проверенный API — но всё равно осознанное «да».
+- **Hero — зона как пространство имён C++:** блок с началом и концом, открывается где угодно и сколько угодно раз;
+  переоткрытие продолжает ту же зону. Имена внутри — через `зона.имя`. Для подключения ничего нового не нужно: что
+  подключено внутри блока, то живёт в зоне.
+- **Snow Drive — метка на каждом объекте, как цветные указатели в ZGC.** VM ставит её сама на каждую функцию, список,
+  словарь, созданные в контролируемом коде; в неконтролируемом (ручная память, D-017 — её пока нет) ставишь сам, на
+  память. В KING метка — поле в заголовке объекта, а не биты указателя: значения и так помечены, биты указателя ничего
+  не дают, а санитайзеры их не любят, — смысл тот же, что в ZGC. Метки дают Execution Clap видимость зоны. Из них
+  следуют две вещи:
+  1. **Барьер записи, как в ZGC:** код зоны может читать то, что ему дали, и не может менять объекты с меткой чужой
+     зоны — словари, списки, переменные программы. Так что на границе ничего не копируется: метка говорит, чьё это.
+     Указатели (D-053) остаются внутри своей зоны.
+  2. **Казнь по меткам:** стек разматывается до входа в зону; зона помечается мёртвой; вызов её функций потом — честная
+     ошибка: «чужое.помощник: зону „чужое“ казнили (больше 2 секунд на строке 14, мод.qn)». Программа живёт дальше.
+- **Что запускает Execution Clap:** время, шаги, память — проверяются там, где VM и так останавливается на каждой
+  команде (где живёт Episode X). Полезно и без недоверия: вечный цикл новичка превращается в «убил: крутилась 10
+  секунд на строке 7».
+- **Открытые вопросы, с предложенными ответами:** лимиты пишутся при первом открытии (`зона "…" (время: 2 секунды):`),
+  переоткрытия их наследуют; код зоны может читать переданные данные и не может их менять.
+- **Порядок:** (1) блок `зона`, переоткрытие, `зона.имя`, метки на объектах; (2) Execution Clap — время и шаги, казнь
+  зоны, мёртвые функции; (3) барьер записи; (4) права — файлы, `окно`, C (явно и честно).

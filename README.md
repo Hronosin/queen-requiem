@@ -294,3 +294,4 @@ Show the same program in another language:
 10. ~~Several files (`as file use`), pointers, C libraries (`as library use`)~~ 👑 **v1.2** · manual memory with a watching allocator (D-017)
 11. QRDK — the Queen Requiem Development Kit (D-037), with `.qro` build orders
 12. BRAIN — JIT. Someday. The Queen is patient.
+13. Hero, Execution Clap, Snow Drive — zones for code you don't trust, killed inside the VM without killing it (plan, D-063)
