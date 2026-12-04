@@ -1,6 +1,6 @@
 # Queen Requiem — Language Specification
 
-**Version:** 1.2 — 👑 (implementation: `queen` 1.2.0, KING v1) · Decisions log: [decisions.md](decisions.md)
+**Version:** 1.3 — 👑 (implementation: `queen` 1.3.0, KING v1) · Decisions log: [decisions.md](decisions.md)
 **Languages:** [English](spec.en.md) · [Русский](spec.ru.md)
 
 > This document has two equal editions, English and Russian. Section numbers (§) are identical

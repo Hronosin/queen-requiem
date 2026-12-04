@@ -1,0 +1,91 @@
+# 👑 Queen Requiem — releases · выпуски
+
+**Languages:** English below · [Русский](#queen-requiem-13--русский)
+
+## Queen Requiem 1.3 — English
+
+*KING v1, `queen` 1.3.0. Every 1.0 and 1.2 program keeps working — with one exception, below.*
+
+**Libraries in QUEEN's shape**
+- **Redo files** (`.redo`): a C library described once — structs as dictionaries with a maker, constants,
+  functions — in QUEEN's own format: `as library use "raylib.redo" named rl` (§15.1, D-056).
+- **Lists become C arrays** where a pointer says what it points at (`float *`, `const Vec2 *`, `T[]`), and are
+  copied back if C may change them (D-058).
+- **Version trees**: a Redo file lists a library's versions as a tree (`after`) and marks what is in which
+  (`since`, `gone`); a program asks for one — `as library use "raylib" version "5.5"` — and sees exactly that
+  version, or hears why not: "came in 5.5", "gone since 5.5", "this machine has 5.0" (D-059).
+- What may stand in `as WHAT use` is one table now, ready for new kinds.
+
+**Libraries that come with QUEEN** (§15.2, D-057, D-062)
+- `raylib`: a part of raylib 4.5 / 5.0 / 5.5 under its own names.
+- `window` / `окно`: a friendly layer on it, every name in English and Russian — a window, drawing, text with
+  Cyrillic, keys and mouse, collisions, and **sound**: `sound`, `music`, `play`, `stop`, `volume`, and
+  `tone("ля4", 0.2)` — a note made right in the program, no file. Files are found from the program's folder; no
+  sound card means quiet, not broken.
+- Two games in `examples/`: Starfall (`13_звездопад.qn`) and Parkour (`14_паркур.qn`) — a one-level platformer
+  with wall jumps, a lift, checkpoints and sounds made of notes; it plays the same at 30 and 240 Hz.
+
+**The language**
+- `нет` is `false`, in a pair with `да` (D-060). Words of the maps carry the version they came in (`[1.3] …`):
+  `QUEEN_LEVEL=1.0` still speaks exactly 1.0.
+- **Word forms** (D-061): a phrase with a word in another form — `как библиотекой используй`, `для каждой звезды` —
+  is no longer a puzzling error: QUEEN says which form goes there. Forms allow nothing new and reserve nothing.
+- `files.full_path` / `полный_путь`: where a path really leads.
+
+**Honest errors, more of them** — a missing library names only this system's files and the command to get them;
+a name missing from a Redo library points at the .redo file; `value_not_name` when a value word is used as a name.
+
+**One incompatibility:** `нет` is a value now, so a program that used `нет` as a name gets `value_not_name` —
+"«нет» is already a value (ложь)" — and needs another name.
+
+**Under the hood:** 348 golden tests, the same programs compared against the 1.0 prototype (thousands of them,
+broken on purpose too), x86-64 (gcc, clang, ASan/UBSan, the garbage collector at every statement), AArch64 under
+qemu, a real window and sound under Xvfb with raylib 5.5 and 5.0. Decisions D-056 … D-063.
+
+**Next:** polishing the standard library and the language; then Hero, Execution Clap and Snow Drive — zones for
+code you don't trust (D-063, a plan); then OpenGL.
+
+---
+
+## Queen Requiem 1.3 — русский
+
+*KING v1, `queen` 1.3.0. Все программы 1.0 и 1.2 продолжают работать — с одним исключением, ниже.*
+
+**Библиотеки в форме QUEEN**
+- **Файлы Redo** (`.redo`): библиотека на C, описанная один раз — структуры как словари со сборщиком, константы,
+  функции — в собственном формате QUEEN: `как библиотеку используй "raylib.redo" под именем rl` (§15.1, D-056).
+- **Списки становятся массивами C** там, где указатель говорит, на что указывает (`float *`, `const Vec2 *`,
+  `T[]`), и копируются обратно, если C может их поменять (D-058).
+- **Деревья версий**: файл Redo перечисляет версии библиотеки деревом (`after`) и отмечает, что в какой есть
+  (`since`, `gone`); программа просит одну — `как библиотеку используй "raylib" версии "5.5"` — и видит ровно эту
+  версию или слышит, почему нет: «появилась в 5.5», «убрали в 5.5», «на этой машине стоит 5.0» (D-059).
+- Что может стоять в `как ЧТО используй` — теперь одна таблица, готовая к новым видам.
+
+**Библиотеки, которые приходят с QUEEN** (§15.2, D-057, D-062)
+- `raylib`: часть raylib 4.5 / 5.0 / 5.5 под её собственными именами.
+- `окно` / `window`: дружелюбный слой над ней, каждое имя по-русски и по-английски — окно, рисование, текст с
+  кириллицей, клавиши и мышь, столкновения и **звук**: `звук`, `музыка`, `играй`, `стоп`, `громкость` и
+  `тон("ля4", 0.2)` — нота, сделанная прямо в программе, без файла. Файлы ищутся от папки программы; нет звуковой
+  карты — значит тихо, а не сломано.
+- Две игры в `examples/`: Звездопад (`13_звездопад.qn`) и Паркур (`14_паркур.qn`) — платформер на один уровень с
+  прыжками от стен, лифтом, флажками и звуками из нот; на 30 и 240 Гц играется одинаково.
+
+**Язык**
+- `нет` — это `ложь`, в пару к `да` (D-060). Слова карт помнят версию, в которой появились (`[1.3] …`):
+  `QUEEN_LEVEL=1.0` по-прежнему говорит ровно на 1.0.
+- **Формы слов** (D-061): фраза со словом в другой форме — `как библиотекой используй`, `для каждой звезды` — больше
+  не загадочная ошибка: QUEEN говорит, какая форма тут нужна. Формы ничего не разрешают и ничего не резервируют.
+- `файлы.полный_путь` / `full_path`: куда путь ведёт на самом деле.
+
+**Честных ошибок больше** — нет библиотеки — называются только файлы этой системы и команда, чтобы их поставить; имени
+нет в библиотеке из Redo — подсказка про файл .redo; `value_not_name`, когда слово-значение пытаются сделать именем.
+
+**Одна несовместимость:** `нет` теперь значение, так что программа, где `нет` было именем, получит `value_not_name` —
+«„нет“ — это уже значение (ложь)» — и ей нужно другое имя.
+
+**Под капотом:** 348 эталонных тестов, сравнение тех же программ с прототипом 1.0 (тысячи, в том числе нарочно
+сломанных), x86-64 (gcc, clang, ASan/UBSan, сборщик мусора на каждой команде), AArch64 под qemu, настоящее окно и звук
+под Xvfb с raylib 5.5 и 5.0. Решения D-056 … D-063.
+
+**Дальше:** причёсывание стандартной библиотеки и языка; потом Hero, Execution Clap и Snow Drive — зоны для кода,
+которому не доверяешь (D-063, план); потом OpenGL.
