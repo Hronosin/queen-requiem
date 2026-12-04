@@ -2,6 +2,6 @@ start
 💀 Error — parts/bad/missing_lib.redo, line 2
   2 │ library "libqueen-surely-missing.so.9", "./libmissing.so"
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  parts/bad/missing_lib.redo needs the library libqueen-surely-missing.so.9, ./libmissing.so, and it can't be loaded. libqueen-surely-missing.so.9: cannot open shared object file: No such file or directory
-  💡 It said so before anything ran — this is the library it was written for. Install it, or put a copy next to the .redo file and name it with a path ("./libraylib.so").
+  parts/bad/missing_lib.redo was written for a library that isn't on this machine: libqueen-surely-missing.so.9, ./libmissing.so. libqueen-surely-missing.so.9: cannot open shared object file: No such file or directory
+  💡 It said so up front, before anything ran. Install it with your system's package manager (Fedora: sudo dnf install …), or put a copy next to the .redo file and name it with a path ("./libraylib.so").
 [exit 1]

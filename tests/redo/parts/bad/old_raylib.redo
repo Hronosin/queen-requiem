@@ -1,0 +1,2 @@
+library "libraylib.so.550", "libraylib.so.500", "libraylib.550.dylib", "libraylib.dylib"
+func f() -> int

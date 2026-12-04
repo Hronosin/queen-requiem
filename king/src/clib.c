@@ -868,6 +868,33 @@ static Str default_name(Str w)
     return st;
 }
 
+/* which library files are for this system: .so here, .dylib on macOS, .dll on Windows; a name with none
+ * of these is for every system */
+#if defined(__APPLE__)
+#define THIS_SYSTEM "macOS"
+static const char *const OUR_EXT = ".dylib";
+#elif defined(_WIN32)
+#define THIS_SYSTEM "Windows"
+static const char *const OUR_EXT = ".dll";
+#else
+#define THIS_SYSTEM "Linux/BSD"
+static const char *const OUR_EXT = ".so";
+#endif
+
+static bool has_ext(Str name, const char *ext)
+{
+    size_t n = strlen(ext);
+    for (size_t i = 0; i + n <= name.n; i++)          /* libm.so.6 has .so inside, not at the end */
+        if (!memcmp(name.s + i, ext, n) && (i + n == name.n || name.s[i + n] == '.')) return true;
+    return false;
+}
+
+static bool for_this_system(Str name)
+{
+    if (has_ext(name, OUR_EXT)) return true;
+    return !has_ext(name, ".so") && !has_ext(name, ".dylib") && !has_ext(name, ".dll");
+}
+
 /* libraries that live next to the system: they are found by name, never by a path (D-037's reminder) */
 static bool system_library(const char *base)
 {
@@ -1020,31 +1047,35 @@ static void use_redo(VM *vm, const Node *at, int bind, const char *package)
     const char *shown = vm->files.data[idx].name;
     int lib_sym = sym_intern(vm, shown, strlen(shown));
 
-    /* the library it said it needs — before anything runs, and it stands its ground (D-047) */
+    /* the library it said it needs — before anything runs, and it stands its ground (D-047).
+     * Only this system's files are tried and named: a Linux user hears nothing about .dylib. */
     void *h = NULL;
     const char *why = NULL;
     Str lib = {"", 0};
-    for (size_t i = 0; i < redo->l2.len && !h; i++) {
+    StrBuf names;
+    sb_init(&names);
+    size_t ours = 0;
+    for (size_t i = 0; i < redo->l2.len; i++) {
+        if (!for_this_system(redo->l2.data[i]->s1)) continue;
+        if (ours++) sb_append_cstr(&names, ", ");
+        sb_append(&names, redo->l2.data[i]->s1.s, redo->l2.data[i]->s1.n);
+        if (h) continue;
         bool exists;
         const char *w;
         h = open_library(vm, redo->l2.data[i]->s1, vm_file_dir(vm, idx), redo->l2.data[i], &exists, &w);
-        if (w) why = w;
+        if (w && !why) why = w;                       /* the first refusal says the most */
         if (h) lib = redo->l2.data[i]->s1;            /* the one that loaded: errors name it */
     }
     if (!h) {
-        StrBuf names;
-        sb_init(&names);
-        for (size_t i = 0; i < redo->l2.len; i++) {
-            if (i) sb_append_cstr(&names, ", ");
-            sb_append(&names, redo->l2.data[i]->s1.s, redo->l2.data[i]->s1.n);
-        }
-        rt_begin(vm, "redo_library_missing", redo->l2.data[0]);
+        rt_begin(vm, ours ? "redo_library_missing" : "redo_no_library_here", redo->l2.data[0]);
         rt_param_cstr(vm, "redo", shown);
-        rt_param(vm, "names", names.data, names.len);
+        rt_param(vm, "names", names.data ? names.data : "", names.len);
         rt_param_cstr(vm, "why", why ? why : "");
+        rt_param_cstr(vm, "system", THIS_SYSTEM);
         sb_free(&names);
         rt_throw(vm);
     }
+    sb_free(&names);
 
     /* its structs: laid out as this machine's C lays them out */
     int sbase = (int)vm->cstructs.len;

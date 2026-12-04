@@ -1,0 +1,2 @@
+library "libsomething.dylib", "something.dll"
+func f() -> int
