@@ -1,0 +1,23 @@
+// lists go into C as arrays; what C writes into a non-const one comes back into the list
+as library use "parts/qrtest.redo" named q
+
+say q.sum_floats([1, 2.5, 3], 3)                 # const float *: C only reads
+let xs = [1, 2, 3]
+q.double_ints(xs, length(xs))                    # int[]: C writes, the list changes
+say xs
+
+let pts = [q.Vec2(0, 0), q.Vec2(4, 0), {x: 4, y: 4}, q.Vec2(0, 4)]
+say q.centroid(pts, length(pts))                 # an array of structs
+q.shift_points(pts, length(pts), q.Vec2(1, -1))
+say pts[0], pts[2]
+
+let words = ["queen", "requiem", "кенария"]
+say q.count_words(words)                         # one zero after the last item: NULL-terminated arrays work
+say q.total_length(words, length(words))         # bytes of UTF-8
+
+let squares = [0, 0, 0, 0, 0]
+q.fill_squares(squares, length(squares))         # an out-array: whatever was there goes in, C fills it
+say squares
+say q.dot([1, 2, 3], [4, 5, 6], 3)
+say q.sum_floats([], 0)
+say q.sum_floats(nothing, 0)                     # nothing is NULL, as always

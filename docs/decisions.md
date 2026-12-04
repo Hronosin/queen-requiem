@@ -1259,3 +1259,44 @@ raylib (окно, рисование, текст и шрифты, ввод, ст
 исходников под Xvfb: тест каждого имени (ещё и на сборке с ASan и с Episode X на каждой команде) в новой задаче CI и
 `examples/13_звездопад.qn` — целая маленькая игра, её снимок в README. `queen check` научился файлам `.redo`, а
 `make test` проверяет оба встроенных файла.
+
+### D-058 — Lists as C arrays; `as WHAT use` is open-ended (1.3) · Списки как массивы C; `как ЧТО используй` открыт (1.3) (2026-12-04)
+
+**EN.** First step toward OpenGL (vertices, matrices, shader sources are arrays). A pointer that says what it
+points at takes a QUEEN list: C gets an array of the items, each converted to the pointed type, plus one zeroed
+item (so NULL-terminated arrays like `const char *const *` work); if the pointer isn't `const`, what C wrote
+comes back into the list's items after the call — the same "C writes, the variable changes" as `pointer to x`
+(D-055). Errors name the item (`const float *xs, item 2`, nested fields too). `void *` can't take a list —
+nothing says what's inside — and the hint points at Redo, which may be more exact than C: `data: float[]`.
+For that, C types now remember whether what the last `*` points at is `const`, and parameters may be written
+`T[]` in .redo files (and `T a[]` in blocks, as before, now with const kept). The list's length is C's to
+respect: QUEEN can't know how far C writes. Tested on x86-64 (gcc, clang, ASan/UBSan, Episode X at every
+statement) and AArch64 under qemu. — Also recorded from the same talk (Hronosin): `as WHAT use` is meant to be
+open — not three phrases but a slot for any kind of dependency, each telling the compiler what to do with it:
+file, module, library, and next **api** (OpenGL/Vulkan/OpenAL: a specification with a version tree, a loader
+and a driver to ask), later **abi** and **standard** (`as standard use "weathergirl" version "1.1"`, a cousin of
+`QUEEN_LEVEL`); `version "…"` becomes a common part of the form; kinds will live in a table in the language
+maps (both languages) with one handler each. And Hronosin's idea for versions: one .redo per library with a
+**version tree** — each function says where it appears and where it's gone (`since 1.0, gone in core`), the
+program names its node (`"3.3 core"`), Redo walks the tree and gives exactly what's there; errors say "appeared
+in 4.3". Planned order: arrays (this) → kinds table + version tree (tried on raylib 5.0/5.5) → GL loader and the
+driver check → a .redo generated from Khronos's gl.xml → the first triangle.
+**RU.** Первый шаг к OpenGL (вершины, матрицы, исходники шейдеров — это массивы). Указатель, который говорит, на что
+указывает, берёт список QUEEN: C получает массив элементов, каждый переведён в нужный тип, плюс один нулевой элемент
+(так работают массивы, кончающиеся NULL, вроде `const char *const *`); если указатель не `const`, то, что C записал,
+после вызова возвращается в элементы списка — то же «C пишет — переменная меняется», что и `указатель на x` (D-055).
+Ошибки называют элемент (`const float *xs, элемент 2`, и вложенные поля тоже). `void *` список не берёт — ничто не
+говорит, что внутри, — а подсказка ведёт в Redo, который может быть точнее C: `data: float[]`. Для этого типы C теперь
+помнят, `const` ли то, на что указывает последняя `*`, а параметры в файлах .redo можно писать `T[]` (и `T a[]` в
+блоках, как раньше, теперь с сохранённым const). Длину списка соблюдает C: QUEEN не может знать, как далеко C пишет.
+Проверено на x86-64 (gcc, clang, ASan/UBSan, Episode X на каждой команде) и AArch64 под qemu. — Из того же разговора
+записано (Hronosin): `как ЧТО используй` задуман открытым — не три фразы, а место для любого вида зависимости, и каждый
+вид говорит компилятору, что с ним делать: файл, модуль, библиотека, дальше **апи** (OpenGL/Vulkan/OpenAL:
+спецификация с деревом версий, загрузчик и драйвер, которого надо спросить), потом **аби** и **стандарт**
+(`как стандарт используй "weathergirl" версии "1.1"`, родственник `QUEEN_LEVEL`); `версии "…"` становится общей
+частью формы; виды будут лежать в таблице в картах языка (на обоих языках), у каждого свой обработчик. И идея Hronosin
+про версии: один .redo на библиотеку с **деревом версий** — у каждой функции написано, где она появилась и где её
+убрали (`since 1.0, gone in core`), программа называет свой узел (`"3.3 core"`), Redo проходит по дереву и даёт ровно
+то, что там есть; ошибки говорят «появилась в 4.3». Порядок: массивы (этот шаг) → таблица видов + дерево версий
+(обкатать на raylib 5.0/5.5) → загрузчик GL и проверка драйвера → .redo, сгенерированный из gl.xml Khronos → первый
+треугольник.

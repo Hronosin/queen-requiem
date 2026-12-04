@@ -373,6 +373,34 @@ static const struct { const char *name; int base; } C_TYPEDEFS[] = {
     {"bool", CT_BOOL}, {"_Bool", CT_BOOL},
 };
 
+/* T a[] / T[] is T *a: one more star; what it points at is const when the type began with const */
+static int array_of(int t, Str spelled)
+{
+    bool c = CT_STARS(t) == 0 && spelled.n > 6 && !memcmp(spelled.s, "const ", 6);
+    return ((t & ~CT_CONST) + CT_MAKE(0, 1)) | (c ? CT_CONST : 0);
+}
+
+/* the stars after a C type; whether what the last one points at is const (const char *, int *const *…) */
+static int c_stars(Parser *p, StrBuf *spelled, bool seg_const, bool *pointee_const)
+{
+    int stars = 0;
+    *pointee_const = false;
+    while (is_op(p, "*", 0) || is_op(p, "**", 0)) {
+        bool two = is_op(p, "**", 0);
+        stars += two ? 2 : 1;
+        *pointee_const = two ? false : seg_const;
+        seg_const = false;
+        bool glued = spelled->len && spelled->data[spelled->len - 1] == '*';
+        sb_append_cstr(spelled, two ? (glued ? "**" : " **") : (glued ? "*" : " *"));
+        next(p);
+        while (peek(p, 0)->kind == T_NAME && word_is(peek(p, 0)->raw, C_QUALS, sizeof C_QUALS / sizeof C_QUALS[0])) {
+            if (str_eq(peek(p, 0)->raw, "const")) { seg_const = true; sb_append_cstr(spelled, " const"); }
+            next(p);                                  /* char *const p */
+        }
+    }
+    return stars;
+}
+
 /* a C type: words, then stars. The name after it (of a function or a parameter) is left for the caller. */
 static int c_type(Parser *p, StrBuf *spelled)
 {
@@ -382,13 +410,14 @@ static int c_type(Parser *p, StrBuf *spelled)
     int count[K_N] = {0};
     bool specs = false;
     int named = -1;                                   /* a typedef or struct name instead of the words */
+    bool base_const = false, pointee_const;
     Token *named_tok = NULL, *first = peek(p, 0);
     for (;;) {
         Token *t = peek(p, 0);
         if (t->kind != T_NAME) break;
         Str w = t->raw;
         if (word_is(w, C_QUALS, sizeof C_QUALS / sizeof C_QUALS[0])) {
-            if (str_eq(w, "const")) sb_append_cstr(spelled, "const ");
+            if (str_eq(w, "const")) { sb_append_cstr(spelled, "const "); base_const = true; }
             next(p);
             continue;
         }
@@ -408,18 +437,17 @@ static int c_type(Parser *p, StrBuf *spelled)
                 if (str_eq(w, "struct")) { sb_append_cstr(spelled, "struct "); next(p); }
                 sb_append(spelled, sname.s, sname.n);
                 next(p);
-                int stars = 0;
-                while (is_op(p, "*", 0) || is_op(p, "**", 0)) {
-                    stars += is_op(p, "**", 0) ? 2 : 1;
-                    sb_append_cstr(spelled, is_op(p, "**", 0) ? " **" : " *");
+                while (peek(p, 0)->kind == T_NAME && str_eq(peek(p, 0)->raw, "const")) {   /* Vector2 const * */
+                    base_const = true;
                     next(p);
                 }
-                return CT_MAKE_STRUCT((int)found, stars);
+                int stars = c_stars(p, spelled, base_const, &pointee_const);
+                return CT_MAKE_STRUCT((int)found, stars) | (pointee_const ? CT_CONST : 0);
             }
             if ((str_eq(w, "text") || str_eq(w, "текст")) && !specs) {   /* text = const char * */
                 sb_append_cstr(spelled, "const char *");
                 next(p);
-                return CT_MAKE(CT_CHAR, 1);
+                return CT_MAKE(CT_CHAR, 1) | CT_CONST;
             }
         }
         if (k < K_N) {
@@ -470,14 +498,8 @@ static int c_type(Parser *p, StrBuf *spelled)
         else if (count[K_LONG]) base = u ? CT_ULONG : CT_LONG;
         else base = u ? CT_UINT : CT_INT;
     }
-    int stars = 0;
-    while (is_op(p, "*", 0) || is_op(p, "**", 0)) {
-        stars += is_op(p, "**", 0) ? 2 : 1;
-        sb_append_cstr(spelled, is_op(p, "**", 0) ? "**" : "*");
-        next(p);
-        while (peek(p, 0)->kind == T_NAME && word_is(peek(p, 0)->raw, C_QUALS, sizeof C_QUALS / sizeof C_QUALS[0]))
-            next(p);                                  /* char *const p */
-    }
+    while (spelled->len && spelled->data[spelled->len - 1] == ' ') spelled->len--;
+    int stars = c_stars(p, spelled, base_const, &pointee_const);
     while (spelled->len && spelled->data[spelled->len - 1] == ' ') spelled->len--;
     if (base == CT_OTHER && stars == 0 && named_tok && is_op(p, "(", 0)) {   /* cos(double x): no result type */
         sb_free(spelled);
@@ -491,7 +513,7 @@ static int c_type(Parser *p, StrBuf *spelled)
         param(p, "type", shown);
         fail(p, "c_type_unknown", t);
     }
-    return CT_MAKE(base, stars);
+    return CT_MAKE(base, stars) | (pointee_const ? CT_CONST : 0);
 }
 
 static Str spelled_str(Parser *p, StrBuf *b)
@@ -533,7 +555,7 @@ static Node *c_decl(Parser *p)
         while (is_op(p, "[", 0)) {                    /* int a[] is int *a */
             while (!is_op(p, "]", 0) && peek(p, 0)->kind != T_EOF) next(p);
             next(p);
-            pn->cval += CT_MAKE(0, 1);
+            pn->cval = array_of(pn->cval, pn->s2);
             char *more = arena_alloc(p->ctx->arena, pn->s2.n + 3);
             memcpy(more, pn->s2.s, pn->s2.n);
             size_t k = pn->s2.n;
@@ -1239,7 +1261,7 @@ static void redo_unique(Parser *p, Node *redo, Token *name)
 }
 
 /* name: type — a field or a parameter; a struct by value can't hold itself */
-static Node *redo_typed(Parser *p, Token *name, const char *what_key)
+static Node *redo_typed(Parser *p, Token *name, const char *what_key, bool is_param)
 {
     Node *f = node(p, N_CPARAM, name);
     f->s1 = name->raw;
@@ -1250,6 +1272,15 @@ static Node *redo_typed(Parser *p, Token *name, const char *what_key)
     sb_init(&sp);
     f->cval = c_type(p, &sp);
     f->s2 = spelled_str(p, &sp);
+    while (is_param && is_op(p, "[", 0) && is_op(p, "]", 1)) {     /* data: float[] — a list goes in */
+        next(p);
+        next(p);
+        f->cval = array_of(f->cval, f->s2);
+        char *more = arena_alloc(p->ctx->arena, f->s2.n + 3);
+        memcpy(more, f->s2.s, f->s2.n);
+        memcpy(more + f->s2.n, "[]", 2);
+        f->s2 = (Str){more, f->s2.n + 2};
+    }
     if (is_op(p, "[", 0)) { param(p, "name", name->raw); fail(p, "redo_array", peek(p, 0)); }
     if (f->cval == CT_MAKE(CT_VOID, 0)) { param(p, "name", name->raw); fail(p, "c_void_param", tt); }
     return f;
@@ -1370,7 +1401,7 @@ Node *parse_redo(FrontCtx *ctx, TokenList *toks)
                     if (!is_op(p, ",", 0)) break;
                     next(p);
                 }
-                Node *f = redo_typed(p, names[nn - 1], "redo_field_type");
+                Node *f = redo_typed(p, names[nn - 1], "redo_field_type", false);
                 if (CT_BASE(f->cval) == CT_STRUCT && CT_STARS(f->cval) == 0 && CT_STRUCT_NO(f->cval) == (int)structs.len) {
                     param(p, "name", name->raw);
                     fail(p, "redo_struct_itself", names[nn - 1]);
@@ -1410,7 +1441,7 @@ Node *parse_redo(FrontCtx *ctx, TokenList *toks)
             while (!is_op(p, ")", 0)) {
                 if (is_op(p, "...", 0)) { param(p, "name", d->s1); fail(p, "c_varargs", peek(p, 0)); }
                 Token *pname = redo_name(p, "redo_param_name");
-                list_push(p, &d->l1, redo_typed(p, pname, "redo_param_type"));
+                list_push(p, &d->l1, redo_typed(p, pname, "redo_param_type", true));
                 if (!is_op(p, ",", 0)) break;
                 next(p);
             }

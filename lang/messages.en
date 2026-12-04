@@ -185,7 +185,7 @@ c_arg_float_range = Value {pos} of {fn} ({param}) is too big for it.
 c_arg_whole = Value {pos} of {fn} ({param}) must be a whole number, not {got}.
 c_arg_range = Value {pos} of {fn} ({param}) must be a whole number from {min} to {max}, not {v}.
 c_arg_text = Value {pos} of {fn} ({param}) must be text (or nothing), not {got}.
-c_arg_out = Value {pos} of {fn} ({param}) must be a pointer at a variable (pointer to x), a pointer from C, or nothing — not {got}.
+c_arg_out = Value {pos} of {fn} ({param}) must be a pointer at a variable (pointer to x), a list, a pointer from C, or nothing — not {got}.
 c_arg_pointer = Value {pos} of {fn} ({param}) must be a pointer that came from C, or nothing — not {got}.
 c_text_nul = Value {pos} of {fn} ({param}) is text with a zero character inside: C would think it ends there.
 c_not_finite = {fn} gave back {v}: QUEEN's numbers are always finite.
@@ -214,6 +214,8 @@ c_struct_missing = Value {pos} of {fn} ({param}) has no field {field}, and a {st
 c_struct_extra = Value {pos} of {fn} ({param}) has a key {key} that a {struct} doesn't have.
 c_struct_values = {name} has {want} fields, and it got {got} values.
 c_struct_too_big = {name} gives back a struct bigger than {max} bytes: QUEEN can't take it yet.
+c_arg_array = Value {pos} of {fn} ({param}) must be a list, a pointer from C, or nothing — not {got}.
+c_array_void = Value {pos} of {fn} ({param}) is a list, but {param} doesn't say what's inside it, so QUEEN can't lay it out for C.
 
 [hint]
 pointer_needs_place = Like pointer to score, pointer to party[0] or pointer to hero.hp.
@@ -328,6 +330,7 @@ redo_library_missing = It said so before anything ran — this is the library it
 c_struct_not_dict = Make it with the struct's maker (Vector2(10, 20)) or as a dictionary ({x: 10, y: 20}).
 c_struct_missing = Give it every field; the struct's maker fills the missing ones with zeros.
 c_struct_extra = Check the name against the struct in the .redo file.
+c_array_void = Say what's inside in the .redo file: data: float[] (C writes void *, Redo can be more exact).
 
 [note]
 degrees_cost = Turned degrees into radians while running: a couple of CPU cycles, and an old sysadmin from the 70s is furious. Radians are free — and a number written with ° (like 90°) is turned once, before the program runs.
@@ -384,6 +387,7 @@ sig_bus = a bus error
 sig_fpe = an arithmetic error, like dividing by zero
 sig_ill = an illegal instruction
 c_field = field
+c_item = item
 
 [type]
 pointer = pointer

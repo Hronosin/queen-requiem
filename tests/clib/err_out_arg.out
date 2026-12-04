@@ -1,7 +1,7 @@
 💀 Error — err_out_arg.qn, line 3
   3 │ say m.frexp(8, 5)
                  ^
-  Value 2 of frexp (int *exp) must be a pointer at a variable (pointer to x), a pointer from C, or nothing — not 5.
+  Value 2 of frexp (int *exp) must be a pointer at a variable (pointer to x), a list, a pointer from C, or nothing — not 5.
   💡 pointer to x lets C write into x: C writes, x changes.
 
   🔬 Autopsy — what was in memory at the moment of death:

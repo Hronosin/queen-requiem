@@ -61,3 +61,19 @@ double medley(int a, double b, Color c, Rect r, long d, Texture t, float e, Vec2
 bool both(bool a, bool b) { return a && b; }
 uint64_t biggest(void) { return UINT64_MAX; }
 int poke(int *p) { return *p; }
+
+/* arrays (D-058): a list goes in as a C array; what C writes into a non-const one comes back */
+float sum_floats(const float *xs, int n) { float s = 0; for (int i = 0; i < n; i++) s += xs[i]; return s; }
+void double_ints(int *xs, int n) { for (int i = 0; i < n; i++) xs[i] *= 2; }
+Vec2 centroid(const Vec2 *pts, int n)
+{
+    Vec2 c = {0, 0};
+    for (int i = 0; i < n; i++) { c.x += pts[i].x; c.y += pts[i].y; }
+    if (n) { c.x /= (float)n; c.y /= (float)n; }
+    return c;
+}
+void shift_points(Vec2 *pts, int n, Vec2 by) { for (int i = 0; i < n; i++) { pts[i].x += by.x; pts[i].y += by.y; } }
+int count_words(const char *const *words) { int n = 0; while (words[n]) n++; return n; }   /* NULL-terminated */
+size_t total_length(const char **words, int n) { size_t s = 0; for (int i = 0; i < n; i++) s += strlen(words[i]); return s; }
+void fill_squares(double *out, int n) { for (int i = 0; i < n; i++) out[i] = (double)i * i; }
+long dot(const long *a, const long *b, int n) { long s = 0; for (int i = 0; i < n; i++) s += a[i] * b[i]; return s; }

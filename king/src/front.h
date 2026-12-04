@@ -194,8 +194,10 @@ enum { CT_VOID, CT_BOOL, CT_CHAR, CT_SCHAR, CT_UCHAR, CT_SHORT, CT_USHORT, CT_IN
        CT_LLONG, CT_ULLONG, CT_FLOAT, CT_DOUBLE, CT_OTHER,     /* CT_OTHER: FILE, struct x… — only behind a * */
        CT_STRUCT };                                            /* a struct of a .redo file: its number there */
 #define CT_BASE(t) ((t) & 0xFF)
-#define CT_STARS(t) (((t) >> 8) & 0xFF)
+#define CT_STARS(t) (((t) >> 8) & 0xF)
+#define CT_CONST (1 << 12)                       /* what the last * points at is const: C only reads it */
 #define CT_STRUCT_NO(t) ((t) >> 16)
+#define CT_POINTEE(t) (((t) & ~CT_CONST) - (1 << 8))     /* int * -> int, Vector2 ** -> Vector2 * */
 #define CT_MAKE(base, stars) ((base) | ((stars) << 8))
 #define CT_MAKE_STRUCT(no, stars) (CT_STRUCT | ((stars) << 8) | ((no) << 16))
 

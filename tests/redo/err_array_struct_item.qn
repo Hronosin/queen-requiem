@@ -1,0 +1,2 @@
+as library use "parts/qrtest.redo" named q
+say q.centroid([q.Vec2(0, 0), {x: 1}], 2)

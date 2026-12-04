@@ -1,0 +1,8 @@
+// the block takes C's arrays too: int a[] is int *a
+as library use "parts/libqrtest.so" named q:
+    long dot(const long a[], const long b[], int n);
+    void double_ints(int xs[], int n);
+let xs = [5, 6]
+q.double_ints(xs, 2)
+say xs, q.dot(xs, [1, 1], 2)
+say q.dot

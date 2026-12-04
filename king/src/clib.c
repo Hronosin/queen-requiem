@@ -630,8 +630,25 @@ static const char *signal_key(int sig)
 }
 
 /* lays the arguments out. With values = NULL it only checks that they fit (when the library is brought in). */
-static int lay_args(Call *c, const Node *d, const Value *args, Regs *r, uint8_t **outs, Pointer **backs,
-                    uint8_t **sret)
+/* what C may write into, to go back to QUEEN after the call: a variable (pointer to x) or a list's items */
+typedef struct { uint8_t *buf; Pointer *ptr; List *list; size_t len; } Back;
+
+static size_t where_item(Call *c, size_t k)
+{
+    size_t old = c->wlen;
+    int n = snprintf(c->where + c->wlen, sizeof c->where - c->wlen, ", %s %zu", catalog_get("ui", "c_item", g_lang), k);
+    if (n > 0) c->wlen += (size_t)n < sizeof c->where - c->wlen ? (size_t)n : sizeof c->where - c->wlen - 1;
+    return old;
+}
+
+/* a pointer that says what it points at — not void *, not FILE * — can take a list */
+static bool typed_pointee(int pointee)
+{
+    return CT_STARS(pointee) > 0 || (CT_BASE(pointee) != CT_VOID && CT_BASE(pointee) != CT_OTHER);
+}
+
+/* lays the arguments out. With values = NULL it only checks that they fit (when the library is brought in). */
+static int lay_args(Call *c, const Node *d, const Value *args, Regs *r, Back *backs, uint8_t **sret)
 {
     VM *vm = c->vm;
     memset(r, 0, sizeof *r);
@@ -644,7 +661,7 @@ static int lay_args(Call *c, const Node *d, const Value *args, Regs *r, uint8_t 
         const Node *pn = d->l1.data[i];
         int t = pn->cval;
         where_set(c, (int)i + 1, pn);
-        if (outs) outs[i] = NULL;
+        if (backs) memset(&backs[i], 0, sizeof backs[i]);
         if (is_struct(t)) {
             size_t size = size_of(vm, c->sbase, t, NULL);
             uint8_t *b = lend(vm, size);
@@ -656,21 +673,42 @@ static int lay_args(Call *c, const Node *d, const Value *args, Regs *r, uint8_t 
             else add_int(r, bits);
         } else {
             Value v = args ? args[i] : v_nothing();
-            int pointee = t - CT_MAKE(0, 1);              /* int * -> int, Vector2 * -> Vector2 */
-            bool into = CT_STARS(t) == 1 && CT_BASE(t) != CT_VOID && CT_BASE(t) != CT_OTHER && !is_charlike(CT_BASE(t));
+            int pointee = CT_POINTEE(t);                  /* int * -> int, Vector2 * -> Vector2 */
+            bool charp = CT_STARS(t) == 1 && is_charlike(CT_BASE(t));
+            bool into = CT_STARS(t) == 1 && typed_pointee(pointee) && !charp;
             if (args && into && is_obj(v, O_POINTER) && ((Pointer *)v.as.o)->kind != P_C) {
                 Pointer *p = (Pointer *)v.as.o;          /* int *exp <- pointer to e: C writes, e changes */
                 size_t size = size_of(vm, c->sbase, pointee, NULL);
                 uint8_t *b = lend(vm, size);
                 Value now = ptr_read(vm, p, c->at);
                 if (now.tag != V_NOTHING) put(c, pointee, now, b);     /* nothing there yet: zeros */
-                outs[i] = b;
-                backs[i] = p;
+                backs[i].buf = b;
+                backs[i].ptr = p;
                 add_int(r, (uint64_t)(uintptr_t)b);
                 continue;
             }
-            if (args && !(v.tag == V_NOTHING || is_obj(v, O_POINTER) || (CT_STARS(t) == 1 && is_charlike(CT_BASE(t)) && is_text(v))))
-                bad_value(c, into ? "c_arg_out" : CT_STARS(t) == 1 && is_charlike(CT_BASE(t)) ? "c_arg_text" : "c_arg_pointer", v, 0);
+            if (args && is_list(v)) {                    /* float *xs <- [1, 2, 3]: a C array, one zero after */
+                if (!typed_pointee(pointee)) bad_value(c, "c_array_void", v, 0);
+                List *list = AS_LIST(v);
+                size_t es = size_of(vm, c->sbase, pointee, NULL);
+                uint8_t *b = lend(vm, (list->len + 1) * es);
+                for (size_t k = 0; k < list->len; k++) {
+                    size_t old = where_item(c, k + 1);
+                    put(c, pointee, list->items[k], b + k * es);
+                    c->wlen = old;
+                    c->where[old] = '\0';
+                }
+                if (!(t & CT_CONST)) {                   /* not const: what C writes comes back into the list */
+                    backs[i].buf = b;
+                    backs[i].list = list;
+                    backs[i].len = list->len;
+                }
+                add_int(r, (uint64_t)(uintptr_t)b);
+                continue;
+            }
+            if (args && !(v.tag == V_NOTHING || is_obj(v, O_POINTER) || (charp && is_text(v))))
+                bad_value(c, charp ? "c_arg_text" : into && !(t & CT_CONST) ? "c_arg_out" : typed_pointee(pointee) ? "c_arg_array"
+                                                                                               : "c_arg_pointer", v, 0);
             uint8_t word[8] = {0};
             if (args) put(c, t, v, word);
             uint64_t w;
@@ -714,10 +752,9 @@ Value clib_call(VM *vm, CFunc *f, const Value *args, int argc, const Node *at)
 #else
     Call c = {vm, at, d->s1, 0, "", 0, f->sbase};
     Regs r;
-    uint8_t *outs[64];
-    Pointer *backs[64];
+    Back backs[64];
     uint8_t *sret = NULL;
-    int kind = lay_args(&c, d, args, &r, outs, backs, &sret);
+    int kind = lay_args(&c, d, args, &r, backs, &sret);
     int64_t A[8], S[16];
     double F[8];
     for (int k = 0; k < 8; k++) A[k] = (int64_t)(k < R_INT ? r.i[k] : r.s[k - R_INT]);
@@ -740,9 +777,15 @@ Value clib_call(VM *vm, CFunc *f, const Value *args, int argc, const Node *at)
     }
     /* what C wrote through the pointers goes back to the variables */
     for (int i = 0; i < n; i++) {
-        if (!outs[i]) continue;
+        if (!backs[i].buf) continue;
+        int pointee = CT_POINTEE(d->l1.data[i]->cval);
         where_set(&c, i + 1, d->l1.data[i]);
-        ptr_write(vm, backs[i], get(&c, d->l1.data[i]->cval - CT_MAKE(0, 1), outs[i]), at);
+        if (backs[i].ptr) ptr_write(vm, backs[i].ptr, get(&c, pointee, backs[i].buf), at);
+        else {
+            size_t es = size_of(vm, f->sbase, pointee, NULL);
+            for (size_t k = 0; k < backs[i].len && k < backs[i].list->len; k++)
+                backs[i].list->items[k] = get(&c, pointee, backs[i].buf + k * es);
+        }
     }
     int t = d->cval;
     Value result;
@@ -898,7 +941,7 @@ static void add_function(VM *vm, Scope *scope, void *h, const Node *d, Str lib, 
     Call c = {vm, d, d->s1, 0, "", 0, sbase};
     Regs r;
     uint8_t *sret = NULL;
-    lay_args(&c, d, NULL, &r, NULL, NULL, &sret);       /* does it fit the call shape? */
+    lay_args(&c, d, NULL, &r, NULL, &sret);             /* does it fit the call shape? */
     give_back(vm);
     if (r.ns > N_STACK) {
         rt_begin(vm, "c_too_many_args", d);

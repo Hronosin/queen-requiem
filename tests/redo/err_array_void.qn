@@ -1,0 +1,4 @@
+// void * doesn't say what's inside: a list can't go there
+as library use "libc.so.6" named c:
+    void *memset(void *s, int c, size_t n);
+say c.memset([1, 2, 3], 0, 3)

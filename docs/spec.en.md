@@ -1121,6 +1121,13 @@ header** — the program says what it expects, because a library can't tell (unt
   zero byte (text with a zero character inside is an error) — or `nothing` (NULL). A pointer to a number
   type (`int *`, `double *`…) takes `pointer to x`: C gets a place holding x's value, and what C writes there
   goes back into x after the call. Any pointer type takes a pointer that came from C, or `nothing`.
+- **Lists as arrays** (since 1.3, D-058). A pointer that says what it points at (`float *`, `const Vec2 *`,
+  `const char **` — not `void *`, not `FILE *`) takes a **list**: C gets an array of its items, each converted
+  to the pointed type (an error names the item: `const float *xs, item 2`), with one zeroed item after the
+  last, so NULL-terminated arrays work too. If the pointer isn't `const`, what C writes comes back into the
+  list's items after the call — the list changes, as `pointer to x` changes x. The list's length is C's to
+  respect: QUEEN can't know how far C writes. A list for `void *` is an error (`c_array_void`): a .redo file can
+  say what's inside (`data: float[]`).
 - **Values out.** Whole numbers (beyond int64 for big `unsigned long`), fractions (an infinite or NaN result
   is an error, `c_not_finite`), true/false, `nothing` for `void`. `char *` comes back as text (a copy;
   NULL → `nothing`; bytes that aren't UTF-8 → `�`). Any other pointer comes back as a pointer from C (§8.18),
@@ -1177,7 +1184,8 @@ the format's own and stay free as names in programs:
   `Struct(values…)` (`redo_const_value`).
 - `func NAME(param: TYPE, …) [-> TYPE]` (`функция`): no arrow means `void`.
 
-Types are C's, as in §15, plus the structs of the file and `text` (`const char *`). A name appears once in a
+Types are C's, as in §15, plus the structs of the file, `text` (`const char *`) and, for parameters,
+`TYPE[]` — a pointer that takes a list (`data: float[]`, `const` before it if C only reads). A name appears once in a
 file (`redo_twice`).
 
 **Structs travel as dictionaries** — procedural: data apart, functions apart. `X.Vector2(10, 20)` is the
@@ -1323,7 +1331,8 @@ pair        = ( NAME | expression ) ":" expression ;   (* a bare NAME before ":"
 redo_file   = { "library" STRING { "," STRING } NEWLINE
               | "struct" NAME ":" NEWLINE INDENT { NAME { "," NAME } ":" C_TYPE NEWLINE } DEDENT
               | "const" NAME "=" redo_value NEWLINE
-              | "func" NAME "(" [ NAME ":" C_TYPE { "," NAME ":" C_TYPE } ] ")" [ "->" C_TYPE ] NEWLINE } ;
+              | "func" NAME "(" [ param { "," param } ] ")" [ "->" C_TYPE ] NEWLINE } ;
+param       = NAME ":" C_TYPE { "[" "]" } ;      (* T[] is T *: it takes a list (1.3, D-058) *)
 redo_value  = [ "-" ] NUMBER | STRING | "true" | "false" | "nothing"
             | NAME "(" [ redo_value { "," redo_value } ] ")" ;
 ```

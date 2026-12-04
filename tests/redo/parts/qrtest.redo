@@ -60,3 +60,11 @@ func medley(a: int, b: double, c: Color, r: Rect, d: long, t: Texture, e: float,
 func both(a: bool, b: bool) -> bool
 func biggest() -> uint64_t
 func poke(p: int *) -> int
+func sum_floats(xs: const float *, n: int) -> float
+func double_ints(xs: int[], n: int)
+func centroid(pts: const Vec2 *, n: int) -> Vec2
+func shift_points(pts: Vec2[], n: int, by: Vec2)
+func count_words(words: const char *const *) -> int
+func total_length(words: const char **, n: int) -> size_t
+func fill_squares(out: double *, n: int)
+func dot(a: const long[], b: const long[], n: int) -> long
