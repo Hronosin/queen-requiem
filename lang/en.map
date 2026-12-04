@@ -54,6 +54,18 @@ is = is
 # pointers (1.2, D-050)
 [1.2] pointer = pointer to
 
+
+# --- word forms (1.3, D-061) ---
+# A word, then its other forms. They allow nothing new: if a phrase is written with another form of a
+# word ("as library used") and the line doesn't parse because of it, QUEEN says which form goes there.
+# If the line parses, nothing happens.
+forms:
+    use: uses, used, using
+    file: files
+    module: modules
+    library: libraries
+    pointer: pointers
+
 # --- Weathergirl (built-in functions) ---
 length = length | len
 split = split

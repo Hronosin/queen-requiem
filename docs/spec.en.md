@@ -204,6 +204,22 @@ canonical word may have several lines; the first spelling of its first line is t
 (`ложь`, not `нет`). New spellings of value words (`true`, `false`, `nothing`) are names no more: a 1.0
 program using one as a name gets `value_not_name` from 1.3 on.
 
+**Word forms** (since 1.3, D-061). A `forms:` block lists a word and its other forms, one word a line:
+
+```
+forms:
+    библиотека: библиотеку, библиотеки, библиотеке, библиотекой, библиотек
+    каждый: каждого, каждой, каждую, каждому, каждом, каждая, каждое, каждые, каждых, каждым
+```
+
+Forms allow nothing new and reserve nothing: only the spellings on `=` lines are keywords, with no agreement
+checked (`повтори 16 раза` is fine — it breaks nothing). They explain. When the words of a multi-word keyword
+phrase are there, at least one exactly and the rest as other forms of the phrase's words (`как библиотекой
+используй`, `для каждой звезды в звёзды`), the lexer notes it and changes nothing; if a parse error then happens
+on that line, it is replaced by `word_form` — "«библиотекой» is the right word in another form: here it's
+«библиотеку»", hint: the phrase. If the line parses (`для каждой в список:` — a variable named `каждой`), nothing
+happens. The forms are an explicit list, written by hand — no rules that guess; `QUEEN_LEVEL=1.0` ignores them.
+
 ### §4.3 Mixing
 
 All maps are active at the same time. A program may mix languages freely, even inside one line.

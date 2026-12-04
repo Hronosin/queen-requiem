@@ -50,6 +50,11 @@ bool maps_load(const char *lang_dir);            /* lang_dir NULL: the copy insi
  * keywords (1..2) and the bitmask of languages that spell it this way. */
 bool maps_phrase(const char *key, size_t key_len, const char **canon, int *ncanon, unsigned *langs);
 int maps_max_phrase(void);
+/* forms: (D-061) — a keyword phrase of nwords words that these words would be if one or more of them were in
+ * the form its phrase uses; at least one word must be exactly right. Gives the phrase and the first word off. */
+bool maps_have_forms(void);
+bool maps_form_lemma(const char *word, size_t n);
+const char *maps_form_match(char *const *words, int nwords, int *off, const char **canon, int *ncanon);
 /* How a canonical keyword or Weathergirl name is written in a language (first spelling in its map). */
 const char *maps_word_for(const char *canon, int lang);
 void maps_word_for_seq(StrBuf *out, const char *const *canon, int ncanon, int lang);   /* lang -1: canonical */
@@ -101,12 +106,19 @@ typedef struct {
     const char *tail;
 } QError;
 
+/* A phrase written with one word in another form ("как библиотекой используй", D-061): noted by the lexer, which
+ * changes nothing; only if an error is raised on that line does it become the error — the one that explains. */
+typedef struct { int line, col, length; Str got, want; const char *phrase; } FormNote;
+#define MAX_FORM_NOTES 16
+
 typedef struct {
     jmp_buf jmp;
     QError err;
     Arena *arena;
     int file;           /* the file being read: its nodes and errors carry this number */
     bool redo;          /* a .redo file (D-056): -> is a token */
+    FormNote forms[MAX_FORM_NOTES];
+    int nforms;
 } FrontCtx;
 
 _Noreturn void raise_error(FrontCtx *ctx, const char *key, int line, int col, int length);

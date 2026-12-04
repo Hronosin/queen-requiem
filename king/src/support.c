@@ -197,6 +197,32 @@ static int split_words(const char *s, size_t n, char ***out)
     return count;
 }
 
+static StrMap g_forms;            /* a word or one of its forms -> the word (D-061) */
+static bool g_forms_init;
+
+/* the word and its forms all lead to the word */
+static void form_line(const char *line, size_t n)
+{
+    if (!g_forms_init) { strmap_init(&g_forms); g_forms_init = true; }
+    const char *colon = memchr(line, ':', n);
+    if (!colon) return;
+    StrBuf low;
+    sb_init(&low);
+    lower_into(&low, line, n);
+    size_t tn = low.len;
+    char *text = xstrndup(sb_cstr(&low), tn);
+    sb_free(&low);
+    size_t head = (size_t)(colon - line);
+    for (size_t i = 0; i < tn; i++) if (text[i] == ',' || text[i] == ':') text[i] = ' ';
+    char **words;
+    int nw = split_words(text, tn, &words);
+    free(text);
+    if (nw < 2 || !head) { for (int i = 0; i < nw; i++) free(words[i]); free(words); return; }
+    for (int i = 0; i < nw; i++) strmap_set(&g_forms, words[i], strlen(words[i]), words[0]);
+    for (int i = 1; i < nw; i++) free(words[i]);      /* the map keeps its own keys; words[0] is the value */
+    free(words);
+}
+
 static bool load_map(const char *dir, int lang)
 {
     char path[4096], name[64];
@@ -205,6 +231,7 @@ static bool load_map(const char *dir, int lang)
     size_t len;
     if (!read_lang(dir, name, path, sizeof path, &data, &len)) { fprintf(stderr, "💀 can't read %s\n", path); return false; }
     size_t pos = 0;
+    bool in_forms = false;
     while (pos < len) {
         size_t eol = pos;
         while (eol < len && data[eol] != '\n') eol++;
@@ -213,7 +240,15 @@ static bool load_map(const char *dir, int lang)
         pos = eol + 1;
         const char *hash = memchr(line, '#', n);
         if (hash) n = (size_t)(hash - line);
+        bool indented = n && (line[0] == ' ' || line[0] == '\t');
         strip(&line, &n);
+        if (!n) continue;
+        if (n == 6 && !memcmp(line, "forms:", 6) && !indented) { in_forms = true; continue; }
+        if (in_forms && indented) {              /* "    библиотека: библиотеку, библиотеке, …" */
+            if (!g_level_1_0) form_line(line, n);
+            continue;
+        }
+        in_forms = false;
         if (n && line[0] == '[') {               /* "[1.2] pointer = …": a word newer than 1.0 (D-060) */
             const char *close = memchr(line, ']', n);
             if (!close || g_level_1_0) continue; /* QUEEN_LEVEL=1.0 speaks only the language of 1.0 */
@@ -317,6 +352,48 @@ bool maps_phrase(const char *key, size_t key_len, const char **canon, int *ncano
 }
 
 int maps_max_phrase(void) { return g_max_phrase; }
+
+bool maps_have_forms(void) { return g_forms_init && g_forms.order_len; }
+
+static const char *lemma_of(const char *w, size_t n)
+{
+    void *v;
+    return g_forms_init && strmap_get(&g_forms, w, n, &v) ? v : NULL;
+}
+
+bool maps_form_lemma(const char *word, size_t n) { return lemma_of(word, n) != NULL; }
+
+const char *maps_form_match(char *const *words, int nwords, int *off, const char **canon, int *ncanon)
+{
+    for (size_t k = 0; k < g_phrases.order_len; k++) {        /* in the maps' order: the first spelling first */
+        const char *key = g_phrases.order[k];
+        int exact = 0, other = 0, first_off = -1, w = 0;
+        const char *c = key;
+        bool fits = true;
+        while (*c && fits) {
+            const char *e = strchr(c, ' ');
+            size_t len = e ? (size_t)(e - c) : strlen(c);
+            if (w >= nwords) { fits = false; break; }
+            if (strlen(words[w]) == len && !memcmp(words[w], c, len)) exact++;
+            else {
+                const char *a = lemma_of(words[w], strlen(words[w])), *b = lemma_of(c, len);
+                if (!a || a != b) fits = false;
+                else { other++; if (first_off < 0) first_off = w; }
+            }
+            w++;
+            c = e ? e + 1 : c + len;
+        }
+        if (!fits || w != nwords || !exact || !other) continue;
+        void *v;
+        strmap_get(&g_phrases, key, strlen(key), &v);
+        Phrase *p = v;
+        for (int i = 0; i < p->ncanon; i++) canon[i] = p->canon[i];
+        *ncanon = p->ncanon;
+        *off = first_off;
+        return key;
+    }
+    return NULL;
+}
 
 size_t maps_alias_count(void) { return g_aliases.order_len; }
 
@@ -541,6 +618,19 @@ void err_param_int(FrontCtx *ctx, const char *name, long value)
 
 _Noreturn void raise_error(FrontCtx *ctx, const char *key, int line, int col, int length)
 {
+    for (int i = 0; i < ctx->nforms; i++) {      /* a word in the wrong form on this line broke it (D-061) */
+        FormNote *f = &ctx->forms[i];
+        if (f->line != line || !strcmp(key, "word_form")) continue;
+        ctx->err.nparams = 0;
+        ctx->err.hint = NULL;
+        err_param_str(ctx, "got", f->got);
+        err_param_str(ctx, "want", f->want);
+        err_param(ctx, "phrase", f->phrase);
+        key = "word_form";
+        col = f->col;
+        length = f->length;
+        break;
+    }
     ctx->err.key = key;
     ctx->err.file = ctx->file;
     ctx->err.line = line;

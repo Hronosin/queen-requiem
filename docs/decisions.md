@@ -1381,3 +1381,30 @@ example now says `нет`.
 слово было именем: не «служебное слово нельзя использовать как значение» (оно и *есть* значение), а `value_not_name` —
 «„нет“ — это уже значение (ложь), поэтому именем оно быть не может; придумай другое, например „нет_“». Пример с
 паркуром теперь говорит `нет`.
+
+### D-061 — Word forms in the maps: they explain, they don't allow (1.3) · Формы слов в картах: объясняют, а не разрешают (1.3) (2026-12-04)
+
+**EN.** Hronosin's idea: language packs like Redo — the base words and their possible forms. The trap: every
+spelling of a keyword is reserved everywhere (§4.3), so accepting all forms would take `библиотеке`, `версию`,
+`каждой` away from names. And Hronosin drew the line himself: QUEEN speaks up when a wrong form *breaks* something
+("как библиотекой используй"); "16 раза" breaks nothing, let it be. So: a `forms:` block in each map (a word, then its
+other forms; an explicit list, by hand — Hronosin is for that too; Russian rules guess wrong too often:
+книга → книги, свеча → свечи). Forms are never keywords. The lexer, when the words of a multi-word phrase are there
+with at least one exact and the rest other forms of the phrase's words, only *notes* it; the program is read exactly
+as before. If a parse error is raised on that line, the note replaces it: `word_form`, pointing at the word, with
+the phrase as the hint. A line that parses — `для каждой в список:`, a variable named `каждой` — is untouched, so
+1.x programs keep working. Single words are left alone (a form of a one-word keyword would be a reserved word in
+disguise). Russian forms cover каждый, файл, модуль, библиотека, используй, имя, указатель; English: use, file,
+module, library, pointer. The frozen prototype and QUEEN_LEVEL=1.0 ignore the block.
+**RU.** Идея Hronosin: языковые пакеты как Redo — базовые слова и их возможные формы. Ловушка: каждое написание
+ключевого слова зарезервировано везде (§4.3), так что принять все формы значило бы отнять у имён `библиотеке`,
+`версию`, `каждой`. И Hronosin сам провёл границу: QUEEN говорит, когда неправильная форма *ломает* что-то («как
+библиотекой используй»); «16 раза» ничего не ломает — пусть пишет. Поэтому: блок `forms:` в каждой карте (слово, за ним
+его другие формы; явный список, руками — Hronosin за; русские правила слишком часто угадывают неверно: книга → книги,
+свеча → свечи). Формы никогда не становятся ключевыми словами. Лексер, когда слова многословной фразы на месте — хотя бы
+одно точно, остальные в других формах слов фразы, — только *отмечает* это; программа читается ровно как раньше. Если на
+этой строке случается ошибка разбора, отметка её заменяет: `word_form`, указывает на слово, подсказка — фраза. Строка,
+которая разбирается, — «для каждой в список:», переменная `каждой`, — не трогается, так что программы 1.x продолжают
+работать. Одиночные слова не трогаются (форма однословного ключевого слова была бы замаскированным
+зарезервированным словом). Русские формы: каждый, файл, модуль, библиотека, используй, имя, указатель; английские: use,
+file, module, library, pointer. Замороженный прототип и QUEEN_LEVEL=1.0 блок не замечают.

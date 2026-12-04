@@ -191,9 +191,56 @@ static size_t code_start(const Line *L, size_t i, int ln, Block *open)
     return L->n;
 }
 
+/* Words ws_..we_ (nw of them) start here, and no phrase longer than msize words matched exactly. If they would
+ * make a keyword phrase with a word or two in the phrase's own form, note it (D-061) — nothing else changes. */
+static void note_form(FrontCtx *ctx, const Line *L, const TokenList *out, size_t line_tok, int ln,
+                      const size_t *ws_, const size_t *we_, int nw, int msize)
+{
+    char *words[8];
+    bool any = false;
+    for (int w = 0; w < nw; w++) {
+        StrBuf b;
+        sb_init(&b);
+        for (size_t q = ws_[w]; q < we_[w]; q++) {
+            uint32_t low = u_lower(L->cp[q]);
+            if (low == U_LOWER_MULTI) low = 0xFFFD;
+            char e[4];
+            sb_append(&b, e, (size_t)utf8_encode(low, e));
+        }
+        words[w] = (char *)str_dup(ctx->arena, sb_cstr(&b), b.len).s;
+        any |= maps_form_lemma(words[w], b.len);
+        sb_free(&b);
+    }
+    for (int size = nw; any && size >= 2 && size > msize; size--) {
+        int off;
+        const char *canon[2];
+        int nc;
+        const char *phrase = maps_form_match(words, size, &off, canon, &nc);
+        if (!phrase) continue;
+        if (nc == 1 && (!strcmp(canon[0], "named") || !strcmp(canon[0], "version"))
+            && !((out->len == line_tok + 2 || out->len == line_tok + 4) && out->data[line_tok].kind == T_KW
+                 && use_kind_of(out->data[line_tok].value)))
+            continue;                                /* the same places as the lexer's own rule */
+        if (ctx->nforms < MAX_FORM_NOTES) {
+            const char *wp = phrase;                 /* the word the phrase has there */
+            for (int k = 0; k < off; k++) wp = strchr(wp, ' ') + 1;
+            const char *we = strchr(wp, ' ');
+            FormNote *f = &ctx->forms[ctx->nforms++];
+            f->line = ln;
+            f->col = (int)ws_[off] + 1;
+            f->length = (int)(we_[off] - ws_[off]);
+            f->got = slice(ctx, L, ws_[off], we_[off]);
+            f->want = (Str){wp, we ? (size_t)(we - wp) : strlen(wp)};
+            f->phrase = phrase;
+        }
+        break;
+    }
+}
+
 void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
 {
     memset(out, 0, sizeof *out);
+    ctx->nforms = 0;
     struct { int *data; size_t len, cap; } indent = {0};
     struct { Bracket *data; size_t len, cap; } brackets = {0};
     AVEC_PUSH(ctx->arena, indent, 0);
@@ -370,6 +417,7 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
                     k = e;
                 }
                 bool matched = false;
+                int msize = 0;
                 for (int size = nw; size >= 1 && !matched; size--) {
                     StrBuf key;
                     sb_init(&key);
@@ -401,9 +449,12 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
                         else if (langs == 1u << LANG_RU) out->counts[LANG_RU]++;
                         i = e;
                         matched = true;
+                        msize = size;
                     }
                     sb_free(&key);
                 }
+                if (nw > msize && nw >= 2 && maps_have_forms() && !ctx->redo)
+                    note_form(ctx, &L, out, line_tok, ln, ws_, we_, nw, msize);
                 if (!matched) {
                     Str w = slice(ctx, &L, i, we);
                     push(ctx, out, T_NAME, w, ln, col, w, (int)(we - i));
