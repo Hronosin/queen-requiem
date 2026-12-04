@@ -1,0 +1,11 @@
+18446744073709551615
+💀 Error — err_redo_no_name.qn, line 3
+  3 │ say q.bigest()
+            ^^^^^^
+  The library parts/qrtest.redo has no 'bigest' — only what its Redo file describes.
+  💡 Did you mean 'biggest'?
+  💡 Check how it's spelled, or add a line for it to the .redo file (func, const or struct).
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     q = <library parts/qrtest.redo>
+[exit 1]

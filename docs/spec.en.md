@@ -1042,6 +1042,7 @@ current folder. All files are read and written as UTF-8 text.
 | `write(path, t)` | `запиши` | text, text | creates or **overwrites** the file with `t` |
 | `append(path, t)` | `допиши` | text, text | adds `t` to the end (creates the file if needed) |
 | `exists(path)` | `существует` | text | true if a file or folder exists there |
+| `full_path(path)` | `полный_путь` | text | where the path really leads, absolute; the file needn't exist (since 1.3) |
 | `delete(path)` | `удали` | text | deletes a file (not a folder) |
 | `save(path, value)` | `сохрани` | text, data | writes the value as human-readable JSON |
 | `load(path)` / `load(path, fallback)` | `загрузи` | text[, any] | reads a value saved by `save`; with `fallback`, returns it **only if the file doesn't exist** |
@@ -1295,7 +1296,7 @@ or a QUEEN program — kept in the binary (`lib/` in the source), so an error in
 
 | Name | What it is |
 |---|---|
-| `raylib` | `lib/raylib.redo`: a part of raylib under raylib's own names — window, drawing, text and fonts, keys and mouse, collisions, textures, colors (`rl.RED`…), a few keys (`rl.KEY_SPACE`…). Versions 4.5, 5.0 and 5.5 (§15.1): `version "5.5"` asks for one. Tries `libraylib.so.550`, `.so.500`, then `.so.450` — that name says no version: it is 4.5's, and also 5.0's when built with CMake (Fedora, Homebrew). Fedora: `raylib`. |
+| `raylib` | `lib/raylib.redo`: a part of raylib under raylib's own names — window, drawing, text and fonts, keys and mouse, collisions, textures, sound and music, colors (`rl.RED`…), a few keys (`rl.KEY_SPACE`…). Versions 4.5, 5.0 and 5.5 (§15.1): `version "5.5"` asks for one. Tries `libraylib.so.550`, `.so.500`, then `.so.450` — that name says no version: it is 4.5's, and also 5.0's when built with CMake (Fedora, Homebrew). Fedora: `raylib`. |
 | `window`, `окно` | `lib/window.qn`: a friendly layer in QUEEN on top of `raylib`, every name in English and in Russian. |
 
 **window / окно.** Positions and sizes are pixels from the top-left corner; colors are dictionaries
@@ -1334,10 +1335,17 @@ says whether the window is still open (when it is being closed, it closes it and
 | `mouse()` | `мышь` | `{x, y}` |
 | `clicked()`, `mouse_down()` | `щелчок`, `мышь_зажата` | the left button: clicked in this frame, held |
 | `touch(a, b)` | `касаются` | do two shapes touch: a circle `{x, y, r}`, a rectangle `{x, y, w, h}` |
+| `sound(path)` | `звук` | a sound from a file (`.wav`, `.ogg`, `.mp3`, `.qoa`), whole in memory — for short sounds |
+| `music(path)` | `музыка` | music from a file, played as it goes and round and round; `frame()` keeps it going |
+| `tone(note, seconds)` | `тон`, `нота` | a beep made right there, no file: a pitch in hertz (`440`) or a note — `"A4"`, `"ля4"`, `"до#5"`, `"Bb3"` (octave 4 if none) |
+| `play(s)`, `stop(s)` | `играй` / `сыграй`, `стоп` / `останови` | a sound plays from the start; music goes on from where it stopped |
+| `volume(s, how)` | `громкость` | 0 silent … 1 as it is |
 | `white` `black` `red` `green` `blue` `yellow` `orange` `purple` `pink` `gray` `sky` `brown` `gold` `background` | `белый` `чёрный` `красный` `зелёный` `синий` `жёлтый` `оранжевый` `фиолетовый` `розовый` `серый` `голубой` `коричневый` `золотой` `фон` | colors |
 
-An unknown key name is the dictionary's own error, with a "did you mean". For everything else, raylib is
-right there: `as library use "raylib" named rl`.
+An unknown key name is the dictionary's own error, with a "did you mean". Files (sounds, music, fonts) are
+found from the program's folder, and a file that isn't there is an error at once, naming it. Without a sound
+card everything sound-related still works, quietly — the game goes on (D-062). For everything else, raylib
+is right there: `as library use "raylib" named rl`.
 
 ---
 

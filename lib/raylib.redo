@@ -1,5 +1,5 @@
 // raylib 4.5, 5.0 and 5.5 for QUEEN (D-057, D-059) — a part of it: window, drawing, text and fonts, input,
-// collisions, textures. Names are raylib's own:
+// collisions, textures, sound. Names are raylib's own:
 //     as library use "raylib" named rl                  ->  rl.DrawCircleV(rl.Vector2(10, 20), 8, rl.RED)
 //     as library use "raylib" named rl version "5.5"    ->  exactly 5.5, or a clear error
 // The friendly layer on top is "window" / "окно" (lib/window.qn).
@@ -83,6 +83,7 @@ const MOUSE_BUTTON_RIGHT = 1
 const MOUSE_BUTTON_MIDDLE = 2
 const LOG_INFO = 3
 const LOG_WARNING = 4
+const LOG_ERROR = 5
 const LOG_NONE = 7
 const FLAG_VSYNC_HINT = 64
 const FLAG_MSAA_4X_HINT = 32
@@ -167,3 +168,60 @@ func DrawTexture(texture: Texture2D, posX: int, posY: int, tint: Color)
 func DrawTextureV(texture: Texture2D, position: Vector2, tint: Color)
 func DrawTextureEx(texture: Texture2D, position: Vector2, rotation: float, scale: float, tint: Color)
 func SetTextureFilter(texture: Texture2D, filter: int)
+
+// sound: the device, sounds (whole in memory), music (streamed — UpdateMusicStream every frame)
+struct AudioStream:
+    buffer: void *
+    processor: void *
+    sampleRate, sampleSize, channels: unsigned int
+
+struct Sound:
+    stream: AudioStream
+    frameCount: unsigned int
+
+struct Music:
+    stream: AudioStream
+    frameCount: unsigned int
+    looping: bool
+    ctxType: int
+    ctxData: void *
+
+struct Wave:
+    frameCount, sampleRate, sampleSize, channels: unsigned int
+    data: void *
+
+func InitAudioDevice()
+func CloseAudioDevice()
+func IsAudioDeviceReady() -> bool
+func SetMasterVolume(volume: float)
+func LoadWaveFromMemory(fileType: text, fileData: const unsigned char[], dataSize: int) -> Wave
+func UnloadWave(wave: Wave)
+func LoadSound(fileName: text) -> Sound
+func LoadSoundFromWave(wave: Wave) -> Sound
+func LoadSoundAlias(source: Sound) -> Sound since "5.0"
+func UnloadSoundAlias(alias: Sound) since "5.0"
+func UnloadSound(sound: Sound)
+func IsSoundReady(sound: Sound) -> bool gone "5.5"
+func IsSoundValid(sound: Sound) -> bool since "5.5"
+func PlaySound(sound: Sound)
+func StopSound(sound: Sound)
+func PauseSound(sound: Sound)
+func ResumeSound(sound: Sound)
+func IsSoundPlaying(sound: Sound) -> bool
+func SetSoundVolume(sound: Sound, volume: float)
+func SetSoundPitch(sound: Sound, pitch: float)
+func SetSoundPan(sound: Sound, pan: float)
+func LoadMusicStream(fileName: text) -> Music
+func UnloadMusicStream(music: Music)
+func IsMusicReady(music: Music) -> bool gone "5.5"
+func IsMusicValid(music: Music) -> bool since "5.5"
+func PlayMusicStream(music: Music)
+func IsMusicStreamPlaying(music: Music) -> bool
+func UpdateMusicStream(music: Music)
+func StopMusicStream(music: Music)
+func PauseMusicStream(music: Music)
+func ResumeMusicStream(music: Music)
+func SetMusicVolume(music: Music, volume: float)
+func SetMusicPitch(music: Music, pitch: float)
+func GetMusicTimeLength(music: Music) -> float
+func GetMusicTimePlayed(music: Music) -> float

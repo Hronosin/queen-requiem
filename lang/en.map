@@ -133,6 +133,7 @@ exists = exists
 delete = delete
 save = save
 load = load
+[1.3] full_path = full_path
 
 # --- special method names (not keywords) ---
 init = init

@@ -1466,6 +1466,7 @@ Value f_lines(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 Value f_write(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 Value f_append(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 Value f_exists(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+Value f_full_path(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 Value f_delete(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 Value f_save(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 Value f_load(VM *vm, Value *a, int argc, const Node *at, const char *fn);
@@ -1496,6 +1497,8 @@ const BuiltinDef WEATHERGIRL[] = {
     {"in_degrees", f_in_degrees, 1, 1, NULL},
     {"now", f_now, 0, 0, NULL}, {"time", f_time, 0, 6, NULL}, {"date", f_date, 0, 1, NULL},
     {"format_time", f_format_time, 1, 1, NULL},
+    /* ---- 1.3 */
+    {"full_path", f_full_path, 1, 1, "files"},
 };
 #define FIRST_1_1 "upper"     /* the first function of Weathergirl 1.1 in the table above */
 const int WEATHERGIRL_COUNT = (int)(sizeof WEATHERGIRL / sizeof WEATHERGIRL[0]);

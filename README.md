@@ -224,7 +224,9 @@ while window.frame():
 
 `examples/13_звездопад.qn` is a whole little game (catch the falling stars) in 50 lines.
 `examples/14_паркур.qn` is a one-level platformer: running, jumps that forgive a late press, wall jumps, a
-lift, spikes and checkpoints — physics in even steps, so it plays the same at 30 Hz and at 240 Hz.
+lift, spikes and checkpoints — physics in even steps, so it plays the same at 30 Hz and at 240 Hz. Its sounds
+are notes made right in the program, no files: `window.tone("E5", 0.07)` (or `окно.тон("ми5", 0.07)`);
+`window.sound("jump.wav")` and `window.music("theme.ogg")` take files.
 
 <p align="center"><img src="docs/img/parkour.png" width="480" alt="Parkour, a QUEEN platformer"></p>
 
@@ -287,7 +289,7 @@ Show the same program in another language:
 5. ~~Tests (golden files, CI)~~ ✅ v0.5.1 · ~~Files~~ ✅ v0.6
 6. ~~Freeze v0.x — spec + tests become the contract~~ 🧊 v0.7 (D-025, D-027)
 7. ~~KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test~~ 👑 **v1.0** — [how](king/README.md) · ~~comments `//`, `/* */`~~ ✅
-8. ~~Redo files: C libraries with structs, in QUEEN's shape~~ ✅ 1.3 (D-056) · ~~`window` — graphics via raylib, mini-games~~ ✅ 1.3 (D-057) · ~~version trees~~ ✅ 1.3 (D-059) · OpenGL (`as api use`) · sound
+8. ~~Redo files: C libraries with structs, in QUEEN's shape~~ ✅ 1.3 (D-056) · ~~`window` — graphics via raylib, mini-games~~ ✅ 1.3 (D-057) · ~~version trees~~ ✅ 1.3 (D-059) · ~~sound~~ ✅ 1.3 (D-062) · OpenGL (`as api use`)
 9. Goals (`find … where …`), range promises (`let hp: 0..100`, D-031)
 10. ~~Several files (`as file use`), pointers, C libraries (`as library use`)~~ 👑 **v1.2** · manual memory with a watching allocator (D-017)
 11. QRDK — the Queen Requiem Development Kit (D-037), with `.qro` build orders

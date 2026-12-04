@@ -1,0 +1,21 @@
+// sound in window (1.3): notes, tones, sounds and music — the same output with a sound card and without
+// (without one everything stays quiet, and the game goes on). Needs raylib.
+as library use "window"
+say window.pitch("A4"), window.pitch("ля4"), round(window.pitch("C4"), 2), round(window.pitch("до#5"), 2)
+say round(window.pitch("Bb3"), 2), round(window.pitch("си3"), 2), window.pitch(300)
+let beep = window.tone("ля4", 0.2)
+say keys(beep)
+window.play(beep)
+window.volume(beep, 0.5)
+window.stop(beep)
+let ding = window.sound("parts/beep.wav")
+window.play(ding)
+let tune = window.music("parts/beep.wav")
+window.play(tune)
+window.play(tune)
+say length(window.music_on), tune.looping
+window.frame()
+window.stop(tune)
+say length(window.music_on)
+window.close()
+say "все звуки живы"

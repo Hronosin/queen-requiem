@@ -876,7 +876,8 @@ static Var *module_var(VM *vm, Module *m, const Node *at)
     Var *v = scope_get_local(m->scope, sym_intern(vm, at->s1.s, at->s1.n));
     if (v) return v;
     if (m->redo) version_missing(vm, m, at);
-    rt_begin(vm, m->lib ? "library_no_name" : "file_no_name", at);
+    const char *key = m->redo ? "library_no_name_redo" : m->lib ? "library_no_name" : "file_no_name";
+    rt_begin(vm, key, at);
     rt_param(vm, "name", at->s1.s, at->s1.n);
     rt_param_cstr(vm, "path", m->lib ? sym_name(vm, m->lib_sym) : vm->files.data[m->file].name);
     rt_hints(vm);
@@ -893,7 +894,7 @@ static Var *module_var(VM *vm, Module *m, const Node *at)
         }
         free(cands);
     }
-    rt_hint(vm, m->lib ? "library_no_name" : "file_no_name");
+    rt_hint(vm, key);
     rt_throw(vm);
 }
 

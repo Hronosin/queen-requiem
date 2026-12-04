@@ -69,7 +69,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq cmake xvfb libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
-            libxi-dev libgl1-mesa-dev libgl1-mesa-dri fonts-dejavu-core
+            libxi-dev libgl1-mesa-dev libgl1-mesa-dri fonts-dejavu-core pulseaudio
       - name: raylib ${{ matrix.raylib }}
         run: |
           git clone -q --depth 1 --branch ${{ matrix.raylib }} https://github.com/raysan5/raylib.git /tmp/raylib
@@ -77,8 +77,9 @@ jobs:
           cmake --build /tmp/raylib/build -j4
           sudo cmake --install /tmp/raylib/build
           sudo ldconfig
-      - name: window / окно and raylib from QUEEN, in a real window
+      - name: window / окно and raylib from QUEEN, in a real window — and a sound card nobody hears
         run: |
+          pulseaudio -D --exit-idle-time=-1
           make
           xvfb-run -a -s "-screen 0 1024x768x24" ./queen test king/tests/window
           ./queen test king/tests/raylib-${{ matrix.raylib }}

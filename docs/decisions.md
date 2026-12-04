@@ -1408,3 +1408,36 @@ module, library, pointer. The frozen prototype and QUEEN_LEVEL=1.0 ignore the bl
 работать. Одиночные слова не трогаются (форма однословного ключевого слова была бы замаскированным
 зарезервированным словом). Русские формы: каждый, файл, модуль, библиотека, используй, имя, указатель; английские: use,
 file, module, library, pointer. Замороженный прототип и QUEEN_LEVEL=1.0 блок не замечают.
+
+### D-062 — Sound in `window` (1.3) · Звук в `окне` (1.3) (2026-12-04)
+
+**EN.** The game kit wasn't whole without sound (Hronosin: sound first, then the 1.3 release; GL waits). raylib.redo
+gets the audio part (device, Sound, Music, Wave; `Is…Ready` gone and `Is…Valid` since 5.5, `LoadSoundAlias` since
+5.0 — the version tree at work again), and `window` a friendly layer: `sound(path)` for short sounds, `music(path)`
+streamed round and round (`frame()` feeds every music that plays — a beginner can't forget `UpdateMusicStream`),
+`play`, `stop`, `volume`, and `tone(note, seconds)`: a beep made right in the program — a sine with soft ends,
+built as an 8-bit .wav in memory (a QUEEN list becomes a C array, D-058). A note is a pitch in hertz or a name:
+`"A4"`, `"ля4"`, `"до#5"`, `"Bb3"` (equal temperament, A4 = 440). So the parkour example has sounds with no sound
+files at all. Choices: (1) **files from the program's folder**, as with `files` — a new `files.full_path` /
+`полный_путь` (1.3) turns a program's path into the real one, and the libraries that come with QUEEN already
+count from the program's folder; a missing file is an error at once, naming it (fonts got the same fix). (2) **No
+sound card is no error**: the device is opened when the first sound is made; if it isn't there, everything goes
+on, quietly, and the program's output is the same — tested both ways, and CI runs PulseAudio's null sink so the
+"on" side is tested too. (3) A name missing from a Redo library now gets a hint about the .redo file, not about a
+C block (`library_no_name_redo`). Not yet: errors raised inside `window` point at `window.qn`'s line, with the
+path to it; pointing at the program's own line is a polish item for the standard library.
+**RU.** Набор для игр был неполным без звука (Hronosin: сначала звук, потом выпуск 1.3; GL подождёт). raylib.redo
+получил аудио (устройство, Sound, Music, Wave; `Is…Ready` убрали и `Is…Valid` появились в 5.5, `LoadSoundAlias` — с
+5.0: дерево версий снова в деле), а `окно` — дружелюбный слой: `звук(путь)` для коротких звуков, `музыка(путь)` —
+по ходу и по кругу (`кадр()` сам кормит всю играющую музыку — новичок не забудет `UpdateMusicStream`), `играй`,
+`стоп`, `громкость` и `тон(нота, секунды)`: писк, сделанный прямо в программе, — синус с мягкими краями, собранный
+как 8-битный .wav в памяти (список QUEEN становится массивом C, D-058). Нота — это высота в герцах или имя:
+`"ля4"`, `"до#5"`, `"A4"`, `"Bb3"` (равномерный строй, ля4 = 440). Так что у паркура есть звуки вообще без файлов
+звуков. Выборы: (1) **файлы — от папки программы**, как у `файлов`: новая `files.full_path` / `полный_путь` (1.3)
+превращает путь программы в настоящий, а библиотеки, которые приходят с QUEEN, и так считают от папки программы;
+файла нет — ошибка сразу, с его именем (шрифты получили то же исправление). (2) **Нет звуковой карты — не
+ошибка**: устройство открывается, когда делается первый звук; если его нет, всё идёт дальше, тихо, и вывод
+программы тот же — проверено в обе стороны, а CI запускает нулевой выход PulseAudio, чтобы проверялась и сторона
+«есть». (3) Имя, которого нет в библиотеке из Redo, теперь получает подсказку про файл .redo, а не про блок C
+(`library_no_name_redo`). Пока нет: ошибки внутри `окна` показывают строку `window.qn` с путём до неё; показывать
+строку самой программы — пункт причёсывания стандартной библиотеки.

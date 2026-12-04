@@ -397,6 +397,28 @@ Value f_exists(VM *vm, Value *a, int argc, const Node *at, const char *fn)
     return v_bool(path_exists(full, full_n));
 }
 
+/* full_path(path): where that path really leads — from the folder of the file the line is in (for a library
+ * that comes with QUEEN: the program's folder), made absolute. The file needn't exist. (1.3) */
+Value f_full_path(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)argc;
+    Text *shown = path_arg(vm, a, at, fn);
+    size_t full_n;
+    const char *full = full_path(vm, shown, &full_n, at);
+    StrBuf b;
+    sb_init(&b);
+    if (full_n && full[0] != '/') {
+        char cwd[4096];
+        if (getcwd(cwd, sizeof cwd)) { sb_append_cstr(&b, cwd); sb_append_char(&b, '/'); }
+    }
+    size_t i = 0;
+    while (i + 1 < full_n && full[i] == '.' && full[i + 1] == '/') i += 2;     /* no "./" in the middle */
+    sb_append(&b, full + i, full_n - i);
+    Value r = text_new(vm, b.data ? b.data : "", b.len);
+    sb_free(&b);
+    return r;
+}
+
 Value f_delete(VM *vm, Value *a, int argc, const Node *at, const char *fn)
 {
     (void)argc;

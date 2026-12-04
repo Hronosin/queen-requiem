@@ -8,9 +8,13 @@
 //
 // Every name is here in English and in Russian. Positions are pixels from the top-left corner;
 // sizes are pixels; colors are dictionaries {r, g, b, a} (0…255) — window.color(r, g, b) makes one.
+// Files (sounds, music, fonts) are found from the program's folder.
 // Need more? Everything raylib has: as library use "raylib" named rl.
 
 as library use "raylib" named rl
+use files
+
+rl.SetTraceLogLevel(rl.LOG_WARNING)                  // raylib talks a lot: only its warnings
 
 let is_open = false
 let drawing = false
@@ -31,6 +35,14 @@ let LETTERS = (" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]
                "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюяІіЇїЄєҐґ" +
                "№—–…«»“”‘’°×·•←→↑↓♥★")
 let FONT_SIZE = 64
+let audio = "not yet"                               // "on", "off" (no sound card: everything stays quiet)
+let music_on = []                                    // music playing now: frame() feeds it
+
+// the full path of a file the program names; a file that isn't there is an honest error right here
+func file_here(path):
+    if not exists(path):
+        read(path)                                   // says which file and where it was looked for
+    return full_path(path)
 
 // ---------------------------------------------------------------- the window
 
@@ -39,7 +51,6 @@ func open(width, height, title):
     if is_open:
         rl.SetWindowTitle(title)
         return nothing
-    rl.SetTraceLogLevel(rl.LOG_WARNING)              // raylib talks a lot: only its warnings
     rl.SetConfigFlags(rl.FLAG_MSAA_4X_HINT)
     rl.InitWindow(round(width), round(height), title)
     rl.SetTargetFPS(60)
@@ -53,7 +64,7 @@ func open(width, height, title):
 func use_font(path):
     let count = 0
     let codes = rl.LoadCodepoints(LETTERS, pointer to count)
-    let loaded = rl.LoadFontEx(path, FONT_SIZE, codes, count)
+    let loaded = rl.LoadFontEx(file_here(path), FONT_SIZE, codes, count)
     rl.UnloadCodepoints(codes)
     rl.SetTextureFilter(loaded.texture, rl.TEXTURE_FILTER_BILINEAR)
     if font != nothing:
@@ -71,6 +82,9 @@ func frame():
     if rl.WindowShouldClose():
         close()
         return false
+    if audio = "on":
+        for each m in music_on:                      // music plays on only if it is fed every frame
+            rl.UpdateMusicStream(m)
     rl.BeginDrawing()
     drawing = true
     return true
@@ -86,6 +100,10 @@ func close():
             font = nothing
         rl.CloseWindow()
         is_open = false
+    if audio = "on":
+        rl.CloseAudioDevice()
+        audio = "off"
+        music_on = []
 
 func width():
     return rl.GetScreenWidth()
@@ -184,6 +202,116 @@ func touch(a, b):
         return rl.CheckCollisionCircleRec(rl.Vector2(b.x, b.y), b.r, rl.Rectangle(a.x, a.y, a.w, a.h))
     return rl.CheckCollisionRecs(rl.Rectangle(a.x, a.y, a.w, a.h), rl.Rectangle(b.x, b.y, b.w, b.h))
 
+// ---------------------------------------------------------------- sound
+
+// Without a sound card everything here still works — quietly: the game goes on.
+func start_audio():
+    if audio = "not yet":
+        rl.SetTraceLogLevel(rl.LOG_ERROR)            // no sound card is no reason to shout
+        rl.InitAudioDevice()
+        rl.SetTraceLogLevel(rl.LOG_WARNING)
+        if rl.IsAudioDeviceReady():
+            audio = "on"
+        else:
+            audio = "off"
+    return audio = "on"
+
+// a sound from a file (.wav, .ogg, .mp3, .qoa) — whole in memory, for short sounds
+func sound(path):
+    let full = file_here(path)
+    if not start_audio():
+        return rl.Sound()
+    return rl.LoadSound(full)
+
+// music from a file — played as it goes, round and round; play(it) to start
+func music(path):
+    let full = file_here(path)
+    let m = rl.Music()
+    if start_audio():
+        m = rl.LoadMusicStream(full)
+    m.looping = true
+    return m
+
+// plays a sound (from the start) or music (from where it stopped)
+func play(s):
+    let on = audio = "on"
+    if "looping" in s:
+        if not (s in music_on):
+            add(music_on, s)
+        if on:
+            rl.PlayMusicStream(s)
+    else if on:
+        rl.PlaySound(s)
+
+func stop(s):
+    let on = audio = "on"
+    if "looping" in s:
+        if s in music_on:
+            remove(music_on, s)
+        if on:
+            rl.StopMusicStream(s)
+    else if on:
+        rl.StopSound(s)
+
+// how loud: 0 silent … 1 as it is
+func volume(s, how):
+    if audio != "on":
+        return nothing
+    if "looping" in s:
+        rl.SetMusicVolume(s, how)
+    else:
+        rl.SetSoundVolume(s, how)
+
+// a beep made right here, no file needed: a pitch in hertz (440) or a note ("A4", "ля4", "до#5", "Bb3"),
+// and how long, in seconds
+let NOTES = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11,
+             "до": 0, "ре": 2, "ми": 4, "фа": 5, "соль": 7, "ля": 9, "си": 11}
+
+func pitch(note):
+    if type(note) = type(0):
+        return note
+    let name = lower(text(note))
+    let step = nothing
+    for each n in keys(NOTES):
+        if starts(name, n) and (step = nothing or length(n) > length(step)):
+            step = n
+    if step = nothing:
+        return NOTES[name]                           // not a note: the error lists the ones there are
+    let rest = part(name, length(step), length(name) - 1)
+    let semis = NOTES[step]
+    if starts(rest, "#"):
+        semis += 1
+        rest = part(rest, 1, length(rest) - 1)
+    else if starts(rest, "b"):
+        semis -= 1
+        rest = part(rest, 1, length(rest) - 1)
+    let octave = 4
+    if rest != "":
+        octave = number(rest)
+    return 440 * 2 ** ((octave * 12 + semis - 57) / 12)
+
+func bytes4(x):
+    return [x % 256, floor(x / 256) % 256, floor(x / 65536) % 256, floor(x / 16777216) % 256]
+
+func tone(note, seconds):
+    let hz = pitch(note)
+    if not start_audio():
+        return rl.Sound()
+    let rate = 22050
+    let n = max(1, round(seconds * rate))
+    let fade = min(n, 400)                           // soft ends: no clicks
+    let wav = ([82, 73, 70, 70] + bytes4(36 + n) + [87, 65, 86, 69, 102, 109, 116, 32, 16, 0, 0, 0, 1, 0, 1, 0] +
+               bytes4(rate) + bytes4(rate) + [1, 0, 8, 0, 100, 97, 116, 97] + bytes4(n))    // a .wav, 8-bit, mono
+    let i = 0
+    while i < n:
+        let edge = min(1, i / fade, (n - 1 - i) / fade)
+        add(wav, round(128 + 90 * edge * sin(2 * 3.141592653589793 * hz * i / rate)))
+        i += 1
+    let wave = rl.LoadWaveFromMemory(".wav", wav, length(wav))
+    let made = rl.LoadSoundFromWave(wave)
+    rl.UnloadWave(wave)
+    return made
+
 // ---------------------------------------------------------------- colors
 
 let white = rl.WHITE
@@ -242,3 +370,12 @@ let голубой = sky
 let коричневый = brown
 let золотой = gold
 let фон = background
+let звук = sound
+let музыка = music
+let играй = play
+let сыграй = play
+let стоп = stop
+let останови = stop
+let громкость = volume
+let тон = tone
+let нота = tone
