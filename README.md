@@ -222,8 +222,13 @@ while window.frame():
 
 <p align="center"><img src="docs/img/starfall.png" width="480" alt="Starfall, a QUEEN mini-game"></p>
 
-`examples/13_звездопад.qn` is a whole little game (catch the falling stars) in 50 lines. All of raylib's
-names are there too: `as library use "raylib" named rl`.
+`examples/13_звездопад.qn` is a whole little game (catch the falling stars) in 50 lines.
+`examples/14_паркур.qn` is a one-level platformer: running, jumps that forgive a late press, wall jumps, a
+lift, spikes and checkpoints — physics in even steps, so it plays the same at 30 Hz and at 240 Hz.
+
+<p align="center"><img src="docs/img/parkour.png" width="480" alt="Parkour, a QUEEN platformer"></p>
+
+All of raylib's names are there too: `as library use "raylib" named rl`.
 
 Nothing is downloaded behind your back: a file or library is there (by hand or fetched), or it's an
 explained error. If C crashes, QUEEN says which function, from which library, on which line — and stops.
