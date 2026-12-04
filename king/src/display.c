@@ -169,6 +169,10 @@ static void fmt_rec(VM *vm, StrBuf *out, Value v, bool nested, int depth, const 
         sb_append_cstr(out, catalog_get("type", m->lib ? "library" : "file", g_display));
         sb_append_char(out, ' ');
         sb_append_cstr(out, m->lib ? sym_name(vm, m->lib_sym) : vm->files.data[m->file].name);
+        if (m->redo && m->ver >= 0) {                /* <library raylib.redo, 5.5> */
+            sb_append_cstr(out, ", ");
+            sb_append(out, m->redo->l1.data[m->ver]->s1.s, m->redo->l1.data[m->ver]->s1.n);
+        }
         sb_append_char(out, '>');
         return;
     }

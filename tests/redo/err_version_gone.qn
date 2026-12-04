@@ -1,0 +1,3 @@
+as library use "parts/versions.redo" named q version "2.0"
+let x = 1
+say q.poke(pointer to x)

@@ -124,6 +124,10 @@ typedef struct {
     int file;               /* the file it is (a file), or the file that brought it in (a library) */
     bool lib;               /* a C library: `as library use` (D-055) */
     int lib_sym;            /* the library's name as written */
+    const Node *redo;       /* a library from a Redo file: that file (N_REDO), else NULL */
+    int ver;                /* …and the version it is used as: an index into redo->l1 (N_CVERSION), -1 unknown */
+    Str libfile;            /* …the library file that loaded ("libraylib.so.550") */
+    int found;              /* …and the version that file says it is: an index as ver, -1 unknown */
 } Module;
 /* a function of a C library: its address and its prototype from the block (N_CDECL, lives with its file) */
 typedef struct { Obj h; void *fn; const Node *decl; int lib_sym; int sbase; } CFunc;   /* sbase: its .redo's structs */
@@ -528,6 +532,7 @@ Value wg_radians(VM *vm, Value deg, const Node *at);
 void clib_use(VM *vm, const Node *at);                         /* as library use "…" [named x]: + prototypes */
 Value clib_call(VM *vm, CFunc *f, const Value *args, int argc, const Node *at);
 Value clib_make(VM *vm, CMaker *m, const Value *args, int argc, const Node *at);   /* rl.Vector2(10, 20) */
+bool redo_has(const Node *redo, const Node *d, int ver, const Node **gone);   /* is d in that version? (D-059) */
 void clib_free(VM *vm);                                        /* layouts and lent memory, at the end */   /* degrees -> radians while running (weathergirl.c) */
 int vm_order(Value a, Value b, bool *ok);   /* <0, 0, >0 like `<` (§6.6); *ok false: they can't be compared */
 void vm_root(VM *vm, Value v);          /* keeps a value alive for Episode X while a builtin calls QUEEN code */

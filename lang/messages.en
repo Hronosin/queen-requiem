@@ -191,7 +191,7 @@ c_text_nul = Value {pos} of {fn} ({param}) is text with a zero character inside:
 c_not_finite = {fn} gave back {v}: QUEEN's numbers are always finite.
 c_crashed = The C function {fn} from {lib} crashed the program ({signal}).
 # Redo files (1.2, D-056)
-redo_unknown_line = A Redo file has four kinds of lines — library, struct, const, func — and '{got}' isn't one of them.
+redo_unknown_line = A Redo file has five kinds of lines — library, versions, struct, const, func — and '{got}' isn't one of them.
 redo_no_library = A Redo file has to say which library it describes: a line library "…" .
 redo_library_twice = The library is already named on line {first}: name all the files to try on that one line.
 redo_struct_block = Under struct {name} come its fields, one or more a line, in a block.
@@ -217,6 +217,24 @@ c_struct_too_big = {name} gives back a struct bigger than {max} bytes: QUEEN can
 c_arg_array = Value {pos} of {fn} ({param}) must be a list, a pointer from C, or nothing — not {got}.
 c_array_void = Value {pos} of {fn} ({param}) is a list, but {param} doesn't say what's inside it, so QUEEN can't lay it out for C.
 redo_no_library_here = {redo} names no library for this system ({system}).
+use_version_where = Only a library with a Redo file has versions to choose from: '{kw}' can't follow '{what}'.
+use_version_block = A library described by a C block has no versions to choose from: '{kw}' needs a Redo file.
+version_needs_text = After '{kw}' comes the version, as a text.
+redo_versions_twice = The versions are already listed above: one versions: block a file.
+redo_versions_block = Under versions: come the versions of the library, one a line, in a block.
+redo_version_twice = The version "{name}" is already listed on line {first}.
+redo_after_unknown = '{kw}' names a version listed above it, and "{name}" isn't one.
+redo_version_unknown = This file lists no version "{name}" — only {versions}.
+redo_no_versions_block = "{name}" is a version, and this file has no versions: block to list it in.
+redo_no_versions = '{name}' has no versions to choose from: its Redo file lists none, so "{version}" means nothing to it.
+redo_version_not_known = '{name}' knows no version "{version}" — only {versions}.
+redo_version_mismatch = The program asks for '{name}' version {version}, and this machine has version {found} ({lib}).
+redo_version_conflict = '{name}' is already in this program as version {had}: one program, one version of a library.
+c_since_version = '{name}' isn't in version {version}: it came in {since}.
+c_gone_version = '{name}' isn't in version {version}: it's gone since {gone}.
+c_not_in_found_library = '{name}' belongs in version {version}, and the library file found ({lib}) doesn't have it.
+c_not_in_unknown_version = The library file found ({lib}) doesn't say which version it is, and it has no '{name}'.
+c_gone_in_found_library = '{name}' is in version {version}, and this machine has version {found} ({lib}): it's gone since {gone}.
 
 [hint]
 pointer_needs_place = Like pointer to score, pointer to party[0] or pointer to hero.hp.
@@ -333,6 +351,22 @@ c_struct_missing = Give it every field; the struct's maker fills the missing one
 c_struct_extra = Check the name against the struct in the .redo file.
 c_array_void = Say what's inside in the .redo file: data: float[] (C writes void *, Redo can be more exact).
 redo_no_library_here = Add the file name it has here to the library line.
+use_version_where = Take away '{kw} …': a version only means something to a Redo file.
+use_version_block = Describe the library in a .redo file with a versions: block, or take away '{kw} …'.
+version_needs_text = For example: {kw} "5.5"
+redo_versions_block = For example:\n       versions:\n           "5.0"\n           "5.5" after "5.0"
+redo_after_unknown = List "{name}" first, on a line above.
+redo_version_unknown = Add it to the versions: block, or fix the name.
+redo_no_versions_block = List the versions first:\n       versions:\n           "{name}"
+redo_no_versions = Take away '{VERSION} …' — this library comes as it is.
+redo_version_not_known = Ask for one of those: {VERSION} "…"
+redo_version_mismatch = Update the library (Fedora: sudo dnf upgrade …), or ask for the version that is here: {VERSION} "{found}"
+redo_version_conflict = Ask for the same version everywhere, or leave '{VERSION} …' out where any version will do.
+c_since_version = It needs a newer version: ask for it on the {USE_LIBRARY} line ({VERSION} "{first}"), if this machine has it.
+c_gone_version = It was taken out in {gone}: see what that version has in its place, or ask for an older version on the {USE_LIBRARY} line ({VERSION} "…"), if this machine has it.
+c_not_in_found_library = The file may be older than its name says: update the library.
+c_not_in_unknown_version = It is probably another version than this program expects: update the library, or see in which versions the .redo file has '{name}'.
+c_gone_in_found_library = Ask for version {found} and use what it has in its place — or install version {version} next to it.
 
 [note]
 degrees_cost = Turned degrees into radians while running: a couple of CPU cycles, and an old sysadmin from the 70s is furious. Radians are free — and a number written with ° (like 90°) is turned once, before the program runs.

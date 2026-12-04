@@ -1,0 +1,12 @@
+<library <queen>/raylib.redo>
+false
+💀 Error — versions.qn, line 6
+  6 │ say rl.IsTextureValid(none)
+             ^^^^^^^^^^^^^^
+  The library file found (libraylib.so.450) doesn't say which version it is, and it has no 'IsTextureValid'.
+  💡 It is probably another version than this program expects: update the library, or see in which versions the .redo file has 'IsTextureValid'.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     rl = <library <queen>/raylib.redo>
+     none = {"id": 0, "width": 0, "height": 0, "mipmaps": 0, "format"...
+[exit 1]

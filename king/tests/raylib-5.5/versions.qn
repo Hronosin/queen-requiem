@@ -1,0 +1,7 @@
+// raylib 5.5 is here (CI builds it): the version tree of raylib.redo (D-059) at work. Needs raylib 5.5.
+as library use "raylib" named rl
+say rl
+let none = rl.Texture2D()
+say rl.IsTextureValid(none)
+say rl.DrawCircleLinesV
+say rl.IsTextureReady

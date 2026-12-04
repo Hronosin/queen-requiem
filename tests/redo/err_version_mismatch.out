@@ -1,0 +1,7 @@
+start
+💀 Error — err_version_mismatch.qn, line 2
+  2 │ as library use "parts/other_version.redo" named q version "2.0"
+                                                                ^^^^^
+  The program asks for 'parts/other_version.redo' version 2.0, and this machine has version 1.0 (./libqrtest.so).
+  💡 Update the library (Fedora: sudo dnf upgrade …), or ask for the version that is here: version "1.0"
+[exit 1]

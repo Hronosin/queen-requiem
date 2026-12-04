@@ -123,6 +123,8 @@ func write(words, x, y, size, color):
 
 // how wide a text would be, in pixels
 func text_width(words, size):
+    if text(words) = "":                             // raylib 5.0 says -spacing here; 5.5 says 0
+        return 0
     if font = nothing:
         return rl.MeasureText(text(words), round(size))
     return rl.MeasureTextEx(font, text(words), size, size / 10).x

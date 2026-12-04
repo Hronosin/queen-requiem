@@ -1,0 +1,4 @@
+// no version asked: the one that is here (the file says 2.0)
+as library use "parts/versions.redo" named q
+say q
+say q.both(true, false)

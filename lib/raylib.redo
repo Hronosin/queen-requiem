@@ -1,7 +1,23 @@
-// raylib 5.5 for QUEEN (D-057) — a part of it: window, drawing, text and fonts, input, collisions, textures.
-// Names are raylib's own: as library use "raylib" named rl  ->  rl.DrawCircleV(rl.Vector2(10, 20), 8, rl.RED)
+// raylib 4.5, 5.0 and 5.5 for QUEEN (D-057, D-059) — a part of it: window, drawing, text and fonts, input,
+// collisions, textures. Names are raylib's own:
+//     as library use "raylib" named rl                  ->  rl.DrawCircleV(rl.Vector2(10, 20), 8, rl.RED)
+//     as library use "raylib" named rl version "5.5"    ->  exactly 5.5, or a clear error
 // The friendly layer on top is "window" / "окно" (lib/window.qn).
-library "libraylib.so.550", "libraylib.so", "libraylib.550.dylib", "libraylib.dylib"
+// "…450" says no version: raylib 4.5 has that name, and so has 5.0 when built with CMake (Fedora, Homebrew).
+library:
+    "libraylib.so.550" version "5.5"
+    "libraylib.so.500" version "5.0"
+    "libraylib.so.450"
+    "libraylib.so"
+    "libraylib.550.dylib" version "5.5"
+    "libraylib.500.dylib" version "5.0"
+    "libraylib.450.dylib"
+    "libraylib.dylib"
+
+versions:
+    "4.5"
+    "5.0" after "4.5"
+    "5.5" after "5.0"
 
 struct Vector2:
     x, y: float
@@ -100,7 +116,7 @@ func DrawPixelV(position: Vector2, color: Color)
 func DrawLineV(startPos: Vector2, endPos: Vector2, color: Color)
 func DrawLineEx(startPos: Vector2, endPos: Vector2, thick: float, color: Color)
 func DrawCircleV(center: Vector2, radius: float, color: Color)
-func DrawCircleLinesV(center: Vector2, radius: float, color: Color)
+func DrawCircleLinesV(center: Vector2, radius: float, color: Color) since "5.0"
 func DrawRectangleV(position: Vector2, size: Vector2, color: Color)
 func DrawRectangleRec(rec: Rectangle, color: Color)
 func DrawRectangleLinesEx(rec: Rectangle, lineThick: float, color: Color)
@@ -145,7 +161,8 @@ func CheckCollisionPointCircle(point: Vector2, center: Vector2, radius: float) -
 // textures
 func LoadTexture(fileName: text) -> Texture2D
 func UnloadTexture(texture: Texture2D)
-func IsTextureValid(texture: Texture2D) -> bool
+func IsTextureReady(texture: Texture2D) -> bool gone "5.5"
+func IsTextureValid(texture: Texture2D) -> bool since "5.5"
 func DrawTexture(texture: Texture2D, posX: int, posY: int, tint: Color)
 func DrawTextureV(texture: Texture2D, position: Vector2, tint: Color)
 func DrawTextureEx(texture: Texture2D, position: Vector2, rotation: float, scale: float, tint: Color)

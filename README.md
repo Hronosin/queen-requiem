@@ -200,9 +200,13 @@ struct Vector2:                               rl.DrawCircleV(v, 8, rl.RED)
 func DrawCircleV(center: Vector2, radius: float, color: Color)
 ```
 
+Libraries change, so a Redo file can keep their **version tree** — what came in when, what went away — and a
+program can ask for exactly one (`as library use "raylib" named rl version "5.5"`): what isn't in that version
+isn't there, and reaching for it says "came in 5.5" or "gone since 5.5" (D-059).
+
 ### A window for games (1.3, in `main`)
 
-`window` (`окно`) comes with QUEEN: a friendly layer on raylib 5.5 (`sudo dnf install raylib`), every name in
+`window` (`окно`) comes with QUEEN: a friendly layer on raylib 5.5 or 5.0 (`sudo dnf install raylib`), every name in
 English and Russian. The game loop is just a `while`:
 
 ```
@@ -278,7 +282,7 @@ Show the same program in another language:
 5. ~~Tests (golden files, CI)~~ ✅ v0.5.1 · ~~Files~~ ✅ v0.6
 6. ~~Freeze v0.x — spec + tests become the contract~~ 🧊 v0.7 (D-025, D-027)
 7. ~~KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test~~ 👑 **v1.0** — [how](king/README.md) · ~~comments `//`, `/* */`~~ ✅
-8. ~~Redo files: C libraries with structs, in QUEEN's shape~~ ✅ 1.3 (D-056) · ~~`window` — graphics via raylib, mini-games~~ ✅ 1.3 (D-057) · sound
+8. ~~Redo files: C libraries with structs, in QUEEN's shape~~ ✅ 1.3 (D-056) · ~~`window` — graphics via raylib, mini-games~~ ✅ 1.3 (D-057) · ~~version trees~~ ✅ 1.3 (D-059) · OpenGL (`as api use`) · sound
 9. Goals (`find … where …`), range promises (`let hp: 0..100`, D-031)
 10. ~~Several files (`as file use`), pointers, C libraries (`as library use`)~~ 👑 **v1.2** · manual memory with a watching allocator (D-017)
 11. QRDK — the Queen Requiem Development Kit (D-037), with `.qro` build orders

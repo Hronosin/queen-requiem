@@ -1,0 +1,10 @@
+<library <queen>/raylib.redo, 5.0>
+💀 Error — older_asked.qn, line 4
+  4 │ say rl.IsTextureValid
+             ^^^^^^^^^^^^^^
+  'IsTextureValid' isn't in version 5.0: it came in 5.5.
+  💡 It needs a newer version: ask for it on the as library use line (version "5.5"), if this machine has it.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     rl = <library <queen>/raylib.redo, 5.0>
+[exit 1]

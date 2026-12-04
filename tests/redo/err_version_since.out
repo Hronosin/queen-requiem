@@ -1,0 +1,10 @@
+start
+💀 Error — err_version_since.qn, line 3
+  3 │ say q.sum10(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+            ^^^^^
+  'sum10' isn't in version 1.5: it came in 2.0.
+  💡 It needs a newer version: ask for it on the as library use line (version "2.0"), if this machine has it.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     q = <library parts/versions.redo, 1.5>
+[exit 1]

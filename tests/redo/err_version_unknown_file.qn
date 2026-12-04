@@ -1,0 +1,4 @@
+as library use "parts/unversioned.redo" named q
+say q
+say q.biggest()
+say q.promised()

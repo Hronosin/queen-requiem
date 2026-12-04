@@ -1,0 +1,4 @@
+// 5.0 asked for, 5.5 here: a newer one of the same line will do, and the program sees 5.0
+as library use "raylib" named rl version "5.0"
+say rl
+say rl.IsTextureValid

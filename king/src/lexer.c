@@ -387,12 +387,11 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
                     int nc;
                     unsigned langs;
                     bool found = maps_phrase(sb_cstr(&key), key.len, canon, &nc, &langs);
-                    if (found && nc == 1 && !strcmp(canon[0], "named")              /* a keyword only right */
-                        && !(out->len == line_tok + 2 && out->data[line_tok].kind == T_KW   /* after what */
-                             && (str_eq(out->data[line_tok].value, "use_file")              /* as … use */
-                                 || str_eq(out->data[line_tok].value, "use_module")         /* brings in */
-                                 || str_eq(out->data[line_tok].value, "use_library"))))
-                        found = false;                       /* elsewhere `named` stays a name, as in 1.0 */
+                    if (found && nc == 1 && (!strcmp(canon[0], "named") || !strcmp(canon[0], "version"))
+                        && !((out->len == line_tok + 2 || out->len == line_tok + 4)   /* keywords only right */
+                             && out->data[line_tok].kind == T_KW                      /* after what as … use */
+                             && use_kind_of(out->data[line_tok].value)))              /* brings in, or after */
+                        found = false;              /* the other one; elsewhere they stay names, as in 1.0 */
                     if (found) {
                         size_t s = ws_[0], e = we_[size - 1];
                         Str raw = slice(ctx, &L, s, e);

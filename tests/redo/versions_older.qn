@@ -1,0 +1,8 @@
+// 2.0 is here, the program asks for 1.5: a newer one of the same line will do,
+// and the program sees 1.5 — poke is still there, sum10 not yet
+as library use "parts/versions.redo" version "1.5" named q
+say q
+let x = 7
+say q.poke(pointer to x)
+say q.ANSWER
+inspect q

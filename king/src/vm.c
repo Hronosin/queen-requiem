@@ -833,10 +833,49 @@ static void call_value(VM *vm, int argc, const Node *at);
 static void member_hints(VM *vm, Str name, Instance *o);
 
 /* a name a file made (enemies.spawn), or the error that it has no such name */
+/* A Redo file declares it, and still it isn't there (D-059): not in this version, or not in the file found */
+static void version_missing(VM *vm, const Module *m, const Node *at)
+{
+    const Node *d = NULL;
+    for (size_t i = 0; i < m->redo->l1.len && !d; i++) {
+        const Node *x = m->redo->l1.data[i];
+        if ((x->kind == N_CDECL || x->kind == N_CCONST) && x->s1.n == at->s1.n && !memcmp(x->s1.s, at->s1.s, at->s1.n))
+            d = x;
+    }
+    if (!d) return;
+    const Node *gone;
+    bool there = redo_has(m->redo, d, m->ver, &gone);
+    const char *key = there ? (m->ver >= 0 ? "c_not_in_found_library" : "c_not_in_unknown_version")
+                            : gone ? "c_gone_version" : "c_since_version";
+    if (there && m->found >= 0 && m->found != m->ver && !redo_has(m->redo, d, m->found, &gone) && gone)
+        key = "c_gone_in_found_library";        /* asked for 5.0, 5.5 is here, and 5.5 took it away */
+    Str ver = m->ver >= 0 ? m->redo->l1.data[m->ver]->s1 : (Str){"", 0};
+    rt_begin(vm, key, at);
+    rt_param(vm, "name", at->s1.s, at->s1.n);
+    rt_param(vm, "lib", m->libfile.s, m->libfile.n);
+    rt_param(vm, "version", ver.s, ver.n);
+    StrBuf since;
+    sb_init(&since);
+    for (size_t i = 0; i < d->l2.len; i++)
+        if (!d->l2.data[i]->flag) {
+            if (since.len) sb_append_cstr(&since, ", ");
+            else rt_param(vm, "first", d->l2.data[i]->s1.s, d->l2.data[i]->s1.n);   /* for the hint */
+            sb_append(&since, d->l2.data[i]->s1.s, d->l2.data[i]->s1.n);
+        }
+    rt_param(vm, "since", since.data ? since.data : "", since.len);
+    sb_free(&since);
+    if (gone) rt_param(vm, "gone", gone->s1.s, gone->s1.n);
+    if (m->found >= 0) rt_param(vm, "found", m->redo->l1.data[m->found]->s1.s, m->redo->l1.data[m->found]->s1.n);
+    rt_hints(vm);
+    rt_hint(vm, key);
+    rt_throw(vm);
+}
+
 static Var *module_var(VM *vm, Module *m, const Node *at)
 {
     Var *v = scope_get_local(m->scope, sym_intern(vm, at->s1.s, at->s1.n));
     if (v) return v;
+    if (m->redo) version_missing(vm, m, at);
     rt_begin(vm, m->lib ? "library_no_name" : "file_no_name", at);
     rt_param(vm, "name", at->s1.s, at->s1.n);
     rt_param_cstr(vm, "path", m->lib ? sym_name(vm, m->lib_sym) : vm->files.data[m->file].name);

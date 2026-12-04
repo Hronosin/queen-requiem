@@ -56,8 +56,13 @@ jobs:
           ./queen test --engine "$PWD/queen-arm64.sh"
 
   window:
-    # the libraries that come with QUEEN (D-057): raylib 5.5 built from source, a real window under Xvfb
+    # the libraries that come with QUEEN (D-057): raylib built from source, a real window under Xvfb;
+    # 5.5 and 5.0 — the version tree of raylib.redo (D-059) meets both
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        raylib: ["5.5", "5.0"]
     steps:
       - uses: actions/checkout@v4
       - name: raylib's build needs and a screen nobody sees
@@ -65,9 +70,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq cmake xvfb libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
             libxi-dev libgl1-mesa-dev libgl1-mesa-dri fonts-dejavu-core
-      - name: raylib 5.5
+      - name: raylib ${{ matrix.raylib }}
         run: |
-          git clone -q --depth 1 --branch 5.5 https://github.com/raysan5/raylib.git /tmp/raylib
+          git clone -q --depth 1 --branch ${{ matrix.raylib }} https://github.com/raysan5/raylib.git /tmp/raylib
           cmake -S /tmp/raylib -B /tmp/raylib/build -DBUILD_SHARED_LIBS=ON -DBUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/raylib/build -j4
           sudo cmake --install /tmp/raylib/build
@@ -76,3 +81,4 @@ jobs:
         run: |
           make
           xvfb-run -a -s "-screen 0 1024x768x24" ./queen test king/tests/window
+          ./queen test king/tests/raylib-${{ matrix.raylib }}

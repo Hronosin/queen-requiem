@@ -959,6 +959,7 @@ static void add_function(VM *vm, Scope *scope, void *h, const Node *d, Str lib, 
     dlerror();
     void *sym = dlsym(h, name);
     free(name);
+    if (!sym && d->l2.len) return;          /* it has versions: missing here, its name explains it (module_var) */
     if (!sym) {
         rt_begin(vm, "c_no_function", d);
         rt_param(vm, "name", d->s1.s, d->s1.n);
@@ -996,7 +997,85 @@ static Module *library_module(VM *vm, Scope *scope, int file, int lib_sym)
     m->file = file;
     m->lib = true;
     m->lib_sym = lib_sym;
+    m->ver = m->found = -1;
     return m;
+}
+
+/* ---------- versions (D-059): a tree in the Redo file, `since` and `gone` on its funcs and consts ---------- */
+
+static int ver_no(const Node *redo, Str name)
+{
+    for (size_t i = 0; i < redo->l1.len; i++) {
+        const Node *d = redo->l1.data[i];
+        if (d->kind == N_CVERSION && d->s1.n == name.n && !memcmp(d->s1.s, name.s, name.n)) return (int)i;
+    }
+    return -1;
+}
+
+static bool has_versions(const Node *redo)
+{
+    for (size_t i = 0; i < redo->l1.len; i++) if (redo->l1.data[i]->kind == N_CVERSION) return true;
+    return false;
+}
+
+/* anc is v, or comes before it in the tree */
+static bool ver_within(const Node *redo, int anc, int v)
+{
+    for (int hops = 0; v >= 0 && hops <= (int)redo->l1.len; hops++, v = redo->l1.data[v]->cval)
+        if (v == anc) return true;
+    return false;
+}
+
+/* There in version ver: no `since`, or one that ver grew from — and no `gone` that ver grew from.
+ * An unknown version (-1) has it all: the library file then says what is there. */
+bool redo_has(const Node *redo, const Node *d, int ver, const Node **gone)
+{
+    *gone = NULL;
+    if (ver < 0) return true;
+    bool since = false, since_ok = false;
+    for (size_t i = 0; i < d->l2.len; i++) {
+        const Node *m = d->l2.data[i];
+        bool within = ver_within(redo, ver_no(redo, m->s1), ver);
+        if (m->flag && within) { *gone = m; return false; }
+        if (!m->flag) { since = true; since_ok |= within; }
+    }
+    return !since || since_ok;
+}
+
+static void ver_list(const Node *redo, StrBuf *b)
+{
+    for (size_t i = 0; i < redo->l1.len; i++)
+        if (redo->l1.data[i]->kind == N_CVERSION) {
+            if (b->len) sb_append_cstr(b, ", ");
+            sb_append_char(b, '"');
+            sb_append(b, redo->l1.data[i]->s1.s, redo->l1.data[i]->s1.n);
+            sb_append_char(b, '"');
+        }
+}
+
+/* `version "5.5"` on the use line: one this Redo file knows; -1 when none was asked for */
+static int asked_version(VM *vm, const Node *at, const Node *redo)
+{
+    if (!at->n1) return -1;
+    if (!has_versions(redo)) {
+        rt_begin(vm, "redo_no_versions", at->n1);
+        rt_param(vm, "name", at->s1.s, at->s1.n);
+        rt_param(vm, "version", at->n1->s1.s, at->n1->s1.n);
+        rt_throw(vm);
+    }
+    int v = ver_no(redo, at->n1->s1);
+    if (v < 0) {
+        StrBuf all;
+        sb_init(&all);
+        ver_list(redo, &all);
+        rt_begin(vm, "redo_version_not_known", at->n1);
+        rt_param(vm, "name", at->s1.s, at->s1.n);
+        rt_param(vm, "version", at->n1->s1.s, at->n1->s1.n);
+        rt_param(vm, "versions", all.data ? all.data : "", all.len);
+        sb_free(&all);
+        rt_throw(vm);
+    }
+    return v;
 }
 
 /* a constant of a .redo file: a number, a text, true/false/nothing, or Struct(values…) */
@@ -1039,6 +1118,16 @@ static void use_redo(VM *vm, const Node *at, int bind, const char *package)
             rt_param_cstr(vm, "path", vm->files.data[idx].name);
             rt_throw(vm);
         }
+        Module *had = (Module *)mv.as.o;
+        int want = asked_version(vm, at, had->redo);
+        if (want >= 0 && want != had->ver) {             /* one program, one version of a library */
+            rt_begin(vm, "redo_version_conflict", at->n1);
+            rt_param(vm, "name", at->s1.s, at->s1.n);
+            rt_param(vm, "version", at->n1->s1.s, at->n1->s1.n);
+            if (had->ver >= 0) rt_param(vm, "had", had->redo->l1.data[had->ver]->s1.s, had->redo->l1.data[had->ver]->s1.n);
+            else rt_param_cstr(vm, "had", "?");
+            rt_throw(vm);
+        }
         scope_set(vm, vm->frames[vm->nframes - 1].scope, bind, mv);
         return;
     }
@@ -1047,8 +1136,12 @@ static void use_redo(VM *vm, const Node *at, int bind, const char *package)
     const char *shown = vm->files.data[idx].name;
     int lib_sym = sym_intern(vm, shown, strlen(shown));
 
+    int want = asked_version(vm, at, redo);
+
     /* the library it said it needs — before anything runs, and it stands its ground (D-047).
-     * Only this system's files are tried and named: a Linux user hears nothing about .dylib. */
+     * Only this system's files are tried and named: a Linux user hears nothing about .dylib.
+     * With a version asked for (D-059): first the files of exactly that version, then of a newer one of its line,
+     * then the other versions' — only to say which one is here instead —, then the files that name no version. */
     void *h = NULL;
     const char *why = NULL;
     Str lib = {"", 0};
@@ -1059,12 +1152,35 @@ static void use_redo(VM *vm, const Node *at, int bind, const char *package)
         if (!for_this_system(redo->l2.data[i]->s1)) continue;
         if (ours++) sb_append_cstr(&names, ", ");
         sb_append(&names, redo->l2.data[i]->s1.s, redo->l2.data[i]->s1.n);
-        if (h) continue;
-        bool exists;
-        const char *w;
-        h = open_library(vm, redo->l2.data[i]->s1, vm_file_dir(vm, idx), redo->l2.data[i], &exists, &w);
-        if (w && !why) why = w;                       /* the first refusal says the most */
-        if (h) lib = redo->l2.data[i]->s1;            /* the one that loaded: errors name it */
+    }
+    int found = -1, hit = -1;
+    char why_buf[512];
+    for (int pass = 0; pass < 4 && !h; pass++)
+        for (size_t i = 0; i < redo->l2.len && !h; i++) {
+            const Node *e = redo->l2.data[i];
+            if (!for_this_system(e->s1)) continue;
+            int ev = e->n1 ? ver_no(redo, e->n1->s1) : -1;
+            int kind = want < 0 || ev == want ? 0 : !e->n1 ? 3 : ver_within(redo, want, ev) ? 1 : 2;
+            if (kind != pass) continue;
+            bool exists;
+            const char *w;
+            h = open_library(vm, e->s1, vm_file_dir(vm, idx), e, &exists, &w);
+            if (w && !why) {                          /* the first refusal says the most — copied: */
+                snprintf(why_buf, sizeof why_buf, "%s", w);   /* the next dlopen reuses dlerror's text */
+                why = why_buf;
+            }
+            if (h) { lib = e->s1; found = ev; hit = pass; }   /* the one that loaded: errors name it */
+        }
+    if (hit == 2) {                                  /* only another version is here */
+        sb_free(&names);
+        rt_begin(vm, "redo_version_mismatch", at->n1);
+        rt_param(vm, "name", at->s1.s, at->s1.n);
+        rt_param(vm, "version", at->n1->s1.s, at->n1->s1.n);
+        rt_param(vm, "found", redo->l1.data[found]->s1.s, redo->l1.data[found]->s1.n);
+        rt_param(vm, "lib", lib.s, lib.n);
+        rt_hints(vm);
+        rt_hint(vm, "redo_version_mismatch");
+        rt_throw(vm);
     }
     if (!h) {
         rt_begin(vm, ours ? "redo_library_missing" : "redo_no_library_here", redo->l2.data[0]);
@@ -1090,6 +1206,8 @@ static void use_redo(VM *vm, const Node *at, int bind, const char *package)
         lay_out(vm, &vm->cstructs.data[vm->cstructs.len - 1]);
     }
     Scope *scope = library_scope(vm, lib_sym);
+    int ver = want >= 0 ? want : found;                  /* the program sees the version it asked for */
+    const Node *gone;
     for (size_t i = 0, no = 0; i < redo->l1.len; i++) {
         const Node *d = redo->l1.data[i];
         if (d->kind == N_CSTRUCT) {
@@ -1097,6 +1215,10 @@ static void use_redo(VM *vm, const Node *at, int bind, const char *package)
             mk->sidx = sbase + (int)no++;
             mk->lib_sym = lib_sym;
             scope_set(vm, scope, sym_intern(vm, d->s1.s, d->s1.n), v_obj(mk));
+        } else if (d->kind == N_CVERSION) {
+            continue;
+        } else if (!redo_has(redo, d, ver, &gone)) {
+            continue;                                    /* not in this version: its name explains (module_var) */
         } else if (d->kind == N_CDECL) {
             add_function(vm, scope, h, d, lib, lib_sym, sbase);
         } else {                                         /* a constant */
@@ -1107,6 +1229,10 @@ static void use_redo(VM *vm, const Node *at, int bind, const char *package)
         }
     }
     Module *m = library_module(vm, scope, idx, lib_sym);
+    m->redo = redo;
+    m->ver = ver;
+    m->libfile = lib;
+    m->found = found;
     vm->files.data[idx].module = v_obj(m);
     vm->files.data[idx].state = FILE_DONE;
     scope_set(vm, vm->frames[vm->nframes - 1].scope, bind, v_obj(m));

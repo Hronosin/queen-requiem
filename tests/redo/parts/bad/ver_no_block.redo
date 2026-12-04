@@ -1,0 +1,3 @@
+library "./libqrtest.so" version "1.0"
+
+func biggest() -> uint64_t

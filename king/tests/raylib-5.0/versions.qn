@@ -1,0 +1,6 @@
+// raylib 5.0 built with CMake is named libraylib.so.450 — the name of 4.5 too, so it says no version (D-059)
+as library use "raylib" named rl
+say rl
+let none = rl.Texture2D()
+say rl.IsTextureReady(none)
+say rl.IsTextureValid(none)

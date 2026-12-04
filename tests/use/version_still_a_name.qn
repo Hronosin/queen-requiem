@@ -1,0 +1,8 @@
+// `version` is a keyword only in an `as … use` line, right after the path or after `named X` (D-059):
+// elsewhere it is a name, as it was in 1.0
+let version = "1.0"
+say version
+as file use "parts/enemies.qn" named version
+say version.count
+let версии = 2
+say версии

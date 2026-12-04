@@ -191,7 +191,7 @@ c_text_nul = Значение {pos} для {fn} ({param}) — текст с ну
 c_not_finite = {fn} вернула {v}: числа QUEEN всегда конечны.
 c_crashed = Функция C {fn} из {lib} уронила программу ({signal}).
 # файлы Redo (1.2, D-056)
-redo_unknown_line = В файле Redo четыре вида строк — library, struct, const, func, — и «{got}» не из них.
+redo_unknown_line = В файле Redo пять видов строк — library, versions, struct, const, func, — и «{got}» не из них.
 redo_no_library = Файл Redo должен сказать, какую библиотеку он описывает: строка library "…" .
 redo_library_twice = Библиотека уже названа на строке {first}: перечисли все файлы, которые пробовать, в той одной строке.
 redo_struct_block = Под struct {name} идут её поля, по одному или несколько на строку, блоком.
@@ -217,6 +217,24 @@ c_struct_too_big = {name} возвращает структуру больше {
 c_arg_array = Значение {pos} для {fn} ({param}) должно быть списком, указателем из C или ничем — а не {got}.
 c_array_void = Значение {pos} для {fn} ({param}) — список, но {param} не говорит, что внутри, и QUEEN не знает, как разложить его для C.
 redo_no_library_here = {redo} не называет библиотеку для этой системы ({system}).
+use_version_where = Версии, из которых можно выбрать, бывают только у библиотеки с Redo-файлом: после «{what}» «{kw}» не ставят.
+use_version_block = У библиотеки, описанной блоком C, нет версий, из которых можно выбрать: для «{kw}» нужен Redo-файл.
+version_needs_text = После «{kw}» идёт версия — текстом.
+redo_versions_twice = Версии уже перечислены выше: в файле один блок версии:.
+redo_versions_block = Под версии: идут версии библиотеки, по одной на строку, блоком.
+redo_version_twice = Версия "{name}" уже есть в списке на строке {first}.
+redo_after_unknown = «{kw}» называет версию из списка выше, а "{name}" там нет.
+redo_version_unknown = В этом файле нет версии "{name}" — только {versions}.
+redo_no_versions_block = "{name}" — это версия, а блока версии:, где бы она была, в файле нет.
+redo_no_versions = У «{name}» нет версий на выбор: её Redo-файл их не перечисляет, так что "{version}" ей ни о чём не говорит.
+redo_version_not_known = «{name}» не знает версии "{version}" — только {versions}.
+redo_version_mismatch = Программа просит «{name}» версии {version}, а на этой машине стоит версия {found} ({lib}).
+redo_version_conflict = «{name}» уже есть в этой программе как версия {had}: у одной программы — одна версия библиотеки.
+c_since_version = В версии {version} нет «{name}»: она появилась в {since}.
+c_gone_version = В версии {version} нет «{name}»: её убрали в {gone}.
+c_not_in_found_library = «{name}» должна быть в версии {version}, а в найденном файле библиотеки ({lib}) её нет.
+c_not_in_unknown_version = Найденный файл библиотеки ({lib}) не говорит, какой он версии, и «{name}» в нём нет.
+c_gone_in_found_library = «{name}» есть в версии {version}, а на этой машине стоит версия {found} ({lib}): её убрали в {gone}.
 
 [hint]
 pointer_needs_place = Например: указатель на очки, указатель на отряд[0] или указатель на герой.хп.
@@ -333,6 +351,22 @@ c_struct_missing = Дай ему все поля; сборщик структу�
 c_struct_extra = Сверь имя со структурой в файле .redo.
 c_array_void = Скажи, что внутри, в файле .redo: data: float[] (в C написано void *, а Redo может быть точнее).
 redo_no_library_here = Допиши в строку library, как файл называется здесь.
+use_version_where = Убери «{kw} …»: версия что-то значит только для Redo-файла.
+use_version_block = Опиши библиотеку в файле .redo с блоком версии: — или убери «{kw} …».
+version_needs_text = Например: {kw} "5.5"
+redo_versions_block = Например:\n       версии:\n           "5.0"\n           "5.5" после "5.0"
+redo_after_unknown = Сначала, строкой выше, перечисли "{name}".
+redo_version_unknown = Добавь её в блок версии: или поправь название.
+redo_no_versions_block = Сначала перечисли версии:\n       версии:\n           "{name}"
+redo_no_versions = Убери «{VERSION} …» — эта библиотека какая есть.
+redo_version_not_known = Попроси одну из них: {VERSION} "…"
+redo_version_mismatch = Обнови библиотеку (Fedora: sudo dnf upgrade …) или попроси ту версию, что стоит: {VERSION} "{found}"
+redo_version_conflict = Проси везде одну и ту же версию — или не пиши «{VERSION} …» там, где подойдёт любая.
+c_since_version = Нужна версия новее: попроси её в строке {USE_LIBRARY} ({VERSION} "{first}"), если она стоит на этой машине.
+c_gone_version = Её убрали в {gone}: посмотри, что в этой версии вместо неё, или попроси версию постарше в строке {USE_LIBRARY} ({VERSION} "…"), если она стоит на этой машине.
+c_not_in_found_library = Возможно, файл старее, чем говорит его имя: обнови библиотеку.
+c_not_in_unknown_version = Похоже, это другая версия, чем ждёт программа: обнови библиотеку или посмотри в .redo-файле, в каких версиях есть «{name}».
+c_gone_in_found_library = Попроси версию {found} и возьми то, что в ней вместо неё, — или поставь рядом версию {version}.
 
 [note]
 degrees_cost = Перевёл градусы в радианы прямо во время работы: пара тактов процессора, и старый сисадмин из 70-х в ярости. Радианы бесплатны — а число, записанное с ° (вроде 90°), переводится один раз, до запуска программы.

@@ -1,0 +1,21 @@
+// qrtest with a history (D-059): what came in when, and what went away.
+// The file says it is 2.0; the tree has a side branch, "1.5 lite".
+library "./libqrtest.so" version "2.0"
+
+versions:
+    "1.0"
+    "1.5" after "1.0"
+    "2.0" after "1.5"
+    "1.5 lite" after "1.5"
+
+func biggest() -> uint64_t
+func both(a: bool, b: bool) -> bool since "1.5"
+func poke(p: int *) -> int gone "2.0"
+func sum10(a: long, b: long, c: long, d: long, e: long, f: long, g: long, h: long, i: long, j: long) -> long since "2.0"
+func old_thing() -> int since "1.0" gone "1.5"
+func lite_only() -> int since "1.5 lite"
+func promised() -> int since "2.0"
+
+const ANSWER = 42 since "1.5"
+const OLD = 1 gone "1.5"
+const TWO = 2 since "2.0", "1.5 lite"

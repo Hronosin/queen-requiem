@@ -1,0 +1,7 @@
+library "./libqrtest.so"
+
+versions:
+    "1.0"
+    "2.0" after "1.0"
+
+func biggest() -> uint64_t since "3.0"

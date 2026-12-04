@@ -1,0 +1,8 @@
+// a library with versions (D-059): ask for one, get exactly that one
+as library use "parts/versions.redo" named q version "2.0"
+say q
+say q.biggest()
+say q.both(true, true)
+say q.sum10(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+say q.ANSWER, q.TWO
+inspect q

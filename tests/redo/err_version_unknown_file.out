@@ -1,0 +1,11 @@
+<library parts/unversioned.redo>
+18446744073709551615
+💀 Error — err_version_unknown_file.qn, line 4
+  4 │ say q.promised()
+            ^^^^^^^^
+  The library file found (./libqrtest.so) doesn't say which version it is, and it has no 'promised'.
+  💡 It is probably another version than this program expects: update the library, or see in which versions the .redo file has 'promised'.
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     q = <library parts/unversioned.redo>
+[exit 1]

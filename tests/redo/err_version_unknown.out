@@ -1,0 +1,6 @@
+💀 Error — err_version_unknown.qn, line 1
+  1 │ as library use "parts/versions.redo" named q version "9.9"
+                                                           ^^^^^
+  'parts/versions.redo' knows no version "9.9" — only "1.0", "1.5", "2.0", "1.5 lite".
+  💡 Ask for one of those: version "…"
+[exit 1]

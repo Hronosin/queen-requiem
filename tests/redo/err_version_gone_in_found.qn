@@ -1,0 +1,4 @@
+// 1.0 is asked for, 2.0 is here (a newer one of its line will do) — and 2.0 took old_thing out
+as library use "parts/versions.redo" named q version "1.0"
+say q
+say q.old_thing()

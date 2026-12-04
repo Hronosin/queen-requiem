@@ -1,0 +1,2 @@
+as library use "libm.so.6" named m version "2.38":
+    double cos(double x);

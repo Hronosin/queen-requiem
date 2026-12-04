@@ -1,0 +1,5 @@
+library "./libqrtest.so"
+
+versions:
+    "2.0" after "1.0"
+    "1.0"

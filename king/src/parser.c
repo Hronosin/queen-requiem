@@ -294,7 +294,7 @@ static Node *statement(Parser *p)
             Token *name = expect_name(p, "use_needs_name", "kw", tok->raw);
             n = node(p, N_USE, tok);
             n->s1 = name->value;
-        } else if (str_eq(v, "use_file") || str_eq(v, "use_module") || str_eq(v, "use_library")) {
+        } else if (use_kind_of(v)) {
             n = use_statement(p);
             if (n->cval == USE_LIBRARY && !n->flag) return n;     /* its block ended the statement */
         } else {
@@ -305,10 +305,9 @@ static Node *statement(Parser *p)
             Token *kind = peek(p, 1);
             StrBuf kinds;
             sb_init(&kinds);
-            const char *const ALL[] = {"use_file", "use_module", "use_library"};
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < USE_KIND_COUNT; i++) {
                 if (i) sb_append_cstr(&kinds, ", ");
-                sb_append_cstr(&kinds, maps_word_for(ALL[i], g_display));
+                sb_append_cstr(&kinds, maps_word_for(USE_KINDS[i], g_display));
             }
             param(p, "kind", kind->raw);
             err_param(p->ctx, "kinds", sb_cstr(&kinds));
@@ -326,8 +325,8 @@ static Node *use_statement(Parser *p)
 {
     Token *tok = next(p);
     Node *n = node(p, N_USE, tok);
-    bool module = str_eq(tok->value, "use_module");
-    n->cval = str_eq(tok->value, "use_file") ? USE_FILE : module ? USE_MODULE : USE_LIBRARY;
+    n->cval = use_kind_of(tok->value);
+    bool module = n->cval == USE_MODULE;
     if (module) {
         n->s1 = expect_name(p, "use_needs_name", "kw", tok->raw)->value;
     } else {
@@ -339,15 +338,32 @@ static Node *use_statement(Parser *p)
         if (!text->s1.n) { param(p, "kw", tok->raw); fail(p, "use_needs_text", t); }
         n->s1 = text->s1;
     }
-    if (is_kw(p, "named", 0)) {
-        Token *nt = next(p);
-        if (module) { param(p, "kw", nt->raw); fail(p, "use_module_named", nt); }
-        n->s2 = expect_name(p, "named_needs_name", "kw", nt->raw)->value;
-        n->has_s2 = true;
-    }
-    if (n->cval == USE_LIBRARY) {
+    if (n->cval == USE_LIBRARY)
         n->flag = (n->s1.n > 5 && !memcmp(n->s1.s + n->s1.n - 5, ".redo", 5))  /* a .redo file says it all, */
                   || package_file(n->s1);                                     /* and so does what comes with QUEEN */
+    for (;;) {                                           /* named X, version "5.5": either order, once each */
+        if (is_kw(p, "named", 0) && !n->has_s2) {
+            Token *nt = next(p);
+            if (module) { param(p, "kw", nt->raw); fail(p, "use_module_named", nt); }
+            n->s2 = expect_name(p, "named_needs_name", "kw", nt->raw)->value;
+            n->has_s2 = true;
+        } else if (is_kw(p, "version", 0) && !n->n1) {
+            Token *vt = next(p);
+            if (n->cval != USE_LIBRARY || !n->flag) {    /* only a .redo file knows its versions */
+                param(p, "kw", vt->raw);
+                param(p, "what", tok->raw);
+                fail(p, n->cval == USE_LIBRARY ? "use_version_block" : "use_version_where", vt);
+            }
+            Token *t = peek(p, 0);
+            if (t->kind != T_STR) { param(p, "kw", vt->raw); fail(p, "version_needs_text", t); }
+            next(p);
+            Node *text = string_node(p, t);
+            if (text->kind != N_STR) fail(p, "use_text_plain", t);
+            if (!text->s1.n) { param(p, "kw", vt->raw); fail(p, "version_needs_text", t); }
+            n->n1 = text;
+        } else break;
+    }
+    if (n->cval == USE_LIBRARY) {
         if (!n->flag) c_block(p, n, tok);
         else if (is_op(p, ":", 0)) { param(p, "name", n->s1); fail(p, "redo_no_block", peek(p, 0)); }
     }
@@ -1252,6 +1268,7 @@ static void redo_unique(Parser *p, Node *redo, Token *name)
 {
     for (size_t i = 0; i < redo->l1.len; i++) {
         Node *d = redo->l1.data[i];
+        if (d->kind == N_CVERSION) continue;
         if (d->s1.n == name->raw.n && !memcmp(d->s1.s, name->raw.s, name->raw.n)) {
             param(p, "name", name->raw);
             err_param_int(p->ctx, "first", d->line);
@@ -1342,6 +1359,114 @@ static Node *redo_value(Parser *p, NodeList *structs)
     fail(p, "redo_const_value", t);
 }
 
+/* ---------- versions in a Redo file (D-059) ---------- */
+
+/* a plain, non-empty text: a version's name */
+static Node *redo_version_text(Parser *p, Token *after)
+{
+    Token *t = peek(p, 0);
+    if (t->kind != T_STR) { param(p, "kw", after->raw); fail(p, "version_needs_text", t); }
+    next(p);
+    Node *v = string_node(p, t);
+    if (v->kind != N_STR) fail(p, "use_text_plain", t);
+    if (!v->s1.n) { param(p, "kw", after->raw); fail(p, "version_needs_text", t); }
+    return v;
+}
+
+/* the l1 index of the version called name, or -1 */
+static int redo_version_no(const Node *redo, Str name)
+{
+    for (size_t i = 0; i < redo->l1.len; i++) {
+        const Node *d = redo->l1.data[i];
+        if (d->kind == N_CVERSION && d->s1.n == name.n && !memcmp(d->s1.s, name.s, name.n)) return (int)i;
+    }
+    return -1;
+}
+
+/* versions:
+ *     "5.0"
+ *     "5.5" after "5.0"        — a tree: each version comes after one that is listed above it, or none */
+static void redo_versions(Parser *p, Node *redo, Token *t, bool *seen)
+{
+    if (*seen) fail(p, "redo_versions_twice", t);
+    *seen = true;
+    if (!is_op(p, ":", 0) || peek(p, 1)->kind != T_NEWLINE || peek(p, 2)->kind != T_INDENT)
+        fail(p, "redo_versions_block", peek(p, 0));
+    next(p);
+    next(p);
+    next(p);
+    while (peek(p, 0)->kind != T_DEDENT && peek(p, 0)->kind != T_EOF) {
+        if (peek(p, 0)->kind == T_NEWLINE) { next(p); continue; }
+        Token *vt = peek(p, 0);
+        Node *name = redo_version_text(p, t);
+        int twice = redo_version_no(redo, name->s1);
+        if (twice >= 0) {
+            param(p, "name", name->s1);
+            err_param_int(p->ctx, "first", redo->l1.data[twice]->line);
+            fail(p, "redo_version_twice", vt);
+        }
+        Node *v = node(p, N_CVERSION, vt);
+        v->s1 = name->s1;
+        v->cval = -1;
+        if (redo_word(peek(p, 0), "after", "после")) {
+            Token *at = next(p);
+            Token *pt = peek(p, 0);
+            Node *parent = redo_version_text(p, at);
+            v->cval = redo_version_no(redo, parent->s1);
+            if (v->cval < 0) {
+                param(p, "name", parent->s1);
+                param(p, "kw", at->raw);
+                fail(p, "redo_after_unknown", pt);
+            }
+            v->s2 = parent->s1;
+            v->has_s2 = true;
+        }
+        list_push(p, &redo->l1, v);
+        end_statement(p);
+    }
+    if (peek(p, 0)->kind == T_DEDENT) next(p);
+}
+
+/* since "5.5" / gone "5.5" (появилась / убрана) after a func or a const; checked once the whole file is read */
+static void redo_marks(Parser *p, Node *d)
+{
+    for (;;) {
+        Token *t = peek(p, 0);
+        bool gone = redo_word(t, "gone", "убрана");
+        if (!gone && !redo_word(t, "since", "появилась")) return;
+        next(p);
+        for (;;) {
+            Token *vt = peek(p, 0);
+            Node *v = redo_version_text(p, t);
+            Node *m = node(p, N_CMARK, vt);
+            m->s1 = v->s1;
+            m->flag = gone;
+            list_push(p, &d->l2, m);
+            if (!is_op(p, ",", 0)) break;
+            next(p);
+        }
+    }
+}
+
+static void redo_known(Parser *p, const Node *redo, Str name, const Node *at)
+{
+    if (redo_version_no(redo, name) >= 0) return;
+    param(p, "name", name);
+    StrBuf all;
+    sb_init(&all);
+    for (size_t i = 0; i < redo->l1.len; i++)
+        if (redo->l1.data[i]->kind == N_CVERSION) {
+            if (all.len) sb_append_cstr(&all, ", ");
+            sb_append_char(&all, '"');
+            sb_append(&all, redo->l1.data[i]->s1.s, redo->l1.data[i]->s1.n);
+            sb_append_char(&all, '"');
+        }
+    bool none = !all.len;
+    Str list = spelled_str(p, &all);
+    param(p, "versions", list);
+    raise_error(p->ctx, none ? "redo_no_versions_block" : "redo_version_unknown", at->line, at->col, at->length);
+}
+
 Node *parse_redo(FrontCtx *ctx, TokenList *toks)
 {
     NodeList structs = {0};
@@ -1350,6 +1475,7 @@ Node *parse_redo(FrontCtx *ctx, TokenList *toks)
     Token *first = peek(p, 0);
     Node *redo = node(p, N_REDO, first);
     redo->l1.present = redo->l2.present = true;
+    bool versions = false;
     while (peek(p, 0)->kind != T_EOF) {
         Token *t = peek(p, 0);
         if (t->kind == T_NEWLINE) { next(p); continue; }
@@ -1357,17 +1483,34 @@ Node *parse_redo(FrontCtx *ctx, TokenList *toks)
         if (redo_word(t, "library", "библиотека")) {
             next(p);
             if (redo->l2.len) { err_param_int(ctx, "first", redo->l2.data[0]->line); fail(p, "redo_library_twice", t); }
+            bool block = is_op(p, ":", 0) && peek(p, 1)->kind == T_NEWLINE && peek(p, 2)->kind == T_INDENT;
+            if (block) { next(p); next(p); next(p); }          /* library:  — one file a line, in a block */
             for (;;) {
+                if (block) while (peek(p, 0)->kind == T_NEWLINE) next(p);
                 Token *s = peek(p, 0);
                 if (s->kind != T_STR) { param(p, "kw", t->raw); fail(p, "use_needs_text", s); }
                 next(p);
                 Node *sn = string_node(p, s);
                 if (sn->kind != N_STR || !sn->s1.n) fail(p, "use_text_plain", s);
+                if (redo_word(peek(p, 0), "version", "версия")) {    /* "libraylib.so.550" version "5.5" */
+                    Token *vt = next(p);
+                    Token *at = peek(p, 0);
+                    sn->n1 = node(p, N_CMARK, at);
+                    sn->n1->s1 = redo_version_text(p, vt)->s1;
+                }
                 list_push(p, &redo->l2, sn);
+                if (block) {
+                    if (is_op(p, ",", 0)) next(p);
+                    end_statement(p);
+                    while (peek(p, 0)->kind == T_NEWLINE) next(p);
+                    if (peek(p, 0)->kind == T_DEDENT || peek(p, 0)->kind == T_EOF) break;
+                    continue;
+                }
                 if (!is_op(p, ",", 0)) break;
                 next(p);
             }
-            end_statement(p);
+            if (block) { if (peek(p, 0)->kind == T_DEDENT) next(p); }
+            else end_statement(p);
         } else if (redo_word(t, "struct", "структура")) {
             next(p);
             Token *name = redo_name(p, "c_needs_name");
@@ -1427,6 +1570,8 @@ Node *parse_redo(FrontCtx *ctx, TokenList *toks)
             Node *c = node(p, N_CCONST, name);
             c->s1 = name->raw;
             c->n1 = redo_value(p, &structs);
+            c->l2.present = true;
+            redo_marks(p, c);
             list_push(p, &redo->l1, c);
             end_statement(p);
         } else if (t->kind == T_KW && str_eq(t->value, "func")) {
@@ -1457,13 +1602,23 @@ Node *parse_redo(FrontCtx *ctx, TokenList *toks)
                 d->cval = CT_MAKE(CT_VOID, 0);
                 d->s2 = (Str){"void", 4};
             }
+            d->l2.present = true;
+            redo_marks(p, d);
             list_push(p, &redo->l1, d);
             end_statement(p);
+        } else if (redo_word(t, "versions", "версии")) {
+            next(p);
+            redo_versions(p, redo, t, &versions);
         } else {
             param(p, "got", t->raw);
             fail(p, "redo_unknown_line", t);
         }
     }
     if (!redo->l2.len) fail(p, "redo_no_library", first);
+    for (size_t i = 0; i < redo->l2.len; i++)           /* every version named is one the block lists */
+        if (redo->l2.data[i]->n1) redo_known(p, redo, redo->l2.data[i]->n1->s1, redo->l2.data[i]->n1);
+    for (size_t i = 0; i < redo->l1.len; i++)
+        for (size_t q = 0; q < redo->l1.data[i]->l2.len; q++)
+            redo_known(p, redo, redo->l1.data[i]->l2.data[q]->s1, redo->l1.data[i]->l2.data[q]);
     return redo;
 }

@@ -153,13 +153,14 @@ static const char *const KEYWORDS[] = {
     "plan", "move", "resign", "need",
     "when", "tactic", "enable", "disable",
     "class", "self", "super", "is",
-    "pointer", "use_file", "use_module", "use_library", "named",
+    "pointer", "use_file", "use_module", "use_library", "named", "version",
 };
 
 /* keywords that came after 1.0: QUEEN_LEVEL=1.0 doesn't know them (the prototype's language) */
 static bool newer_than_1_0(const char *w)
 {
-    static const char *const NEWER[] = {"pointer", "use_file", "use_module", "use_library", "named"};
+    static const char *const NEWER[] = {"pointer", "use_file", "use_module", "use_library", "named",
+                                         "version"};
     for (size_t i = 0; i < sizeof NEWER / sizeof NEWER[0]; i++) if (!strcmp(NEWER[i], w)) return true;
     return false;
 }
@@ -479,6 +480,7 @@ static const char *const KEYWORD_PARAMS[][2] = {
     {"WHEN", "when"}, {"GET", "get"}, {"FUNC", "func"}, {"AND", "and"}, {"EXISTS", "exists"},
     {"SAVE", "save"}, {"INIT", "init"}, {"SELF", "self"}, {"IS", "is"},
     {"USE_FILE", "use_file"}, {"USE_LIBRARY", "use_library"}, {"NAMED", "named"}, {"POINTER", "pointer"},
+    {"VERSION", "version"}, {"USE_MODULE", "use_module"},
 };
 
 static const char *lookup_param(const char *name, size_t n, const Param *params, int nparams, size_t *len)
@@ -688,6 +690,16 @@ char *source_load(const char *path, size_t *len_out, int *why)
 static const struct { const char *name, *file; } PACKAGES[] = {
     {"raylib", "raylib.redo"}, {"window", "window.qn"}, {"окно", "window.qn"},
 };
+
+/* What may stand in `as WHAT use` (D-059): one table, read by the lexer, the parser and their messages.
+ * A new kind (api, abi, standard…) is a line here, a word in the maps and a handler in vm.c. */
+const char *const USE_KINDS[USE_KIND_COUNT] = {"use_file", "use_module", "use_library"};
+
+int use_kind_of(Str canon)
+{
+    for (int i = 0; i < USE_KIND_COUNT; i++) if (str_eq(canon, USE_KINDS[i])) return i + 1;
+    return USE_PLAIN;
+}
 
 const char *package_file(Str name)
 {

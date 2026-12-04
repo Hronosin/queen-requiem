@@ -786,7 +786,10 @@ A program can be several files. `as KIND use "NAME"` says what is brought in and
 guessed and nothing is fetched behind the program's back: the file is already there (put by hand or by a
 fetch). The kinds are `file`, `module` (a Weathergirl module, §8.11) and `library` (a C library, §15).
 Russian: `как файл используй "враги.qn" под именем враги`. Each `as KIND use` is one phrase (§4), and
-`named` is a keyword only right after the name in such a line — elsewhere it stays a name, as in 1.0.
+`named` is a keyword only right after the name in such a line — elsewhere it stays a name, as in 1.0. So is
+`version "…"` (`версии`), which asks a library with a Redo file for one of its versions (§15.1, D-059). The
+kinds are one table in `queen` (with their words in the language maps), so a new kind is a line there and a
+handler, not a new grammar.
 
 - **Where.** The name is a path in quotes, plain text (no `{…}`). A relative path starts at the folder of
   the file that has the line — not the folder of the main program, not the folder it was launched from.
@@ -1170,13 +1173,15 @@ say rl.GetMousePosition().x
 A **Redo file** (`.redo`, D-047, D-056) describes a C library once, so programs don't repeat its prototypes.
 `as library use "NAME.redo" [named X]` reads it — a path from the folder of the file that has the line, read
 once however many times it's used — and has no block under it (`redo_no_block`); without `named` the library
-goes by the file's name (`raylib`). A Redo file has four kinds of lines (`redo_unknown_line`); their words are
+goes by the file's name (`raylib`). A Redo file has five kinds of lines (`redo_unknown_line`); their words are
 the format's own and stay free as names in programs:
 
 - `library "FILE", "FILE"…` (`библиотека`) — exactly one line, required (`redo_no_library`): the library it
   was written for, the files to try in order (by name: the system's; with `/`: from the .redo's folder). It is
   loaded **before anything else**, and if none loads, the error stands its ground at that line — the file said
-  so up front (`redo_library_missing`).
+  so up front (`redo_library_missing`). A long list goes into a block: `library:` and one file a line.
+  A file may say which version it is: `"libraylib.so.550" version "5.5"` (see Versions below).
+- `versions:` (`версии`) — the library's versions, as a tree (see Versions below).
 - `struct NAME:` (`структура`) and a block of fields `name: TYPE`, several names a line allowed (`x, y: float`).
   A field may be another struct declared above, or a pointer to anything. Not yet: fixed arrays
   (`redo_array`). A struct can't hold itself by value (`redo_struct_itself`).
@@ -1206,6 +1211,59 @@ fractions of one kind goes in fraction registers, others up to 16 bytes in whole
 as a pointer to a copy; results likewise (x8 for big ones). When registers run out, values go to the stack in
 order — up to the words the call shape can fill (`c_too_many_args`, checked when the library is brought in).
 
+**Versions** (D-059). A library changes: functions come, functions go. A Redo file can list the library's
+versions as a tree and mark what is in which:
+
+```
+library:
+    "libraylib.so.550" version "5.5"
+    "libraylib.so.500" version "5.0"
+    "libraylib.so"
+
+versions:
+    "4.5"
+    "5.0" after "4.5"
+    "5.5" after "5.0"
+
+func IsTextureReady(texture: Texture2D) -> bool gone "5.5"
+func IsTextureValid(texture: Texture2D) -> bool since "5.5"
+```
+```
+as library use "raylib" named rl version "5.5"
+```
+
+- `versions:` (`версии`) is a block, one version a line. `after "V"` (`после`) names the version it grew from,
+  listed above it (`redo_after_unknown`) — so the versions make a tree: a line of releases, and branches beside
+  it (`"3.3 core"` and `"3.3 compatibility"`, both after `"3.2"`). A version is listed once (`redo_version_twice`).
+- `since "V", …` (`появилась`) and `gone "V", …` (`убрана`) after a `func` or a `const`. "X grew from V" means V
+  is X itself, or X's `after`, and so on up the tree. Something is **in** version X when it has no `since` or X
+  grew from one of them, and X grew from none of its `gone`. Several `since` are for branches
+  (`since "2.0", "1.5 lite"`).
+- Every version the file names is one its `versions:` block lists (`redo_version_unknown`,
+  `redo_no_versions_block`).
+
+The use line asks for one: `version "5.5"` (`версии "5.5"`) after the name, before or after `named`. Like
+`named`, `version` is a keyword only there (1.0 programs keep it as a name). It is for a library with a Redo file
+only (`use_version_where`, `use_version_block`), and a version its file lists (`redo_version_not_known`; a file
+with no versions: `redo_no_versions`). The file loaded:
+
+1. **A version asked for:** first the files of exactly that version, then of a version that grew from it (5.5 for
+   5.0: newer, same line), then the files that name no version — taken at the program's word. A file of any other
+   version (older, or on another branch) loads only to say so: `redo_version_mismatch` — "asks for 5.5, and this
+   machine has 5.0" — with the hint to update or to ask for what is there. Whatever file loaded, the program sees
+   **the version it asked for**.
+2. **None asked:** the files in order; the program sees the version of the one that loaded — or, if it names
+   none, all the file declares.
+
+What isn't in that version isn't among the library's names, and reaching for it is an error that says why:
+`c_since_version` ("came in 5.5", the hint names the version to ask for), `c_gone_version` ("gone since 5.5"),
+`c_gone_in_found_library` (5.0 asked for, 5.5 here, and 5.5 took it out). A function with versions that the
+loaded file lacks stops nothing when the library is brought in, only when it is used: `c_not_in_found_library`,
+or `c_not_in_unknown_version` for a file that names no version; functions without versions are still checked up
+front (`c_no_function`). One program, one version of a library: asking the same Redo file for another one later
+is `redo_version_conflict` (without `version` the same library is simply given again). A library shows its
+version: `<library raylib.redo, 5.5>`.
+
 ### §15.2 Libraries that come with QUEEN (since 1.3)
 
 Some names in `as library use "NAME"` are libraries that come inside `queen` itself (D-057): a name without
@@ -1215,7 +1273,7 @@ or a QUEEN program — kept in the binary (`lib/` in the source), so an error in
 
 | Name | What it is |
 |---|---|
-| `raylib` | `lib/raylib.redo`: a part of raylib 5.5 under raylib's own names — window, drawing, text and fonts, keys and mouse, collisions, textures, colors (`rl.RED`…), a few keys (`rl.KEY_SPACE`…). Needs `libraylib.so.550` (Fedora: `raylib`). |
+| `raylib` | `lib/raylib.redo`: a part of raylib under raylib's own names — window, drawing, text and fonts, keys and mouse, collisions, textures, colors (`rl.RED`…), a few keys (`rl.KEY_SPACE`…). Versions 4.5, 5.0 and 5.5 (§15.1): `version "5.5"` asks for one. Tries `libraylib.so.550`, `.so.500`, then `.so.450` — that name says no version: it is 4.5's, and also 5.0's when built with CMake (Fedora, Homebrew). Fedora: `raylib`. |
 | `window`, `окно` | `lib/window.qn`: a friendly layer in QUEEN on top of `raylib`, every name in English and in Russian. |
 
 **window / окно.** Positions and sizes are pixels from the top-left corner; colors are dictionaries
@@ -1245,7 +1303,7 @@ says whether the window is still open (when it is being closed, it closes it and
 | `draw_line(x1, y1, x2, y2, color)` | `нарисуй_линию` | |
 | `draw_triangle(x1, y1, x2, y2, x3, y3, color)` | `нарисуй_треугольник` | corners counter-clockwise |
 | `write(words, x, y, size, color)` | `напиши` | text; its top-left corner at x, y |
-| `text_width(words, size)` | `ширина_текста` | how wide that text would be |
+| `text_width(words, size)` | `ширина_текста` | how wide that text would be (`0` for `""`, on every raylib) |
 | `use_font(path)` | `шрифт` | letters from a `.ttf`/`.otf` file |
 | `color(r, g, b)` | `цвет` | a color, 0…255 each |
 | `see_through(color, how)` | `прозрачнее` | the same color, 0 invisible … 1 solid |
@@ -1303,7 +1361,10 @@ use_stmt    = "use" NAME
             | "as" "module" "use" NAME
             | "as" "file" "use" STRING [ "named" NAME ]
             | "as" "library" "use" STRING [ "named" NAME ] ":" NEWLINE INDENT
-                  { C_PROTOTYPE [ ";" ] NEWLINE } DEDENT ;     (* 1.2: each "as … use" is one phrase, §4; §15 *)
+                  { C_PROTOTYPE [ ";" ] NEWLINE } DEDENT       (* 1.2: each "as … use" is one phrase, §4; §15 *)
+            | "as" "library" "use" STRING use_extras ;        (* a .redo file, or a library that comes with QUEEN *)
+use_extras  = [ "named" NAME ] [ "version" STRING ]
+            | "version" STRING "named" NAME ;                  (* 1.3, D-059: "version" is a keyword only here *)
 
 expression  = or_expr ;
 or_expr     = and_expr { "or" and_expr } ;
@@ -1327,11 +1388,16 @@ primary     = NUMBER | TEXT | "true" | "false" | "nothing" | NAME
 pair        = ( NAME | expression ) ":" expression ;   (* a bare NAME before ":" is a text key *)
 
 (* a .redo file, §15.1 (since 1.3); its words are the format's own: library/библиотека, struct/структура,
-   const/константа; func is the keyword *)
-redo_file   = { "library" STRING { "," STRING } NEWLINE
+   const/константа, versions/версии, after/после, version/версия, since/появилась, gone/убрана;
+   func is the keyword *)
+redo_file   = { "library" ( lib_file { "," lib_file } NEWLINE
+                          | ":" NEWLINE INDENT { lib_file [ "," ] NEWLINE } DEDENT )
+              | "versions" ":" NEWLINE INDENT { STRING [ "after" STRING ] NEWLINE } DEDENT
               | "struct" NAME ":" NEWLINE INDENT { NAME { "," NAME } ":" C_TYPE NEWLINE } DEDENT
-              | "const" NAME "=" redo_value NEWLINE
-              | "func" NAME "(" [ param { "," param } ] ")" [ "->" C_TYPE ] NEWLINE } ;
+              | "const" NAME "=" redo_value { mark } NEWLINE
+              | "func" NAME "(" [ param { "," param } ] ")" [ "->" C_TYPE ] { mark } NEWLINE } ;
+lib_file    = STRING [ "version" STRING ] ;
+mark        = ( "since" | "gone" ) STRING { "," STRING } ;    (* 1.3, D-059 *)
 param       = NAME ":" C_TYPE { "[" "]" } ;      (* T[] is T *: it takes a list (1.3, D-058) *)
 redo_value  = [ "-" ] NUMBER | STRING | "true" | "false" | "nothing"
             | NAME "(" [ redo_value { "," redo_value } ] ")" ;

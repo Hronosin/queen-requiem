@@ -1,0 +1,2 @@
+say "start"
+as library use "parts/other_version.redo" named q version "2.0"

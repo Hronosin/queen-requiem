@@ -1300,3 +1300,59 @@ driver check → a .redo generated from Khronos's gl.xml → the first triangle.
 то, что там есть; ошибки говорят «появилась в 4.3». Порядок: массивы (этот шаг) → таблица видов + дерево версий
 (обкатать на raylib 5.0/5.5) → загрузчик GL и проверка драйвера → .redo, сгенерированный из gl.xml Khronos → первый
 треугольник.
+
+### D-059 — Kinds in one table; versions as a tree in Redo (1.3) · Виды одной таблицей; версии деревом в Redo (1.3) (2026-12-04)
+
+**EN.** Second step toward OpenGL, tried on raylib. (1) **Kinds.** What may stand in `as WHAT use` is one table in
+`queen` (`USE_KINDS`, support.c), read by the lexer, the parser and their messages; the words live in the language
+maps. A new kind (api, abi, standard) is a line there, its words and a handler — not new grammar. (2) **The use
+line** gets `version "5.5"` (`версии "5.5"`) after the name, before or after `named`, once each. Like `named`, it is
+a keyword only in that place, so 1.0 programs keep `version` as a name (tested). Only a library with a Redo file
+has versions to choose from; elsewhere it's an error at parse time. (3) **Redo** (Hronosin's idea): a `versions:`
+block lists the library's versions as a **tree** — each one `after` the one it grew from, listed above (so no
+cycles, and branches like `"3.3 core"` / `"3.3 compatibility"` come for free); `func` and `const` take `since "V", …`
+and `gone "V", …`; a library file may say `version "5.5"`; long library lists may be a `library:` block. Something is
+in version X when X grew from one of its `since` (or it has none) and from none of its `gone` — one rule, no
+numbers compared, so version names are free text ("es 3.0", "1.5 lite"). Russian words: версии, после, версия,
+появилась, убрана (feminine both for функция and константа). (4) **Which file loads:** exactly the asked version,
+then a newer one of its line, then files that name no version (taken at the program's word); a file of another
+version loads only to say "asks for 5.5, this machine has 5.0". The program sees **the version it asked for**,
+whatever loaded — the same idea GL will need (a 4.6 driver serving a 3.3 core program). Without a version: the first
+file that loads, and its version. (5) **What isn't in the version isn't in the names.** Not stubs: the names simply
+aren't there, and the error for a missing name looks in the Redo file and says why — appeared in, gone since, gone
+in the newer file that's here, or missing from the file found. A function *with* versions missing from the file
+doesn't stop the program at load (the file may be another version than it says); one without versions still does
+(D-047's stand-your-ground). One program, one version of a library (a second ask for another is an error). — On
+raylib, the tree caught real things: 5.0 → 5.5 renamed `IsTextureReady` to `IsTextureValid`; 4.5 lacks
+`DrawCircleLinesV`; and raylib 5.0 built with CMake (Fedora, Homebrew) is `libraylib.so.450` — 4.5's name — so that
+file says no version and stays honest. The tree also showed a behavior difference our layer now hides: 5.0 measures
+`""` as `-spacing` wide; `window.text_width("")` is 0 everywhere. CI's window job now runs raylib 5.5 and 5.0.
+Tested on x86-64 (gcc, clang, ASan/UBSan, Episode X at every statement) and AArch64 under qemu; raylib 5.0 and 5.5 by
+hand and in CI. Next: the GL loader and the driver check (`api`).
+**RU.** Второй шаг к OpenGL, обкатанный на raylib. (1) **Виды.** Что может стоять в `как ЧТО используй` — одна таблица
+в `queen` (`USE_KINDS`, support.c), её читают лексер, парсер и их сообщения; слова лежат в картах языка. Новый вид
+(апи, аби, стандарт) — это строка там, его слова и обработчик, а не новая грамматика. (2) **Строка подключения**
+получает `версии "5.5"` (`version "5.5"`) после имени, до или после `под именем`, каждое по разу. Как и `под именем`,
+это ключевое слово только на этом месте, так что в программах 1.0 `version` остаётся именем (есть тест). Версии на
+выбор бывают только у библиотеки с файлом Redo; в остальных местах — ошибка при разборе. (3) **Redo** (идея
+Hronosin): блок `versions:` перечисляет версии библиотеки **деревом** — каждая `after` той, из которой выросла и
+которая перечислена выше (так что циклов нет, а ветки вроде `"3.3 core"` / `"3.3 compatibility"` получаются сами);
+`func` и `const` берут `since "V", …` и `gone "V", …`; файл библиотеки может сказать `version "5.5"`; длинный список
+файлов можно писать блоком `library:`. Что-то есть в версии X, если X выросла из одной из его `since` (или их нет) и ни
+из одной его `gone`, — одно правило, без сравнения чисел, так что имена версий — свободный текст ("es 3.0", "1.5
+lite"). Русские слова: версии, после, версия, появилась, убрана (женский род подходит и функции, и константе).
+(4) **Какой файл загружается:** ровно попрошенной версии, потом более новой той же линии, потом файлы без версии (им
+верят на слово программы); файл другой версии загружается только чтобы сказать «просит 5.5, а на этой машине 5.0».
+Программа видит **ту версию, которую попросила**, что бы ни загрузилось, — та же мысль понадобится GL (драйвер 4.6
+обслуживает программу на 3.3 core). Без версии — первый загрузившийся файл и его версия. (5) **Чего нет в версии,
+того нет среди имён.** Не заглушки: имён просто нет, а ошибка о недостающем имени заглядывает в файл Redo и говорит
+почему — появилась в, убрали в, убрали в более новом файле, который стоит, или нет в найденном файле. Функция *с*
+версиями, которой нет в файле, не останавливает программу при подключении (файл может оказаться не той версии, что
+говорит); функция без версий — останавливает, как раньше (D-047: стоять на своём). Одна программа — одна версия
+библиотеки (второй запрос другой — ошибка). — На raylib дерево поймало настоящее: 5.0 → 5.5 переименовала
+`IsTextureReady` в `IsTextureValid`; в 4.5 нет `DrawCircleLinesV`; а raylib 5.0, собранная через CMake (Fedora,
+Homebrew), — это `libraylib.so.450`, имя 4.5, так что этот файл версию не называет и остаётся честным. Ещё дерево
+показало разницу в поведении, которую наш слой теперь прячет: 5.0 считает ширину `""` равной `-spacing`;
+`окно.ширина_текста("")` — 0 везде. В CI задача window теперь гоняет raylib 5.5 и 5.0. Проверено на x86-64 (gcc,
+clang, ASan/UBSan, Episode X на каждой команде) и AArch64 под qemu; raylib 5.0 и 5.5 — руками и в CI. Дальше:
+загрузчик GL и проверка драйвера (`апи`).

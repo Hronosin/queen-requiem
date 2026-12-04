@@ -10,7 +10,8 @@ static const char *const KIND_NAMES[N_KIND_COUNT] = {
     "Let", "Assign", "ExprStmt", "If", "While", "For", "Repeat", "Func", "Return", "Break", "Continue",
     "Say", "Inspect", "Use", "Plan", "Move", "Resign", "Need", "When", "Tactic", "Switch", "Class", "Field",
     "Num", "Str", "Interp", "Name", "Const", "List", "Dict", "Bin", "Logic", "Not", "Neg", "In", "Is",
-    "Index", "Attr", "Call", "Ask", "Self", "Super", "Deg", "Pointer", "Deref", "CDecl", "CParam", "Redo", "CStruct", "CConst", "CValue",
+    "Index", "Attr", "Call", "Ask", "Self", "Super", "Deg", "Pointer", "Deref", "CDecl", "CParam", "Redo", "CStruct",
+    "CConst", "CValue", "CVersion", "CMark",
 };
 
 static void text(StrBuf *o, Str s)
@@ -91,17 +92,23 @@ static void dump_node(StrBuf *o, const Node *n)
         }
         field(o, "name"); text(o, n->s1);
         if (n->has_s2) { field(o, "named"); text(o, n->s2); }
+        if (n->n1) { field(o, "version"); text(o, n->n1->s1); }
         if (n->cval == USE_LIBRARY) { field(o, "functions"); list(o, &n->l1); }
         break;
     case N_CDECL:                                    /* 1.2: double cos(double x) */
         field(o, "name"); text(o, n->s1);
         field(o, "result"); text(o, n->s2);
         field(o, "params"); list(o, &n->l1);
+        if (n->l2.len) { field(o, "marks"); list(o, &n->l2); }
         break;
     case N_CPARAM: field(o, "type"); text(o, n->s2); field(o, "name"); text(o, n->s1); break;
     case N_REDO: field(o, "libraries"); list(o, &n->l2); field(o, "declarations"); list(o, &n->l1); break;
     case N_CSTRUCT: field(o, "name"); text(o, n->s1); field(o, "fields"); list(o, &n->l1); break;
-    case N_CCONST: field(o, "name"); text(o, n->s1); field(o, "value"); dump_node(o, n->n1); break;
+    case N_CCONST: field(o, "name"); text(o, n->s1); field(o, "value"); dump_node(o, n->n1);
+        if (n->l2.len) { field(o, "marks"); list(o, &n->l2); }
+        break;
+    case N_CVERSION: field(o, "name"); text(o, n->s1); if (n->has_s2) { field(o, "after"); text(o, n->s2); } break;
+    case N_CMARK: field(o, n->flag ? "gone" : "since"); text(o, n->s1); break;
     case N_CVALUE: field(o, "struct"); text(o, n->s2); field(o, "values"); list(o, &n->l1); break;
     case N_PLAN: field(o, "name"); text(o, n->s1); field(o, "moves"); list(o, &n->l1);
         field(o, "fallback"); list(o, &n->l2); break;
@@ -119,7 +126,7 @@ static void dump_node(StrBuf *o, const Node *n)
         field(o, "methods"); list(o, &n->l2); break;
     case N_FIELD: field(o, "name"); text(o, n->s1); field(o, "value"); dump_node(o, n->n1); break;
     case N_NUM: field(o, "value"); number(o, n); break;
-    case N_STR: field(o, "value"); text(o, n->s1); break;
+    case N_STR: field(o, "value"); text(o, n->s1); if (n->n1) { field(o, "version"); text(o, n->n1->s1); } break;
     case N_INTERP:
         field(o, "parts"); sb_append_char(o, '[');
         for (size_t i = 0; i < n->l1.len; i++) {

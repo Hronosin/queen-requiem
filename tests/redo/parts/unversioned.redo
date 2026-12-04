@@ -1,0 +1,9 @@
+// the library file names no version: what is missing is said plainly
+library "./libqrtest.so"
+
+versions:
+    "1.0"
+    "2.0" after "1.0"
+
+func biggest() -> uint64_t
+func promised() -> int since "2.0"

@@ -1,0 +1,9 @@
+💀 Error — parts/bad/ver_no_block.redo, line 1
+  1 │ library "./libqrtest.so" version "1.0"
+                                       ^^^^^
+  "1.0" is a version, and this file has no versions: block to list it in.
+  📥 brought in: err_redo_ver_no_block.qn → parts/bad/ver_no_block.redo
+  💡 List the versions first:
+       versions:
+           "1.0"
+[exit 1]

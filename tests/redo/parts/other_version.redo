@@ -1,0 +1,8 @@
+// the only file that loads is version 1.0 — the program asks for 2.0
+library "./no_such_libqrtest.so" version "2.0", "./libqrtest.so" version "1.0"
+
+versions:
+    "1.0"
+    "2.0" after "1.0"
+
+func biggest() -> uint64_t

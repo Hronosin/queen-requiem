@@ -1,0 +1,5 @@
+// asked for 5.0: the file that names no version is taken at the program's word
+as library use "raylib" named rl version "5.0"
+say rl
+say rl.IsTextureReady(rl.Texture2D())
+say rl.IsTextureValid

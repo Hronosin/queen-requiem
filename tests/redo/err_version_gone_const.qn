@@ -1,0 +1,2 @@
+as library use "parts/versions.redo" named q version "2.0"
+say q.OLD

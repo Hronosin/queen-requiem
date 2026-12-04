@@ -158,7 +158,7 @@ typedef enum {
     N_SAY, N_INSPECT, N_USE, N_PLAN, N_MOVE, N_RESIGN, N_NEED, N_WHEN, N_TACTIC, N_SWITCH, N_CLASS, N_FIELD,
     N_NUM, N_STR, N_INTERP, N_NAME, N_CONST, N_LIST, N_DICT, N_BIN, N_LOGIC, N_NOT, N_NEG, N_IN, N_IS,
     N_INDEX, N_ATTR, N_CALL, N_ASK, N_SELF, N_SUPER, N_DEG, N_POINTER, N_DEREF,
-    N_CDECL, N_CPARAM, N_REDO, N_CSTRUCT, N_CCONST, N_CVALUE, N_KIND_COUNT
+    N_CDECL, N_CPARAM, N_REDO, N_CSTRUCT, N_CCONST, N_CVALUE, N_CVERSION, N_CMARK, N_KIND_COUNT
 } NodeKind;
 
 typedef struct Node Node;
@@ -187,6 +187,10 @@ NodeList parse_program(FrontCtx *ctx, TokenList *toks);
 
 /* N_USE: cval says which kind (`use files` is USE_PLAIN) */
 enum { USE_PLAIN, USE_FILE, USE_MODULE, USE_LIBRARY };   /* library: flag = a .redo file, no block */
+/* n1: the version asked for (`version "5.5"`, an N_STR) or NULL — only a library with a .redo file (D-059) */
+#define USE_KIND_COUNT 3
+extern const char *const USE_KINDS[USE_KIND_COUNT];      /* their canonical words, USE_FILE first */
+int use_kind_of(Str canon);                              /* USE_FILE… or USE_PLAIN when it is no kind */
 
 /* C types in the block of `as library use` (D-055). N_USE(library).l1 holds N_CDECL: s1 the function's name,
  * cval its result type, s2 that type as written, l1 the N_CPARAMs (cval type, s1 name or "", s2 as written). */
@@ -204,6 +208,9 @@ enum { CT_VOID, CT_BOOL, CT_CHAR, CT_SCHAR, CT_UCHAR, CT_SHORT, CT_USHORT, CT_IN
 /* A .redo file (D-056): N_REDO, l2 the library files to try (N_STR), l1 the declarations in order —
  * N_CSTRUCT (s1 name, l1 fields as N_CPARAM), N_CDECL (functions), N_CCONST for constants (s1 name, n1 value:
  * N_NUM — flag: negative —, N_STR, N_CONST, or N_CVALUE of a struct: s2 its name, cval its number, l1 values). */
+/* Versions in a Redo file (D-059): the `versions:` block puts N_CVERSION into N_REDO.l1 (s1 its name, cval the
+ * l1 index of the version it comes after, or -1 for a root); a library line's text may carry `version "5.5"` in
+ * its n1 (an N_CMARK); N_CDECL.l2 and N_CCONST.l2 hold N_CMARKs: s1 a version, flag false `since`, true `gone`. */
 Node *parse_redo(FrontCtx *ctx, TokenList *toks);
 
 

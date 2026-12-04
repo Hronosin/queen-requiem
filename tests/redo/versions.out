@@ -1,0 +1,8 @@
+<library parts/versions.redo, 2.0>
+18446744073709551615
+true
+385
+42 2
+🔍 inspect: <library parts/versions.redo, 2.0>
+   C library parts/versions.redo — its names: biggest, both, sum10, ANSWER, TWO
+[exit 0]

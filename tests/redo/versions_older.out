@@ -1,0 +1,6 @@
+<library parts/versions.redo, 1.5>
+7
+42
+🔍 inspect: <library parts/versions.redo, 1.5>
+   C library parts/versions.redo — its names: biggest, both, poke, ANSWER
+[exit 0]

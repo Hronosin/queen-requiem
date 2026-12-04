@@ -2,7 +2,7 @@ start
 💀 Error — parts/bad/unknown_line.redo, line 4
   4 │ function f(a: int)
       ^^^^^^^^
-  A Redo file has four kinds of lines — library, struct, const, func — and 'function' isn't one of them.
+  A Redo file has five kinds of lines — library, versions, struct, const, func — and 'function' isn't one of them.
   📥 brought in: err_redo_unknown_line.qn → parts/bad/unknown_line.redo
   💡 For example:
        struct Vector2:
