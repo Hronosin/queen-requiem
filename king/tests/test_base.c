@@ -207,6 +207,6 @@ int main(void)
     test_strmap();
     test_bigint();
     test_numfmt();
-    printf("%s %d/%d checks passed\n", failures ? "💀" : "👑", checks - failures, checks);
+    printf("%s %d/%d checks passed\n", failures ? "FAIL" : "ok", checks - failures, checks);
     return failures ? 1 : 0;
 }

@@ -396,7 +396,7 @@ static int repl(const char *lang_flag, int flag_lang)
     Texts texts = {0};
     for (;;) {
         size_t n;
-        char *line = read_line("👑 ", &n);
+        char *line = read_line("> ", &n);
         if (!line) { puts(""); break; }
         Str st = py_strip(line, n);
         if (str_eq(st, "выход") || str_eq(st, "exit") || str_eq(st, "quit")) { free(line); break; }
@@ -475,7 +475,7 @@ int main(int argc, char **argv)
     if (!strcmp(cmd, "test")) {
         char self[4096];
         ssize_t k = readlink("/proc/self/exe", self, sizeof self - 1);
-        if (k <= 0) { fputs("💀 can't find myself (/proc/self/exe)\n", stderr); return 2; }
+        if (k <= 0) { fputs("queen: can't find myself (/proc/self/exe)\n", stderr); return 2; }
         self[k] = '\0';
         return queen_test(na - 1, (char **)args + 1, self);
     }

@@ -1,6 +1,6 @@
-💀 Error — parse_keyword_name.qn, line 1
+Error — parse_keyword_name.qn, line 1
   1 │ let if = 5
           ^^
   'if' is a keyword; it can't be used as a value or a name.
-  💡 If it's a name, pick another, e.g. 'if_'.
+  Hint: If it's a name, pick another, e.g. 'if_'.
 [exit 1]

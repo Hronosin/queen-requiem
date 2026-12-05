@@ -1,8 +1,8 @@
-💀 Error — err_too_many_args.qn, line 3
+Error — err_too_many_args.qn, line 3
   3 │ say A(1, 2)
            ^
   A has no init method, so values fill its fields in order — but it has 1 field(s) (x) and you gave 2.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      A = <class A>
 [exit 1]

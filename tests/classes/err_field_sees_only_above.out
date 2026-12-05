@@ -1,9 +1,9 @@
-💀 Error — err_field_sees_only_above.qn, line 3
+Error — err_field_sees_only_above.qn, line 3
   3 │     y = x + 1
               ^
   I don't know what 'x' is. There's no such variable or function.
-  💡 A field default only sees the fields above it. Move 'x' higher, or compute it in init: self.y = self.x + 1
+  Hint: A field default only sees the fields above it. Move 'x' higher, or compute it in init: self.y = self.x + 1
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      A = <class A>
 [exit 1]

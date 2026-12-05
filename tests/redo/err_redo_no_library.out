@@ -1,7 +1,7 @@
 start
-💀 Error — parts/bad/no_library.redo, line 1
+Error — parts/bad/no_library.redo, line 1
   1 │ struct V:
       ^^^^^^
   A Redo file has to say which library it describes: a line library "…" .
-  📥 brought in: err_redo_no_library.qn → parts/bad/no_library.redo
+  brought in: err_redo_no_library.qn → parts/bad/no_library.redo
 [exit 1]

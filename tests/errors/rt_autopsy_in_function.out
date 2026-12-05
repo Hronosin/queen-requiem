@@ -1,14 +1,14 @@
-💀 Error — rt_autopsy_in_function.qn, line 5
+Error — rt_autopsy_in_function.qn, line 5
   5 │     say "Taking: " + inventory[3]
                                     ^
   There's no item [3] — the number of items is 3.
-  💡 Numbering starts at 0: first is [0], last is [2].
+  Hint: Numbering starts at 0: first is [0], last is [2].
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      damage = 25
      left = 75
      inventory = ["sword", "shield", "potion"]
      health = 100
      hit = <function hit(damage)>
-  📜 Path to death: main program → hit (called on line 7)
+  Path to death: main program → hit (called on line 7)
 [exit 1]

@@ -1,7 +1,7 @@
-💀 Error — parts/bad/ver_unknown.redo, line 7
+Error — parts/bad/ver_unknown.redo, line 7
   7 │ func biggest() -> uint64_t since "3.0"
                                        ^^^^^
   This file lists no version "3.0" — only "1.0", "2.0".
-  📥 brought in: err_redo_ver_unknown.qn → parts/bad/ver_unknown.redo
-  💡 Add it to the versions: block, or fix the name.
+  brought in: err_redo_ver_unknown.qn → parts/bad/ver_unknown.redo
+  Hint: Add it to the versions: block, or fix the name.
 [exit 1]

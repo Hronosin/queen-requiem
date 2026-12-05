@@ -1,8 +1,8 @@
-💀 Error — rt_func_arity.qn, line 3
+Error — rt_func_arity.qn, line 3
   3 │ say add(1)
              ^
   Function 'add' expects 2 value(s) (a, b), got 1.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      add = <function add(a, b)>
 [exit 1]

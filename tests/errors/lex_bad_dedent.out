@@ -1,6 +1,6 @@
-💀 Error — lex_bad_dedent.qn, line 3
+Error — lex_bad_dedent.qn, line 3
   3 │     say 2
       ^^^^
   This indent doesn't match any level above, so I can't tell which block the line belongs to.
-  💡 Align the line with the start of the block it belongs to.
+  Hint: Align the line with the start of the block it belongs to.
 [exit 1]

@@ -1,12 +1,12 @@
 checking the wallet
 bought noodles, wallet = 2
-🔍 inspect: <game dinner: ✓ move 3>
+inspect: <game dinner: ✓ move 3>
    game review of 'dinner':
    move 1 (line 5): ✗ failed — needed: "bread" in fridge
    move 2 (line 6): ✗ failed — needed: wallet >= 5 and length(fridge) > 0
    move 3 (line 10): ✓ worked
 need wants true or false
-🔍 inspect: <game strict: ✗ lost>
+inspect: <game strict: ✗ lost>
    game review of 'strict':
    move 1 (line 16): ✗ failed — A 'true' or 'false' answer is needed here, but got number: 2.
    → the way out 'else:' was played

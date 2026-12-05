@@ -1,8 +1,8 @@
-💀 Error — err_parent_not_class.qn, line 2
+Error — err_parent_not_class.qn, line 2
   2 │ class B(x):
               ^
   Only a class can be a parent, but 'x' is a number.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      x = 5
 [exit 1]

@@ -9,6 +9,6 @@
 1
 <library libm.so.6>
 <function double pow(double x, double y) — C, libm.so.6>
-🔍 inspect: <library libm.so.6>
+inspect: <library libm.so.6>
    C library libm.so.6 — its names: cos, pow, sqrtf, frexp, modf, lround
 [exit 0]

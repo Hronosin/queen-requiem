@@ -1,6 +1,6 @@
 1 0 -1 -1 1 0 0 0.5
 0.7853981633974483 90 180 180
-🤔 The Queen's advice (line 5): Turned degrees into radians while running: a couple of CPU cycles, and an old sysadmin from the 70s is furious. Radians are free — and a number written with ° (like 90°) is turned once, before the program runs.
+The Queen's advice (line 5): Turned degrees into radians while running: a couple of CPU cycles, and an old sysadmin from the 70s is furious. Radians are free — and a number written with ° (like 90°) is turned once, before the program runs.
 0.5 0.8660254037844386
 5 2.5 1000000000000000000000000000000 -1 0 1
 4 1.4142135623730951 1000000000000000 0

@@ -1,6 +1,6 @@
-💀 Error — rt_not_a_number.qn, line 1
+Error — rt_not_a_number.qn, line 1
   1 │ say number("aboba")
                 ^
   The text 'aboba' doesn't look like a number.
-  💡 A number looks like: 42, -7, 3.14
+  Hint: A number looks like: 42, -7, 3.14
 [exit 1]

@@ -1,9 +1,9 @@
-💀 Error — err_not_declared.qn, line 3
+Error — err_not_declared.qn, line 3
   3 │ say m.sin(1)
             ^^^
   The library libm.so.6 has no 'sin' — only what its block declares.
-  💡 Add its prototype to the block under the as library use line.
+  Hint: Add its prototype to the block under the as library use line.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      m = <library libm.so.6>
 [exit 1]

@@ -837,7 +837,7 @@ def main():
                 if failures > 20:
                     break
     mode = ", Episode X at every statement" if GC_STRESS else ""
-    print(f"👑 {stats['compared'] - failures}/{stats['compared']} programs: king run == queen run "
+    print(f"ok {stats['compared'] - failures}/{stats['compared']} programs: king run == queen run "
           f"(seed {seed}{mode}; {stats['timeout']} timed out)")
     return 1 if failures else 0
 

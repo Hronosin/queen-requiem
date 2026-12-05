@@ -1,4 +1,4 @@
-💀 Error — err_long_double.qn, line 2
+Error — err_long_double.qn, line 2
   2 │     long double cosl(long double x);
           ^^^^
   QUEEN can't hand C a long double yet.

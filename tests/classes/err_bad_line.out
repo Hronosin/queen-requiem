@@ -1,4 +1,4 @@
-💀 Error — err_bad_line.qn, line 2
+Error — err_bad_line.qn, line 2
   2 │     say 1
           ^^^
   Inside a class there can only be fields (name = value) and methods (func), got 'say'.

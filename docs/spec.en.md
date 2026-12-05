@@ -838,7 +838,7 @@ handler, not a new grammar.
   death says where each step was called from when it isn't the main program: `deep (called on line 4,
   parts/a.qn)`; a file being brought in is a step too: `parts/a.qn (brought in on line 2)`. A mistake in the
   text of a file brought in is reported like one in the main program, with how it was brought in:
-  `📥 brought in: main.qn → parts/broken.qn`; a plan can't catch it.
+  `brought in: main.qn → parts/broken.qn`; a plan can't catch it.
 - A missing file (`use_file_missing`), a folder (`use_file_folder`) and a file that isn't UTF-8
   (`use_file_not_utf8`) are runtime errors at the `use` line. A file is shown as `<file parts/enemies.qn>`;
   `type` says `file`; `inspect` lists its names. A module gets no name of its own (`use_module_named`).
@@ -927,9 +927,15 @@ and every runtime error report additionally contains an **autopsy** (when non-em
 5. the variables visible at the moment of failure with their values;
 6. the chain of function calls that led there (repeated calls are collapsed: `f ×399`).
 
+Reports are plain text: words, not pictures (since 1.3.x, D-065). Each part is named in the message language —
+`Error — file, line N`, `Hint:`, `Autopsy`, `Path to death:` — so a report reads the same in any terminal
+(a Linux console without emoji fonts included), lines up under the code and can be searched with `grep`.
+In a terminal the parts are coloured (not when `NO_COLOR` is set or the output goes elsewhere). What a
+program itself prints is its own business: `say "💀 game over"` stays as written.
+
 An error inside a library that comes with QUEEN (`<queen>/…`, §15.2) is shown at the program's own line that
 called into it — what was called is underlined, `window.tone` — and the autopsy shows the program's variables,
-not the library's insides. One more line says where in the library it happened: `📚 It happened inside
+not the library's insides. One more line says where in the library it happened: `It happened inside
 <queen>/window.qn, line 295 (pitch)` (since 1.3, D-064). A program's own files (`as file use`) are not
 libraries: their errors stay where they are.
 
@@ -941,14 +947,14 @@ libraries: their errors stay where they are.
 ### §11.5 Advice
 
 Some things are allowed but discouraged. For those the language prints **advice** (once per place,
-to the error stream, prefixed with 🤔) and keeps running. Advice is never an error and never changes
+to the error stream, starting with *The Queen's advice*) and keeps running. Advice is never an error and never changes
 what a program does. It can be silenced with `--quiet` or `QUEEN_QUIET=1`. Currently advice is given
 for class inheritance chains deeper than 3 classes.
 
 ### §11.6 No mentor
 
 `--no-mentor` (also `--i-dont-need-a-mentor`, `--без-наставника`, or `QUEEN_NO_MENTOR=1`) is for people who
-know what they're doing: error reports drop their 💡 hints and no advice is printed. Everything else stays —
+know what they're doing: error reports drop their hints and no advice is printed. Everything else stays —
 what happened, where, the caret, the autopsy and the exit status (D-036).
 
 ---

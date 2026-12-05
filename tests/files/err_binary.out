@@ -1,4 +1,4 @@
-💀 Error — err_binary.qn, line 2
+Error — err_binary.qn, line 2
   2 │ say read("fixture.bin")
               ^
   'fixture.bin' is not a text file (or not UTF-8).

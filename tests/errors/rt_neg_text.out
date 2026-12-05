@@ -1,4 +1,4 @@
-💀 Error — rt_neg_text.qn, line 1
+Error — rt_neg_text.qn, line 1
   1 │ say -"a"
           ^
   A minus only goes before a number, got text: "a".

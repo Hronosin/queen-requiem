@@ -1,6 +1,6 @@
-💀 Error — err_missing.qn, line 1
+Error — err_missing.qn, line 1
   1 │ as library use "libnope.so.9":
       ^^^^^^^^^^^^^^
   The library 'libnope.so.9' can't be loaded. libnope.so.9: cannot open shared object file: No such file or directory
-  💡 A library of the system is found by its name: install it (the system's package manager), or write a path to your own copy ("./libs/…").
+  Hint: A library of the system is found by its name: install it (the system's package manager), or write a path to your own copy ("./libs/…").
 [exit 1]

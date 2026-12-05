@@ -331,7 +331,7 @@ int queen_test(int argc, char **argv, const char *self)
     for (int i = 0; i < argc; i++) {
         if (!strcmp(argv[i], "--engine")) {
             if (i + 1 >= argc) { puts("queen test --engine PATH"); return 2; }
-            if (!realpath(argv[++i], engine_abs)) { printf("💀 no engine at %s\n", argv[i]); return 2; }
+            if (!realpath(argv[++i], engine_abs)) { printf("queen test: no engine at %s\n", argv[i]); return 2; }
             engine = engine_abs;
         } else if (!strcmp(argv[i], "--update")) update = true;
         else if (strncmp(argv[i], "--", 2)) { if (!where) where = argv[i]; }
@@ -372,7 +372,7 @@ int queen_test(int argc, char **argv, const char *self)
         sb_free(&expected);
         free(tests.data[t]);
     }
-    printf("\n👑 %zu/%zu passed", passed, tests.len);
+    printf("\n%zu/%zu passed", passed, tests.len);
     if (failed) printf(", %zu failed", failed);
     if (written) printf(", %zu written", written);
     printf("\n");

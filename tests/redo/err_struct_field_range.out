@@ -1,8 +1,8 @@
-💀 Error — err_struct_field_range.qn, line 2
+Error — err_struct_field_range.qn, line 2
   2 │ say q.color_mix(q.RED, {r: 1, g: 2, b: 300, a: 4})
                      ^
   Value 2 of color_mix (Color b, field b) must be a whole number from 0 to 255, not 300.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/qrtest.redo>
 [exit 1]

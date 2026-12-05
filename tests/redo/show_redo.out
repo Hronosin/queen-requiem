@@ -3,6 +3,6 @@
 <function Vec2 vec2_add(Vec2 a, Vec2 b) — C, parts/qrtest.redo>
 <function double medley(int a, double b, Color c, Rect r, long d, Texture t, float e, Vec2 v, int f, int g, int h, D2 w) — C, parts/qrtest.redo>
 dictionary function
-🔍 inspect: <library parts/qrtest.redo>
+inspect: <library parts/qrtest.redo>
    C library parts/qrtest.redo — its names: Vec2, Vec3, Color, Rect, D2, Mixed, ID, DI, Cam2D, Texture, Named, RED, ORIGIN, ANSWER, COLD, GREETING, vec2_len2, vec2_add, vec2_scale, vec3_cross, color_mix, rect_grow, rect_contains, d2_swap, mixed_heavier, id_make, id_flip, cam_zoom, texture_fake, texture_area, named_name, named_up, vec2_double, color_invert, sum10, dsum10, medley, both, biggest, poke, sum_floats, double_ints, centroid, shift_points, count_words, total_length, fill_squares, dot
 [exit 0]

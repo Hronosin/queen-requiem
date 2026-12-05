@@ -1,11 +1,11 @@
 first
-💀 Error — parts/circle_b.qn, line 1
+Error — parts/circle_b.qn, line 1
   1 │ as file use "circle_a.qn"
       ^^^^^^^^^^^
   These files use each other in a circle: parts/circle_a.qn → parts/circle_b.qn → parts/circle_a.qn.
-  💡 Move what both of them need into a third file, and let each of them bring in that one.
+  Hint: Move what both of them need into a third file, and let each of them bring in that one.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      (memory was empty)
-  📜 Path to death: main program → parts/circle_a.qn (brought in on line 2) → parts/circle_b.qn (brought in on line 2, parts/circle_a.qn)
+  Path to death: main program → parts/circle_a.qn (brought in on line 2) → parts/circle_b.qn (brought in on line 2, parts/circle_a.qn)
 [exit 1]

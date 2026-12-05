@@ -1,10 +1,10 @@
-💀 Error — err_version_gone.qn, line 3
+Error — err_version_gone.qn, line 3
   3 │ say q.poke(pointer to x)
             ^^^^
   'poke' isn't in version 2.0: it's gone since 2.0.
-  💡 It was taken out in 2.0: see what that version has in its place, or ask for an older version on the as library use line (version "…"), if this machine has it.
+  Hint: It was taken out in 2.0: see what that version has in its place, or ask for an older version on the as library use line (version "…"), if this machine has it.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/versions.redo, 2.0>
      x = 1
 [exit 1]

@@ -1,9 +1,9 @@
-💀 Error — err_version_gone_const.qn, line 2
+Error — err_version_gone_const.qn, line 2
   2 │ say q.OLD
             ^^^
   'OLD' isn't in version 2.0: it's gone since 1.5.
-  💡 It was taken out in 1.5: see what that version has in its place, or ask for an older version on the as library use line (version "…"), if this machine has it.
+  Hint: It was taken out in 1.5: see what that version has in its place, or ask for an older version on the as library use line (version "…"), if this machine has it.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/versions.redo, 2.0>
 [exit 1]

@@ -56,7 +56,7 @@ def main():
             bad += 1
             if bad <= 10:
                 print(f"✗ {w!r} in {cands!r}: difflib {want!r}, king {mine!r}")
-    print(f"👑 {count - bad}/{count} close-match cases agree with difflib")
+    print(f"ok {count - bad}/{count} close-match cases agree with difflib")
     return 1 if bad else 0
 
 

@@ -1,6 +1,6 @@
-💀 Error — err_missing.qn, line 1
+Error — err_missing.qn, line 1
   1 │ as file use "parts/nowhere.qn"
       ^^^^^^^^^^^
   There's no file 'parts/nowhere.qn'.
-  💡 Put the file there (by hand or by fetching it), or fix the name. A path starts at the folder of the file that brings it in.
+  Hint: Put the file there (by hand or by fetching it), or fix the name. A path starts at the folder of the file that brings it in.
 [exit 1]

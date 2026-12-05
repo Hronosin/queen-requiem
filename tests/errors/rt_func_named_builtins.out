@@ -1,13 +1,13 @@
 2
-💀 Error — rt_func_named_builtins.qn, line 6
+Error — rt_func_named_builtins.qn, line 6
   6 │     say y[5]
                ^
   There's no item [5] — the number of items is 1.
-  💡 Numbering starts at 0: first is [0], last is [0].
+  Hint: Numbering starts at 0: first is [0], last is [0].
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      x = 2
      y = [2]
      builtins = <function builtins(x)>
-  📜 Path to death: main program → builtins (called on line 7)
+  Path to death: main program → builtins (called on line 7)
 [exit 1]

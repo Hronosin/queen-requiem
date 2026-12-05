@@ -1,8 +1,8 @@
-💀 Error — err_child_method_vs_parent_field.qn, line 4
+Error — err_child_method_vs_parent_field.qn, line 4
   4 │     func x(): return 1
           ^^^^
   'x' in class B clashes with a name from parent A: a field can't replace a method, nor a method a field.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      A = <class A>
 [exit 1]

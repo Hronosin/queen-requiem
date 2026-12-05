@@ -1,10 +1,10 @@
-💀 Error — err_pointer_attr.qn, line 3
+Error — err_pointer_attr.qn, line 3
   3 │ say p.hp
             ^^
   A pointer has just one thing inside: .value, what it points at — not .hp.
-  💡 To reach inside what it points at: p.value.hp.
+  Hint: To reach inside what it points at: p.value.hp.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      hero = {"hp": 5}
      p = <pointer → hero>
 [exit 1]

@@ -1,6 +1,6 @@
-💀 Error — lex_comment_stray.qn, line 1
+Error — lex_comment_stray.qn, line 1
   1 │ let area = 3 */ 4
                    ^^
   '*/' closes a comment, but no comment is open here.
-  💡 Remove the extra */ — or, if you meant * and /, put a space between them.
+  Hint: Remove the extra */ — or, if you meant * and /, put a space between them.
 [exit 1]

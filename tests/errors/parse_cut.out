@@ -1,6 +1,6 @@
-💀 Error — parse_cut.qn, line 1
+Error — parse_cut.qn, line 1
   1 │ say 1 +
              ^
   The line was cut short — a value was expected here.
-  💡 Finish the line with a value.
+  Hint: Finish the line with a value.
 [exit 1]

@@ -1,10 +1,10 @@
-💀 Error — rt_not_remembered_yo.qn, line 2
+Error — rt_not_remembered_yo.qn, line 2
   2 │ счетчик = счетчик + 1
       ^^^^^^^
   Variable 'счетчик' was never remembered, but you're trying to change it.
-  💡 Looks like 'счётчик' — check ё/е.
-  💡 Create it first: let счетчик = ...
+  Hint: Looks like 'счётчик' — check ё/е.
+  Hint: Create it first: let счетчик = ...
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      счётчик = 0
 [exit 1]

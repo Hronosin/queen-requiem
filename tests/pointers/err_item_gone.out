@@ -1,10 +1,10 @@
-💀 Error — err_item_gone.qn, line 4
+Error — err_item_gone.qn, line 4
   4 │ say *last
           ^
   The item this pointer looks at is gone: it points at [1], and the list's length is 1 now.
-  💡 Something removed items from the list after the pointer was made.
+  Hint: Something removed items from the list after the pointer was made.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      party = ["Subaru"]
      last = <pointer → [1]>
 [exit 1]

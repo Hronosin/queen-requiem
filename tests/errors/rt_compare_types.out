@@ -1,4 +1,4 @@
-💀 Error — rt_compare_types.qn, line 1
+Error — rt_compare_types.qn, line 1
   1 │ say 1 < "2"
             ^
   Can't compare number and text with <.

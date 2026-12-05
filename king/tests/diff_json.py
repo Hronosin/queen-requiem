@@ -114,7 +114,7 @@ def main():
                 print(f"  saved as {keep}")
                 if failures > 20:
                     break
-    print(f"👑 {stats['compared'] - failures}/{stats['compared']} data files: king == queen (seed {seed})")
+    print(f"ok {stats['compared'] - failures}/{stats['compared']} data files: king == queen (seed {seed})")
     return 1 if failures else 0
 
 

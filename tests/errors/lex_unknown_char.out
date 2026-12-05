@@ -1,6 +1,6 @@
-💀 Error — lex_unknown_char.qn, line 1
+Error — lex_unknown_char.qn, line 1
   1 │ say 5 @ 3
             ^
   Unknown character '@'. It means nothing to me in code.
-  💡 If it's meant as text, put it in quotes: "..."
+  Hint: If it's meant as text, put it in quotes: "..."
 [exit 1]

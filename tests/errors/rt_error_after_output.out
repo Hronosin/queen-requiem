@@ -1,7 +1,7 @@
 before
-💀 Error — rt_error_after_output.qn, line 2
+Error — rt_error_after_output.qn, line 2
   2 │ say 1 / 0
             ^
   Division by zero. Not even the Queen can do that.
-  💡 Check the divisor first: if divisor != 0: ...
+  Hint: Check the divisor first: if divisor != 0: ...
 [exit 1]

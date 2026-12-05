@@ -1,10 +1,10 @@
-💀 Error — err_move_range.qn, line 3
+Error — err_move_range.qn, line 3
   3 │ let far = p + 4
                   ^
   That moves the pointer to [4], outside the list (its length is 3).
-  💡 A pointer may stand from [0] to [3] — one past the end, to compare with; there's something to read only up to [2].
+  Hint: A pointer may stand from [0] to [3] — one past the end, to compare with; there's something to read only up to [2].
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      line = [1, 2, 3]
      p = <pointer → [0]>
 [exit 1]

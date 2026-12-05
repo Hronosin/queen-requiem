@@ -1,4 +1,4 @@
-💀 Error — parse_interp_bad.qn, line 1
+Error — parse_interp_bad.qn, line 1
   1 │ say "x = {1 +}"
           ^^^^^^^^^^^
   Inside {...} in a text there must be a valid expression, got: '1 +'.

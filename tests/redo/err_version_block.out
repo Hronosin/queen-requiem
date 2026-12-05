@@ -1,6 +1,6 @@
-💀 Error — err_version_block.qn, line 1
+Error — err_version_block.qn, line 1
   1 │ as library use "libm.so.6" named m version "2.38":
                                          ^^^^^^^
   A library described by a C block has no versions to choose from: 'version' needs a Redo file.
-  💡 Describe the library in a .redo file with a versions: block, or take away 'version …'.
+  Hint: Describe the library in a .redo file with a versions: block, or take away 'version …'.
 [exit 1]

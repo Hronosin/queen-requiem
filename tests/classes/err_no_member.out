@@ -1,8 +1,8 @@
-💀 Error — err_no_member.qn, line 3
+Error — err_no_member.qn, line 3
   3 │ say A().z
               ^
   An object of A has no field or method 'z'.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      A = <class A>
 [exit 1]

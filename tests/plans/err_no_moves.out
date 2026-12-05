@@ -1,4 +1,4 @@
-💀 Error — err_no_moves.qn, line 1
+Error — err_no_moves.qn, line 1
   1 │ plan p:
       ^^^^
   Plan 'p' has no moves.

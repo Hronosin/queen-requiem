@@ -1,4 +1,4 @@
-💀 Error — err_pad_too_wide.qn, line 1
+Error — err_pad_too_wide.qn, line 1
   1 │ say pad("x", 2000000)
              ^
   pad can make a text at most 1000000 characters wide, not 2000000.

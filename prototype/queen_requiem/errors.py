@@ -135,7 +135,7 @@ def render(err, source, filename, color=None):
     for hkey, hp in hints:
         params = dict(err.params)
         params.update(hp)
-        out.append(_color("33", "  💡 " + fill(t(HINT, hkey), params), color))
+        out.append(_color("33", "  " + t(UI, "hint_mark") + " " + fill(t(HINT, hkey), params), color))
 
     if err.scope is not None:
         shown = []

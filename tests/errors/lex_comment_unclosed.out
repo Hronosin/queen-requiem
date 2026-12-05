@@ -1,6 +1,6 @@
-💀 Error — lex_comment_unclosed.qn, line 2
+Error — lex_comment_unclosed.qn, line 2
   2 │ /* the shop is closed for now
       ^^
   This comment was opened with '/*' but never closed with '*/'.
-  💡 Close it with */ — every /* needs its own */ (comments can be nested).
+  Hint: Close it with */ — every /* needs its own */ (comments can be nested).
 [exit 1]

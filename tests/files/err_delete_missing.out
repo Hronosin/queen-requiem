@@ -1,6 +1,6 @@
-💀 Error — err_delete_missing.qn, line 2
+Error — err_delete_missing.qn, line 2
   2 │ delete("missing.txt")
             ^
   There's no file 'missing.txt'.
-  💡 Relative paths start at the folder your program is in. Check first: exists(path)
+  Hint: Relative paths start at the folder your program is in. Check first: exists(path)
 [exit 1]

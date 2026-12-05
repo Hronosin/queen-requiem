@@ -1,9 +1,9 @@
-💀 Error — err_insert_range.qn, line 2
+Error — err_insert_range.qn, line 2
   2 │ insert(line, 5, "c")
             ^
   insert: there's no place 5 in a list of length 2.
-  💡 Places go from 0 (the start) to 2 (the end); -1 is the end too.
+  Hint: Places go from 0 (the start) to 2 (the end); -1 is the end too.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      line = ["a", "b"]
 [exit 1]

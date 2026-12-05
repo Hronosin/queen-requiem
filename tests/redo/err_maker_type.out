@@ -1,8 +1,8 @@
-💀 Error — err_maker_type.qn, line 2
+Error — err_maker_type.qn, line 2
   2 │ say q.Vec2(1, "two")
                 ^
   Value 2 of Vec2 (float y) must be a number, not text.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/qrtest.redo>
 [exit 1]

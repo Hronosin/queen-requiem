@@ -1,4 +1,4 @@
-💀 Error — err_self_outside.qn, line 1
+Error — err_self_outside.qn, line 1
   1 │ say self
           ^^^^
   'self' only makes sense inside a class method.

@@ -1,13 +1,13 @@
 fighting with 5
-💀 Error — err_local_tactic_autopsy.qn, line 8
+Error — err_local_tactic_autopsy.qn, line 8
   8 │     say hp / 0
                  ^
   Division by zero. Not even the Queen can do that.
-  💡 Check the divisor first: if divisor != 0: ...
+  Hint: Check the divisor first: if divisor != 0: ...
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      hp = 5
      careful = <tactic careful: off, 1 × when>
      fight = <function fight(hp)>
-  📜 Path to death: main program → fight (called on line 9)
+  Path to death: main program → fight (called on line 9)
 [exit 1]

@@ -141,7 +141,7 @@ class Mage(Unit):            # one parent at most; super.hit(...) calls the pare
 let goblin = Unit("goblin", 40)   # no init? values fill the fields in order
 ```
 
-Inherit more than 3 levels deep and the Queen gives advice (🤔, never an error; `--quiet` hides it).
+Inherit more than 3 levels deep and the Queen gives advice (a note, never an error; `--quiet` hides it).
 
 ### Weathergirl, the standard library (no `use` needed)
 
@@ -239,7 +239,7 @@ Details: spec [§8.18](docs/spec.en.md#818-pointers-since-12), [§8.19](docs/spe
 ## Tests
 
 ```bash
-./queen test                 # 👑 304/304 passed
+./queen test                 # 354/354 passed
 ./queen test tests/plans     # one folder (or one file)
 make test                    # everything: also sanitizers and the differential tests (needs Python 3)
 ```

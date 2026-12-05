@@ -1,9 +1,9 @@
-💀 Error — err_version_not_in_file.qn, line 2
+Error — err_version_not_in_file.qn, line 2
   2 │ say q.promised()
             ^^^^^^^^
   'promised' belongs in version 2.0, and the library file found (./libqrtest.so) doesn't have it.
-  💡 The file may be older than its name says: update the library.
+  Hint: The file may be older than its name says: update the library.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/versions.redo, 2.0>
 [exit 1]

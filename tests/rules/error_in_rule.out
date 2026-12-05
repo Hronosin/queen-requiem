@@ -1,10 +1,10 @@
-💀 Error — error_in_rule.qn, line 3
+Error — error_in_rule.qn, line 3
   3 │     say xs[5]
                 ^
   There's no item [5] — the number of items is 2.
-  💡 Numbering starts at 0: first is [0], last is [1].
+  Hint: Numbering starts at 0: first is [0], last is [1].
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      xs = [1, 2]
-  📜 Path to death: main program → when (line 2)
+  Path to death: main program → when (line 2)
 [exit 1]

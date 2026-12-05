@@ -1,6 +1,6 @@
-💀 Error — err_form_en.qn, line 1
+Error — err_form_en.qn, line 1
   1 │ as library used "raylib" named rl
                  ^^^^
   'used' is the right word in another form: here it's 'use'.
-  💡 Write: as library use
+  Hint: Write: as library use
 [exit 1]

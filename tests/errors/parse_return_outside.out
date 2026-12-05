@@ -1,4 +1,4 @@
-💀 Error — parse_return_outside.qn, line 1
+Error — parse_return_outside.qn, line 1
   1 │ return 5
       ^^^^^^
   'return' only works inside a function.

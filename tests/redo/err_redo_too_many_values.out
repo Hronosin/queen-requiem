@@ -1,7 +1,7 @@
 start
-💀 Error — parts/bad/too_many_values.redo, line 4
+Error — parts/bad/too_many_values.redo, line 4
   4 │ const P = V(1, 2, 3)
                 ^
   V has 2 fields, and it got 3 values.
-  📥 brought in: err_redo_too_many_values.qn → parts/bad/too_many_values.redo
+  brought in: err_redo_too_many_values.qn → parts/bad/too_many_values.redo
 [exit 1]

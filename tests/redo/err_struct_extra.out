@@ -1,9 +1,9 @@
-💀 Error — err_struct_extra.qn, line 2
+Error — err_struct_extra.qn, line 2
   2 │ say q.vec2_len2({x: 1, y: 2, z: 3})
                      ^
   Value 1 of vec2_len2 (Vec2 v) has a key z that a Vec2 doesn't have.
-  💡 Check the name against the struct in the .redo file.
+  Hint: Check the name against the struct in the .redo file.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/qrtest.redo>
 [exit 1]

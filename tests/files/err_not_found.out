@@ -1,7 +1,7 @@
-💀 Error — err_not_found.qn, line 2
+Error — err_not_found.qn, line 2
   2 │ say read("fixtur.txt")
               ^
   There's no file 'fixtur.txt'.
-  💡 Did you mean 'fixture.txt'?
-  💡 Relative paths start at the folder your program is in. Check first: exists(path)
+  Hint: Did you mean 'fixture.txt'?
+  Hint: Relative paths start at the folder your program is in. Check first: exists(path)
 [exit 1]

@@ -9,14 +9,14 @@ true Mage class <class Mage>
 Hronos takes -4, hp = 69
 <function Mage.hit(damage)>
 true false
-🔍 inspect: Mage{name: "Hronos", hp: 69, loot: [], mana: 50}
+inspect: Mage{name: "Hronos", hp: 69, loot: [], mana: 50}
    object of class Mage ← Unit
    .name = "Hronos"  (text)
    .hp = 69  (number)
    .loot = []  (list)
    .mana = 50  (number)
    methods: init(name), hit(damage), alive() ← Unit
-🔍 inspect: <class Mage>
+inspect: <class Mage>
    class Mage ← Unit
    fields: name, hp, loot, mana
    methods: init(name), hit(damage), alive() ← Unit

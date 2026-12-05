@@ -1,5 +1,5 @@
 plan B: x was 0
-🔍 inspect: <game risky: ✗ lost>
+inspect: <game risky: ✗ lost>
    game review of 'risky':
    move 1 (line 3): ✗ failed — Division by zero. Not even the Queen can do that.
    move 2 (line 4): ✗ failed — resigned: x is zero

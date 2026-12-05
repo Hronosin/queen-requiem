@@ -1,10 +1,10 @@
-💀 Error — rt_numeric_text.qn, line 2
+Error — rt_numeric_text.qn, line 2
   2 │ say age + 1
               ^
   Can't do text + number:  "20" + 1
-  💡 Looks like a number stored as text (e.g. from 'ask'). Convert it: number(...)
-  💡 To glue a number to text: text(x), or inside the text: "score: {x}"
+  Hint: Looks like a number stored as text (e.g. from 'ask'). Convert it: number(...)
+  Hint: To glue a number to text: text(x), or inside the text: "score: {x}"
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      age = "20"
 [exit 1]

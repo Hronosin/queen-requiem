@@ -1,8 +1,8 @@
-💀 Error — err_nested_field.qn, line 2
+Error — err_nested_field.qn, line 2
   2 │ say q.cam_zoom(q.Cam2D(q.Vec2(1, 2), {x: "3", y: 4}), 2)
                             ^
   Value 2 of Cam2D (Vec2 target, field x) must be a number, not text.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/qrtest.redo>
 [exit 1]

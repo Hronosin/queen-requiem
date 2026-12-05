@@ -1,6 +1,6 @@
-💀 Error — parse_missing_colon.qn, line 1
+Error — parse_missing_colon.qn, line 1
   1 │ if 5 > 3
               ^
   A colon ':' is expected here — it means 'a block of commands follows'.
-  💡 Put ':' at the end of the line with the condition, loop or function.
+  Hint: Put ':' at the end of the line with the condition, loop or function.
 [exit 1]

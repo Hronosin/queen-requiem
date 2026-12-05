@@ -1,5 +1,5 @@
-🤔 The Queen's advice (line 6): This line gave false, but the move went on: false by itself doesn't fail a move. To make it fail, put 'need' in front of it.
+The Queen's advice (line 6): This line gave false, but the move went on: false by itself doesn't fail a move. To make it fail, put 'need' in front of it.
 <game food: ✓ move 1>
-🤔 The Queen's advice (line 11): This line gave false, but the move went on: false by itself doesn't fail a move. To make it fail, put 'need' in front of it.
+The Queen's advice (line 11): This line gave false, but the move went on: false by itself doesn't fail a move. To make it fail, put 'need' in front of it.
 the move went on
 [exit 0]

@@ -1,7 +1,7 @@
-💀 Error — parts/bad/ver_after.redo, line 4
+Error — parts/bad/ver_after.redo, line 4
   4 │     "2.0" after "1.0"
                       ^^^^^
   'after' names a version listed above it, and "1.0" isn't one.
-  📥 brought in: err_redo_ver_after.qn → parts/bad/ver_after.redo
-  💡 List "1.0" first, on a line above.
+  brought in: err_redo_ver_after.qn → parts/bad/ver_after.redo
+  Hint: List "1.0" first, on a line above.
 [exit 1]

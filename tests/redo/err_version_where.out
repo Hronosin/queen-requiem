@@ -1,6 +1,6 @@
-💀 Error — err_version_where.qn, line 1
+Error — err_version_where.qn, line 1
   1 │ as file use "parts/../structs.qn" version "1.0"
                                         ^^^^^^^
   Only a library with a Redo file has versions to choose from: 'version' can't follow 'as file use'.
-  💡 Take away 'version …': a version only means something to a Redo file.
+  Hint: Take away 'version …': a version only means something to a Redo file.
 [exit 1]

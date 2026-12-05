@@ -1,6 +1,6 @@
-💀 Error — err_version_no_versions.qn, line 1
+Error — err_version_no_versions.qn, line 1
   1 │ as library use "parts/qrtest.redo" named q version "1.0"
                                                          ^^^^^
   'parts/qrtest.redo' has no versions to choose from: its Redo file lists none, so "1.0" means nothing to it.
-  💡 Take away 'version …' — this library comes as it is.
+  Hint: Take away 'version …' — this library comes as it is.
 [exit 1]

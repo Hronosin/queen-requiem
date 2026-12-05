@@ -1,8 +1,8 @@
 start
-💀 Error — parts/bad/array.redo, line 3
+Error — parts/bad/array.redo, line 3
   3 │     text: char[32]
                     ^
   text is a fixed array: Redo can't describe those yet.
-  📥 brought in: err_redo_array.qn → parts/bad/array.redo
-  💡 Describe it as a pointer for now (float *), or split it into named fields.
+  brought in: err_redo_array.qn → parts/bad/array.redo
+  Hint: Describe it as a pointer for now (float *), or split it into named fields.
 [exit 1]

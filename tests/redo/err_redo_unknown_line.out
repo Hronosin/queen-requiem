@@ -1,10 +1,10 @@
 start
-💀 Error — parts/bad/unknown_line.redo, line 4
+Error — parts/bad/unknown_line.redo, line 4
   4 │ function f(a: int)
       ^^^^^^^^
   A Redo file has five kinds of lines — library, versions, struct, const, func — and 'function' isn't one of them.
-  📥 brought in: err_redo_unknown_line.qn → parts/bad/unknown_line.redo
-  💡 For example:
+  brought in: err_redo_unknown_line.qn → parts/bad/unknown_line.redo
+  Hint: For example:
        struct Vector2:
            x, y: float
        func DrawCircleV(center: Vector2, radius: float, color: Color)

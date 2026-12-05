@@ -1,6 +1,6 @@
-💀 Error — err_version_branch.qn, line 2
+Error — err_version_branch.qn, line 2
   2 │ as library use "parts/versions.redo" named q version "1.5 lite"
                                                            ^^^^^^^^^^
   The program asks for 'parts/versions.redo' version 1.5 lite, and this machine has version 2.0 (./libqrtest.so).
-  💡 Update the library (Fedora: sudo dnf upgrade …), or ask for the version that is here: version "2.0"
+  Hint: Update the library (Fedora: sudo dnf upgrade …), or ask for the version that is here: version "2.0"
 [exit 1]

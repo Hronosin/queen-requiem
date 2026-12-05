@@ -1,9 +1,9 @@
-💀 Error — rt_text_immutable.qn, line 2
+Error — rt_text_immutable.qn, line 2
   2 │ t[0] = "x"
        ^
   Text can't be changed letter by letter.
-  💡 Build a new text instead, e.g. with +.
+  Hint: Build a new text instead, e.g. with +.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      t = "abc"
 [exit 1]

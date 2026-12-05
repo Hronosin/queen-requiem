@@ -1,8 +1,8 @@
-💀 Error — err_maker_values.qn, line 2
+Error — err_maker_values.qn, line 2
   2 │ say q.Vec2(1, 2, 3)
                 ^
   Vec2 has 2 fields, and it got 3 values.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/qrtest.redo>
 [exit 1]

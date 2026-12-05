@@ -8,6 +8,6 @@ orc #2
 troll #101
 bat #102
 <pointer → spawn>
-🔍 inspect: <file parts/enemies.qn>
+inspect: <file parts/enemies.qn>
    file parts/enemies.qn — its names: count, kinds, spawn, Enemy
 [exit 0]

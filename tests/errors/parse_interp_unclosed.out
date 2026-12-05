@@ -1,6 +1,6 @@
-💀 Error — parse_interp_unclosed.qn, line 1
+Error — parse_interp_unclosed.qn, line 1
   1 │ say "hi {"
           ^^^^^^
   A '{' was opened in the text but never closed with '}'.
-  💡 If you just need a curly brace, write it twice: {{
+  Hint: If you just need a curly brace, write it twice: {{
 [exit 1]

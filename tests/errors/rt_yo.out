@@ -1,9 +1,9 @@
-💀 Error — rt_yo.qn, line 2
+Error — rt_yo.qn, line 2
   2 │ say ежик
           ^^^^
   I don't know what 'ежик' is. There's no such variable or function.
-  💡 Looks like 'ёжик' — check ё/е.
+  Hint: Looks like 'ёжик' — check ё/е.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      ёжик = 1
 [exit 1]

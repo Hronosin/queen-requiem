@@ -1,6 +1,6 @@
-💀 Error — parse_else_alone.qn, line 1
+Error — parse_else_alone.qn, line 1
   1 │ else:
       ^^^^
   'else' without 'if' — nothing to attach it to.
-  💡 'else' must come right after an 'if' block, at the same indent.
+  Hint: 'else' must come right after an 'if' block, at the same indent.
 [exit 1]

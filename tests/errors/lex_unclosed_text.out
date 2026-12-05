@@ -1,6 +1,6 @@
-💀 Error — lex_unclosed_text.qn, line 1
+Error — lex_unclosed_text.qn, line 1
   1 │ say "hello
           ^^^^^^
   A text started with a quote but never closed before the end of the line.
-  💡 Add the closing quote " at the end of the text.
+  Hint: Add the closing quote " at the end of the text.
 [exit 1]

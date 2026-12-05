@@ -1,7 +1,7 @@
 start
-💀 Error — parts/bad/twice.redo, line 4
+Error — parts/bad/twice.redo, line 4
   4 │ func V() -> int
            ^
   V is already declared on line 2.
-  📥 brought in: err_redo_twice.qn → parts/bad/twice.redo
+  brought in: err_redo_twice.qn → parts/bad/twice.redo
 [exit 1]

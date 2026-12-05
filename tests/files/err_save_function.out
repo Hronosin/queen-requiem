@@ -1,9 +1,9 @@
-💀 Error — err_save_function.qn, line 4
+Error — err_save_function.qn, line 4
   4 │ save("s.json", hero)
           ^
   Only data can be saved (numbers, text, true/false, nothing, lists, dictionaries), but hero["skill"] is function.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      f = <function f()>
      hero = {"name": "H", "skill": <function f()>}
 [exit 1]

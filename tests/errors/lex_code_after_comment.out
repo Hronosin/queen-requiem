@@ -1,6 +1,6 @@
-💀 Error — lex_code_after_comment.qn, line 2
+Error — lex_code_after_comment.qn, line 2
   2 │    then we talk */ say "hi"
                          ^^^^^^^^
   Code right after the end of a comment that started on a line above.
-  💡 Move it to the next line: after a '*/' Queen can't tell how far the line is indented.
+  Hint: Move it to the next line: after a '*/' Queen can't tell how far the line is indented.
 [exit 1]

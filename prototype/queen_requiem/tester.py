@@ -140,7 +140,7 @@ def main(args):
 
     total = len(tests)
     print()
-    print(f"👑 {passed}/{total} passed" + (f", {len(failed)} failed" if failed else "")
+    print(f"{passed}/{total} passed" + (f", {len(failed)} failed" if failed else "")
           + (f", {created} written" if created else "")
           + (f" ({later} skipped: newer than the prototype's 1.0)" if later else ""))
     return 1 if failed else 0

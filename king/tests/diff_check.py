@@ -130,14 +130,14 @@ def main():
                 with open(keep, "wb") as fh:
                     fh.write(data)
     for label, path, ref, got in failures:
-        print(f"💀 {label}")
+        print(f"FAIL {label}")
         for name, a, b in (("stdout", ref[0], got[0]), ("stderr", ref[1], got[1])):
             if a != b:
                 print(f"   {name} reference: {a.decode('utf-8', 'replace')[:600]!r}")
                 print(f"   {name} king:      {b.decode('utf-8', 'replace')[:600]!r}")
         if ref[2] != got[2]:
             print(f"   exit reference {ref[2]}, king {got[2]}")
-    print(f"{'💀' if failures else '👑'} {total - len(failures)}/{total} programs: king check == queen check "
+    print(f"{'FAIL' if failures else 'ok'} {total - len(failures)}/{total} programs: king check == queen check "
           f"({len(files)} real, {total - len(files)} broken on purpose, seed {seed})")
     return 1 if failures else 0
 

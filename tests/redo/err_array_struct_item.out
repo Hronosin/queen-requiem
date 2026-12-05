@@ -1,9 +1,9 @@
-💀 Error — err_array_struct_item.qn, line 2
+Error — err_array_struct_item.qn, line 2
   2 │ say q.centroid([q.Vec2(0, 0), {x: 1}], 2)
                     ^
   Value 1 of centroid (const Vec2 *pts, item 2) has no field y, and a Vec2 needs all of them.
-  💡 Give it every field; the struct's maker fills the missing ones with zeros.
+  Hint: Give it every field; the struct's maker fills the missing ones with zeros.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/qrtest.redo>
 [exit 1]

@@ -1,6 +1,6 @@
-💀 Error — err_write_number.qn, line 2
+Error — err_write_number.qn, line 2
   2 │ write("x.txt", 5)
            ^
   'write' writes only text, got number: 5.
-  💡 Turn a number into text with text(x); save lists and dictionaries with save(path, value).
+  Hint: Turn a number into text with text(x); save lists and dictionaries with save(path, value).
 [exit 1]

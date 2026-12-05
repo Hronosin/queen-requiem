@@ -1,13 +1,13 @@
 true true false true false
 false false false true
 a mage is a unit too
-💀 Error — is_check.qn, line 13
+Error — is_check.qn, line 13
   13 │ say m is "Mage"
                 ^^^^^^
   'is' checks whether a value is an object of a class, but on the right there's a text.
-  💡 Put a class on the right: hero is Mage
+  Hint: Put a class on the right: hero is Mage
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      Unit = <class Unit>
      Mage = <class Mage>
      Rock = <class Rock>

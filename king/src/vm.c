@@ -2242,7 +2242,7 @@ static char *dup_or_die(const char *s)
     if (!s) return NULL;
     size_t n = strlen(s);
     char *r = malloc(n + 1);
-    if (!r) { fputs("💀 out of memory\n", stderr); exit(1); }
+    if (!r) { fputs("queen: out of memory\n", stderr); exit(1); }
     memcpy(r, s, n + 1);
     return r;
 }
@@ -2253,7 +2253,7 @@ void vm_main_file(VM *vm, const char *name, const char *src, size_t len, const c
         SrcFile f;
         memset(&f, 0, sizeof f);
         f.state = FILE_LOADING;                      /* the main program runs as long as the program does */
-        if (!VEC_PUSH(vm->files, f) || !VEC_PUSH(vm->loading, 0)) { fputs("💀 out of memory\n", stderr); exit(1); }
+        if (!VEC_PUSH(vm->files, f) || !VEC_PUSH(vm->loading, 0)) { fputs("queen: out of memory\n", stderr); exit(1); }
     }
     SrcFile *f = &vm->files.data[0];
     if (f->name != name) { free(f->name); f->name = dup_or_die(name); }

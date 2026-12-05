@@ -1,10 +1,10 @@
 <library parts/versions.redo, 1.0>
-💀 Error — err_version_gone_in_found.qn, line 4
+Error — err_version_gone_in_found.qn, line 4
   4 │ say q.old_thing()
             ^^^^^^^^^
   'old_thing' is in version 1.0, and this machine has version 2.0 (./libqrtest.so): it's gone since 1.5.
-  💡 Ask for version 2.0 and use what it has in its place — or install version 1.0 next to it.
+  Hint: Ask for version 2.0 and use what it has in its place — or install version 1.0 next to it.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/versions.redo, 1.0>
 [exit 1]

@@ -1,6 +1,6 @@
-💀 Error — err_resign_outside.qn, line 1
+Error — err_resign_outside.qn, line 1
   1 │ resign
       ^^^^^^
   'resign' only works inside a plan's move.
-  💡 To stop a loop use break; to report a problem, return a value.
+  Hint: To stop a loop use break; to report a problem, return a value.
 [exit 1]

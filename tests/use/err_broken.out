@@ -1,8 +1,8 @@
 before
-💀 Error — parts/broken.qn, line 3
+Error — parts/broken.qn, line 3
   3 │ let x = [1, 2
               ^
   Bracket [ opened here and never closed.
-  📥 brought in: err_broken.qn → parts/broken.qn
-  💡 Add the closing ].
+  brought in: err_broken.qn → parts/broken.qn
+  Hint: Add the closing ].
 [exit 1]

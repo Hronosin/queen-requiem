@@ -1,9 +1,9 @@
-💀 Error — err_sort_mixed.qn, line 2
+Error — err_sort_mixed.qn, line 2
   2 │ say sort(loot)
               ^
   sort can't compare number with text: only numbers with numbers, or texts with texts.
-  💡 Give sort a function that turns every item into a number or a text — it sorts by that.
+  Hint: Give sort a function that turns every item into a number or a text — it sorts by that.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      loot = [5, "sword", 3]
 [exit 1]

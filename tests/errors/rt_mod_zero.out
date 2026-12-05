@@ -1,6 +1,6 @@
-💀 Error — rt_mod_zero.qn, line 1
+Error — rt_mod_zero.qn, line 1
   1 │ say 10 % 0
              ^
   Division by zero. Not even the Queen can do that.
-  💡 Check the divisor first: if divisor != 0: ...
+  Hint: Check the divisor first: if divisor != 0: ...
 [exit 1]

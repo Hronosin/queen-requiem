@@ -403,7 +403,7 @@ static void gray(VM *vm, Obj *o)
     if (!o || o->mark) return;
     o->mark = true;
     if (!VEC_PUSH(vm->gray, o)) {
-        fputs("💀 Episode X: out of memory while marking\n", stderr);
+        fputs("queen: Episode X: out of memory while marking\n", stderr);
         exit(70);
     }
 }

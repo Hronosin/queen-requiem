@@ -47,7 +47,7 @@ def repl(lang):
     scope, ctx = make_global_scope(), Ctx(repl=True)
     while True:
         try:
-            line = input("👑 ")
+            line = input("> ")
         except (EOFError, KeyboardInterrupt):
             print()
             return 0

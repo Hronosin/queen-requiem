@@ -1,12 +1,12 @@
-💀 Error — err_library_line.qn, line 4
+Error — err_library_line.qn, line 4
   4 │     return window.tone("H5", 0.1)
                  ^^^^^^^^^^^
   I resign: 'H5' is not a note: write A4, C#5, Bb3 — or ля4, до#5, сиb3
-  📚 It happened inside <queen>/window.qn, line 295 (pitch) — shown here at your line, the one that called it.
+  It happened inside <queen>/window.qn, line 295 (pitch) — shown here at your line, the one that called it.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      window = <file <queen>/window.qn>
      x = 5
      beeps = <function beeps()>
-  📜 Path to death: main program → beeps (called on line 5) → tone (called on line 4)
+  Path to death: main program → beeps (called on line 5) → tone (called on line 4)
 [exit 1]

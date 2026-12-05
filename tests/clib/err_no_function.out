@@ -1,6 +1,6 @@
-💀 Error — err_no_function.qn, line 2
+Error — err_no_function.qn, line 2
   2 │     double coss(double x);
           ^^^^^^
   The library libm.so.6 has no function coss.
-  💡 Check the name against the header — C names are exact, capital letters too.
+  Hint: Check the name against the header — C names are exact, capital letters too.
 [exit 1]

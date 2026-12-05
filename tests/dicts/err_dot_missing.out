@@ -1,10 +1,10 @@
-💀 Error — err_dot_missing.qn, line 2
+Error — err_dot_missing.qn, line 2
   2 │ say p.glod
             ^^^^
   The dictionary has no key "glod".
-  💡 Did you mean 'gold'?
-  💡 Check first: "glod" in dict — or get(dict, "glod", fallback)
+  Hint: Did you mean 'gold'?
+  Hint: Check first: "glod" in dict — or get(dict, "glod", fallback)
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      p = {"gold": 1}
 [exit 1]

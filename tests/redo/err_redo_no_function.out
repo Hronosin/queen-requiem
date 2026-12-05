@@ -1,7 +1,7 @@
 start
-💀 Error — parts/bad/no_function.redo, line 3
+Error — parts/bad/no_function.redo, line 3
   3 │ func cosine(x: double) -> double
            ^^^^^^
   The library libm.so.6 has no function cosine.
-  💡 Check the name against the header — C names are exact, capital letters too.
+  Hint: Check the name against the header — C names are exact, capital letters too.
 [exit 1]

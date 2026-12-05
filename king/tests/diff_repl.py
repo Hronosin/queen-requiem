@@ -112,7 +112,7 @@ def main():
                 break
         shutil.rmtree(tmp, ignore_errors=True)
     mode = ", Episode X at every statement" if gc_stress else ""
-    print(f"👑 {compared - failures}/{compared} sessions: king repl == queen repl (seed {seed}{mode}; "
+    print(f"ok {compared - failures}/{compared} sessions: king repl == queen repl (seed {seed}{mode}; "
           f"{skipped} timed out)")
     return 1 if failures else 0
 

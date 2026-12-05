@@ -1,8 +1,8 @@
-💀 Error — err_arity.qn, line 3
+Error — err_arity.qn, line 3
   3 │ say c.abs(1, 2)
                ^
   Function 'abs' expects 1 value(s) (int n), got 2.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      c = <library libc.so.6>
 [exit 1]

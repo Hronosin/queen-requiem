@@ -23,7 +23,7 @@ void *arena_alloc(Arena *a, size_t n)
     if (!a->head || a->head->used + n > a->head->cap) {
         size_t cap = n > 65536 ? n : 65536;
         ArenaChunk *c = malloc(sizeof(ArenaChunk) + cap);
-        if (!c) { fputs("💀 out of memory\n", stderr); exit(1); }
+        if (!c) { fputs("queen: out of memory\n", stderr); exit(1); }
         c->next = a->head;
         c->used = 0;
         c->cap = cap;
@@ -61,7 +61,7 @@ bool str_same(Str a, Str b) { return a.n == b.n && (a.n == 0 || memcmp(a.s, b.s,
 static char *xstrndup(const char *s, size_t n)
 {
     char *p = malloc(n + 1);
-    if (!p) { fputs("💀 out of memory\n", stderr); exit(1); }
+    if (!p) { fputs("queen: out of memory\n", stderr); exit(1); }
     memcpy(p, s, n);
     p[n] = '\0';
     return p;
@@ -190,7 +190,7 @@ static int split_words(const char *s, size_t n, char ***out)
         size_t start = i;
         while (i < n && !is_space_at(s, n, i, &w)) i++;
         words = realloc(words, sizeof(char *) * (size_t)(count + 1));
-        if (!words) { fputs("💀 out of memory\n", stderr); exit(1); }
+        if (!words) { fputs("queen: out of memory\n", stderr); exit(1); }
         words[count++] = xstrndup(s + start, i - start);
     }
     *out = words;
@@ -229,7 +229,7 @@ static bool load_map(const char *dir, int lang)
     snprintf(name, sizeof name, "%s.map", LANG_CODES[lang]);
     char *data;
     size_t len;
-    if (!read_lang(dir, name, path, sizeof path, &data, &len)) { fprintf(stderr, "💀 can't read %s\n", path); return false; }
+    if (!read_lang(dir, name, path, sizeof path, &data, &len)) { fprintf(stderr, "queen: can't read %s\n", path); return false; }
     size_t pos = 0;
     bool in_forms = false;
     while (pos < len) {
@@ -287,13 +287,13 @@ static bool load_map(const char *dir, int lang)
                 free(words);
                 sb_free(&low);
                 e.alts = realloc(e.alts, sizeof(char *) * (size_t)(e.nalts + 1));
-                if (!e.alts) { fputs("💀 out of memory\n", stderr); exit(1); }
+                if (!e.alts) { fputs("queen: out of memory\n", stderr); exit(1); }
                 e.alts[e.nalts++] = xstrndup(sb_cstr(&joined), joined.len);
                 sb_free(&joined);
             }
             i = j + 1;
         }
-        if (!VEC_PUSH(g_maps[lang], e)) { fputs("💀 out of memory\n", stderr); exit(1); }
+        if (!VEC_PUSH(g_maps[lang], e)) { fputs("queen: out of memory\n", stderr); exit(1); }
     }
     free(data);
     return true;
@@ -326,7 +326,7 @@ bool maps_load(const char *dir)
                     continue;
                 }
                 Phrase *p = calloc(1, sizeof *p);
-                if (!p) { fputs("💀 out of memory\n", stderr); exit(1); }
+                if (!p) { fputs("queen: out of memory\n", stderr); exit(1); }
                 p->ncanon = e->ncanon > 2 ? 2 : e->ncanon;
                 for (int c = 0; c < p->ncanon; c++) p->canon[c] = e->canon[c];
                 p->langs = 1u << lang;
@@ -466,7 +466,7 @@ bool catalog_load(const char *dir)
         snprintf(name, sizeof name, "messages.%s", LANG_CODES[lang]);
         char *data;
         size_t len;
-        if (!read_lang(dir, name, path, sizeof path, &data, &len)) { fprintf(stderr, "💀 can't read %s\n", path); return false; }
+        if (!read_lang(dir, name, path, sizeof path, &data, &len)) { fprintf(stderr, "queen: can't read %s\n", path); return false; }
         char section[64] = "";
         size_t pos = 0;
         while (pos < len) {
@@ -488,7 +488,7 @@ bool catalog_load(const char *dir)
             const char *sep = NULL;
             for (size_t i = 0; i + 3 <= n; i++)
                 if (line[i] == ' ' && line[i + 1] == '=' && line[i + 2] == ' ') { sep = line + i; break; }
-            if (!sep) { fprintf(stderr, "💀 %s: expected `key = text`\n", path); free(data); return false; }
+            if (!sep) { fprintf(stderr, "queen: %s: expected `key = text`\n", path); free(data); return false; }
             char key[256];
             snprintf(key, sizeof key, "%s\x1f%.*s", section, (int)(sep - line), line);
             char *text = decode_text(sep + 3, n - (size_t)(sep + 3 - line));
@@ -708,7 +708,7 @@ void render_error(StrBuf *out, const QError *e, const char *src, size_t n, const
             for (int i = 0; i < e->hints[h].nparams; i++) merged[nm++] = e->hints[h].params[i];
             const char *htmpl = catalog_get("hint", e->hints[h].key, g_lang);
             sb_clear(&line);
-            sb_append_cstr(&line, "  💡 ");
+            sb_append_cstr(&line, "  "); sb_append_cstr(&line, catalog_get("ui", "hint_mark", g_lang)); sb_append_char(&line, ' ');
             if (htmpl) fill(&line, htmpl, merged, nm);
             else sb_append_cstr(&line, e->hints[h].key);
             sb_append_char(out, '\n');
@@ -719,7 +719,7 @@ void render_error(StrBuf *out, const QError *e, const char *src, size_t n, const
         const char *htmpl = catalog_get("hint", hint_key, g_lang);
         if (htmpl) {
             sb_clear(&line);
-            sb_append_cstr(&line, "  💡 ");
+            sb_append_cstr(&line, "  "); sb_append_cstr(&line, catalog_get("ui", "hint_mark", g_lang)); sb_append_char(&line, ' ');
             fill(&line, htmpl, e->params, e->nparams);
             sb_append_char(out, '\n');
             colored(out, "33", line.data, line.len, color);
@@ -760,7 +760,7 @@ char *source_load(const char *path, size_t *len_out, int *why)
     size_t skip = 0;                                         /* BOMs */
     while (out.len - skip >= 3 && memcmp(out.data + skip, "\xEF\xBB\xBF", 3) == 0) skip += 3;
     char *src = malloc(out.len - skip + 1);
-    if (!src) { fputs("💀 out of memory\n", stderr); exit(1); }
+    if (!src) { fputs("queen: out of memory\n", stderr); exit(1); }
     memcpy(src, sb_cstr(&out) + skip, out.len - skip);
     src[out.len - skip] = '\0';
     *len_out = out.len - skip;

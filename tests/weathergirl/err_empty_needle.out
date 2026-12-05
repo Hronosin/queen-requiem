@@ -1,9 +1,9 @@
-💀 Error — err_empty_needle.qn, line 2
+Error — err_empty_needle.qn, line 2
   2 │ say count(text, "")
                ^
   count needs something to look for, but got an empty text.
-  💡 Give it at least one character to look for.
+  Hint: Give it at least one character to look for.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      text = "abc"
 [exit 1]

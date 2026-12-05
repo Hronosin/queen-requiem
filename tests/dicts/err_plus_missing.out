@@ -1,9 +1,9 @@
-💀 Error — err_plus_missing.qn, line 2
+Error — err_plus_missing.qn, line 2
   2 │ d["x"] += 1
         ^^^
   The dictionary has no key "x".
-  💡 Check first: "x" in dict — or get(dict, "x", fallback)
+  Hint: Check first: "x" in dict — or get(dict, "x", fallback)
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      d = {}
 [exit 1]

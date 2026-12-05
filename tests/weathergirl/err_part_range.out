@@ -1,6 +1,6 @@
-💀 Error — err_part_range.qn, line 1
+Error — err_part_range.qn, line 1
   1 │ say part("queen", 1, 10)
               ^
   part: position 10 is outside — the length is 5.
-  💡 Positions go from 0 to 4; -1 is the last one.
+  Hint: Positions go from 0 to 4; -1 is the last one.
 [exit 1]

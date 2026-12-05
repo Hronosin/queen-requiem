@@ -1,9 +1,9 @@
-💀 Error — err_array_void.qn, line 4
+Error — err_array_void.qn, line 4
   4 │ say c.memset([1, 2, 3], 0, 3)
                   ^
   Value 1 of memset (void *s) is a list, but void *s doesn't say what's inside it, so QUEEN can't lay it out for C.
-  💡 Say what's inside in the .redo file: data: float[] (C writes void *, Redo can be more exact).
+  Hint: Say what's inside in the .redo file: data: float[] (C writes void *, Redo can be more exact).
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      c = <library libc.so.6>
 [exit 1]

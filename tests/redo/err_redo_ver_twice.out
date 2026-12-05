@@ -1,6 +1,6 @@
-💀 Error — parts/bad/ver_twice.redo, line 5
+Error — parts/bad/ver_twice.redo, line 5
   5 │     "1.0"
           ^^^^^
   The version "1.0" is already listed on line 4.
-  📥 brought in: err_redo_ver_twice.qn → parts/bad/ver_twice.redo
+  brought in: err_redo_ver_twice.qn → parts/bad/ver_twice.redo
 [exit 1]

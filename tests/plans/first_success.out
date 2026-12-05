@@ -1,6 +1,6 @@
 third move works
 <game p: ✓ move 3>
-🔍 inspect: <game p: ✓ move 3>
+inspect: <game p: ✓ move 3>
    game review of 'p':
    move 1 (line 2): ✗ failed — Division by zero. Not even the Queen can do that.
    move 2 (line 3): ✗ failed — needed: false

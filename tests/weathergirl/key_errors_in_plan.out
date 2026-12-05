@@ -1,5 +1,5 @@
 [{"hp": 1}, {"hp": 2}]
-🔍 inspect: <game pick: ✓ move 2>
+inspect: <game pick: ✓ move 2>
    game review of 'pick':
    move 1 (line 5): ✗ failed — The dictionary has no key "hp". (line 3)
    move 2 (line 7): ✓ worked

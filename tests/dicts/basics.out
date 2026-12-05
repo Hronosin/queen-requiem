@@ -9,7 +9,7 @@ nothing 0 1
 true true false
 {"stats": {"hp": 99}}
 0
-🔍 inspect: {"name": "Hronos", "gold": 15, "items": ["sword", "shield"]}
+inspect: {"name": "Hronos", "gold": 15, "items": ["sword", "shield"]}
    type: dictionary, keys: 3
    "name" → "Hronos"  (text)
    "gold" → 15  (number)

@@ -1,9 +1,9 @@
-💀 Error — rt_div_zero.qn, line 2
+Error — rt_div_zero.qn, line 2
   2 │ say 10 / d
              ^
   Division by zero. Not even the Queen can do that.
-  💡 Check the divisor first: if divisor != 0: ...
+  Hint: Check the divisor first: if divisor != 0: ...
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      d = 0
 [exit 1]

@@ -1,10 +1,10 @@
 start
-💀 Error — err_version_conflict.qn, line 3
+Error — err_version_conflict.qn, line 3
   3 │ as library use "parts/versions.redo" named again version "1.5"
                                                                ^^^^^
   'parts/versions.redo' is already in this program as version 2.0: one program, one version of a library.
-  💡 Ask for the same version everywhere, or leave 'version …' out where any version will do.
+  Hint: Ask for the same version everywhere, or leave 'version …' out where any version will do.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/versions.redo, 2.0>
 [exit 1]

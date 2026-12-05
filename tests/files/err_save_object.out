@@ -1,9 +1,9 @@
-💀 Error — err_save_object.qn, line 4
+Error — err_save_object.qn, line 4
   4 │ save("s.json", [1, A()])
           ^
   Only data can be saved (numbers, text, true/false, nothing, lists, dictionaries), but value[1] is A.
-  💡 To save an object, put its fields into a dictionary.
+  Hint: To save an object, put its fields into a dictionary.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      A = <class A>
 [exit 1]

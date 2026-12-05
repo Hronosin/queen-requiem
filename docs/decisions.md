@@ -1546,3 +1546,32 @@ compile-time errors run at their level through a new `name.level` file; `QUEEN_L
 `message_language()`: `"ru"` или `"en"` — чтобы библиотека говорила на языке человека; `окно` пользуется этим в своих
 ошибках (нота, которая не нота; файл звука, которого нет, — с тем, где искала). Тесты 1.0 на старые ошибки компиляции
 идут на своём уровне через новый файл `имя.level`; `QUEEN_LEVEL=1.0` держит 1.0 в точности.
+
+### D-065 — Reports in words, not pictures · Отчёты словами, а не картинками (1.3.x) (2026-12-05)
+
+**EN.** Hronosin: "great Linus wouldn't approve of emoji in errors". The reason that holds for QUEEN isn't the
+kernel's, it's practical: a Linux console (Ctrl+Alt+F3) and old Windows consoles draw boxes instead of 💀; terminals
+disagree on how wide an emoji is, so carets can drift; `grep "Error"` over logs is easier without pictures. Rust's
+and Elm's errors are the friendliest around and have none — the character lives in the text and the layout
+("Autopsy — what was in memory at the moment of death"), and colour, which QUEEN already had (only in a terminal,
+`NO_COLOR` respected), does the job the pictures did. So everything QUEEN itself says is plain text: `💀 Error` →
+`Error`, `🔬 Autopsy` → `Autopsy`, `📜 Path to death` → `Path to death`, `💡` → `Hint:` (a new ui key, `hint_mark`,
+`Подсказка:` in Russian), `🤔`, `📥`, `📚`, `🔍`, `⏹` dropped; a missing file is `Error — file not found: …`; the
+interactive prompt is `> ` (was `👑 `); the engine's own last-gasp lines are Unix-style (`queen: out of memory`);
+the test runners print `ok`/`FAIL` and `N/M passed`. Kept: `✓`/`✗` in a game review and `│` in front of the code —
+they are one-cell text symbols, not emoji, and they carry meaning. What a program prints is its own business: the
+examples keep their 👑 and 💥. The prototype reads the same message files, so only its hard-coded `💡` and prompt
+changed with it; every golden test and every differential test still agrees. Not a new language version.
+**RU.** Хроносин: «великий Линус не одобрил бы смайлики в ошибках». Причина, которая важна для QUEEN, не
+ядерная, а практическая: консоль Linux (Ctrl+Alt+F3) и старые консоли Windows рисуют квадратики вместо 💀;
+терминалы по-разному считают ширину эмодзи, и стрелка может съехать; `grep "Ошибка"` по логам проще без
+картинок. Ошибки Rust и Elm — самые дружелюбные, и картинок там нет: характер живёт в тексте и раскладке
+(«Вскрытие — что лежало в памяти в момент смерти»), а цвет, который у QUEEN уже был (только в терминале, с
+уважением к `NO_COLOR`), делает работу картинок. Поэтому всё, что говорит сам QUEEN, — простой текст: `💀 Ошибка` →
+`Ошибка`, `🔬 Вскрытие` → `Вскрытие`, `📜 Путь до смерти` → `Путь до смерти`, `💡` → `Подсказка:` (новый ключ ui,
+`hint_mark`, по-английски `Hint:`), `🤔`, `📥`, `📚`, `🔍`, `⏹` убраны; нет файла — `Ошибка — файл не найден: …`;
+приглашение интерактивного режима — `> ` (было `👑 `); последние слова самого движка — в духе Unix
+(`queen: out of memory`); тестеры печатают `ok`/`FAIL` и `N/M passed`. Оставлены `✓`/`✗` в разборе партии и `│`
+перед кодом: это текстовые символы в одну клетку, не эмодзи, и они несут смысл. Что печатает программа — её дело:
+примеры сохраняют свои 👑 и 💥. Прототип читает те же файлы сообщений, поэтому в нём поменялись только зашитые `💡`
+и приглашение; все эталонные и все сравнительные тесты по-прежнему сходятся. Не новая версия языка.

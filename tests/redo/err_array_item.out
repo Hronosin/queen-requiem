@@ -1,8 +1,8 @@
-💀 Error — err_array_item.qn, line 2
+Error — err_array_item.qn, line 2
   2 │ say q.sum_floats([1, "two", 3], 3)
                       ^
   Value 1 of sum_floats (const float *xs, item 2) must be a number, not text.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/qrtest.redo>
 [exit 1]

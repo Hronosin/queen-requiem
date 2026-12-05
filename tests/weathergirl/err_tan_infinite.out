@@ -1,9 +1,9 @@
-💀 Error — err_tan_infinite.qn, line 2
+Error — err_tan_infinite.qn, line 2
   2 │ say tan(wall)
              ^
   tan of a right angle is infinite — there's no number to give.
-  💡 The line is vertical there. If you want a direction, angle(dx, dy) has no such hole.
+  Hint: The line is vertical there. If you want a direction, angle(dx, dy) has no such hole.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      wall = 1.5707963267948966
 [exit 1]

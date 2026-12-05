@@ -1,11 +1,11 @@
 true
-💀 Error — parts/reader.qn, line 3
+Error — parts/reader.qn, line 3
   3 │     return read("x.txt")
                  ^^^^
   I don't know what 'read' is. There's no such variable or function.
-  💡 'read' lives in a Weathergirl module. Switch it on at the top of the program: use files
+  Hint: 'read' lives in a Weathergirl module. Switch it on at the top of the program: use files
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      get = <function get()>
-  📜 Path to death: main program → get (called on line 5)
+  Path to death: main program → get (called on line 5)
 [exit 1]

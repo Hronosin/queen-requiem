@@ -1,8 +1,8 @@
-💀 Error — err_array_not_list.qn, line 2
+Error — err_array_not_list.qn, line 2
   2 │ say q.dot("123", [1, 2, 3], 3)
                ^
   Value 1 of dot (const long[] a) must be a list, a pointer from C, or nothing — not text.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      q = <library parts/qrtest.redo>
 [exit 1]

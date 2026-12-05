@@ -1,7 +1,7 @@
 start
-💀 Error — parts/bad/itself.redo, line 4
+Error — parts/bad/itself.redo, line 4
   4 │     next: Node
           ^^^^
   The struct Node can't hold itself by value — it would never end. A pointer to it can.
-  📥 brought in: err_redo_itself.qn → parts/bad/itself.redo
+  brought in: err_redo_itself.qn → parts/bad/itself.redo
 [exit 1]

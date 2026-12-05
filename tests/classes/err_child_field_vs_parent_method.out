@@ -1,8 +1,8 @@
-💀 Error — err_child_field_vs_parent_method.qn, line 4
+Error — err_child_field_vs_parent_method.qn, line 4
   4 │     f = 2
           ^
   'f' in class B clashes with a name from parent A: a field can't replace a method, nor a method a field.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      A = <class A>
 [exit 1]

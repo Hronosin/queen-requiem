@@ -1,6 +1,6 @@
-💀 Error — parts/bad/not_here.redo, line 1
+Error — parts/bad/not_here.redo, line 1
   1 │ library "libsomething.dylib", "something.dll"
               ^^^^^^^^^^^^^^^^^^^^
   parts/bad/not_here.redo names no library for this system (Linux/BSD).
-  💡 Add the file name it has here to the library line.
+  Hint: Add the file name it has here to the library line.
 [exit 1]

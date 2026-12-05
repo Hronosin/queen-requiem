@@ -1,5 +1,5 @@
 core modules are a no-op
-💀 Error — use.qn, line 6
+Error — use.qn, line 6
   6 │ use window
       ^^^
   Module 'window' isn't ready yet — it's coming in future versions.

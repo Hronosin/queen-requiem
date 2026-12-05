@@ -1,8 +1,8 @@
-💀 Error — no_mentor_typo.qn, line 3
+Error — no_mentor_typo.qn, line 3
   3 │ say countr
           ^^^^^^
   I don't know what 'countr' is. There's no such variable or function.
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      counter = 1
 [exit 1]

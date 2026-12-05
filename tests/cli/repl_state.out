@@ -1,27 +1,27 @@
-👑 Queen Requiem. Type commands. Quit with 'exit' or Ctrl+D.
+Queen Requiem. Type commands. Quit with 'exit' or Ctrl+D.
    A block (after ':') ends with an empty line.
-👑 👑 .. .. .. 👑 .. .. 👑 7
-👑 .. .. .. 👑 .. .. .. 👑 👑 🔍 inspect: <tactic calm: on, 1 × when>
+> > .. .. .. > .. .. > 7
+> .. .. .. > .. .. .. > > inspect: <tactic calm: on, 1 × when>
    tactic 'calm': on
    rule 1 (line 2): when gold < 0 — fired 0 time(s)
-👑 🔍 inspect: <tactic angry: off, 1 × when>
+> inspect: <tactic angry: off, 1 × when>
    tactic 'angry': off
    rule 1 (line 2): when gold > 100 — fired 0 time(s)
-👑 almost broke!
+> almost broke!
 3
-👑 💀 Error — <repl>, line 1
+> Error — <repl>, line 1
   1 │ скажи "теперь по-русски", золото
                                 ^^^^^^
   I don't know what 'золото' is. There's no such variable or function.
-  💡 If it's a new variable, create it: запомни золото = ...
+  Hint: If it's a new variable, create it: запомни золото = ...
 
-  🔬 Autopsy — what was in memory at the moment of death:
+  Autopsy — what was in memory at the moment of death:
      gold = 3
      spend = <функция spend(n)>
      calm = <тактика calm: вкл, 1 × когда>
      angry = <тактика angry: выкл, 1 × когда>
-👑 in debt
+> in debt
 -7
-👑 [-7, "x", nothing, 1.5]
-👑 👑 
+> [-7, "x", nothing, 1.5]
+> > 
 [exit 0]

@@ -1,4 +1,4 @@
-💀 Error — parse_func_no_parens.qn, line 1
+Error — parse_func_no_parens.qn, line 1
   1 │ func f:
             ^
   A function name must be followed by parameters in brackets, even empty: f()

@@ -1,6 +1,6 @@
-💀 Error — err_needs_place.qn, line 1
+Error — err_needs_place.qn, line 1
   1 │ let p = pointer to 42
               ^^^^^^^^^^
   A pointer needs a place to point at: a variable, an item or a field.
-  💡 Like pointer to score, pointer to party[0] or pointer to hero.hp.
+  Hint: Like pointer to score, pointer to party[0] or pointer to hero.hp.
 [exit 1]

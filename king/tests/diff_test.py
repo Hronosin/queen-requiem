@@ -92,11 +92,11 @@ def main():
     got = out.stdout.split("\n")[:-1]
     bad = [(l, e, g) for l, e, g in zip(lines, expected, got) if e != g]
     if len(got) != len(expected):
-        print(f"💀 bigcalc printed {len(got)} lines, expected {len(expected)}")
+        print(f"FAIL bigcalc printed {len(got)} lines, expected {len(expected)}")
         return 1
     for l, e, g in bad[:10]:
-        print(f"💀 {l[:120]}\n   want {e[:120]}\n   got  {g[:120]}")
-    print(f"{'💀' if bad else '👑'} {len(expected) - len(bad)}/{len(expected)} random cases match the reference (seed {seed})")
+        print(f"FAIL {l[:120]}\n   want {e[:120]}\n   got  {g[:120]}")
+    print(f"{'FAIL' if bad else 'ok'} {len(expected) - len(bad)}/{len(expected)} random cases match the reference (seed {seed})")
     return 1 if bad else 0
 
 
