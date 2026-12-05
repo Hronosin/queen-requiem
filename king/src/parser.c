@@ -835,7 +835,8 @@ static Node *simple_statement(Parser *p)
         Node *target = deref ? unary(p) : postfix(p);
         Token *op = peek(p, 0);
         if (op->kind == T_OP && (str_eq(op->value, "=") || str_eq(op->value, "+=") || str_eq(op->value, "-=") ||
-                                 str_eq(op->value, "*=") || str_eq(op->value, "/="))) {
+                                 str_eq(op->value, "*=") || str_eq(op->value, "/=") || str_eq(op->value, "|=") ||
+                                 str_eq(op->value, "&=") || str_eq(op->value, "<<=") || str_eq(op->value, ">>="))) {
             next(p);
             if (target->kind != N_NAME && target->kind != N_INDEX && target->kind != N_ATTR && target->kind != N_DEREF)
                 fail(p, "bad_target", tok);
@@ -874,6 +875,7 @@ static Node *bin(Parser *p, NodeKind kind, Token *tok, Str op, Node *left, Node 
 static Node *and_expr(Parser *p);
 static Node *not_expr(Parser *p);
 static Node *comparison(Parser *p);
+static Node *bit_or(Parser *p);
 static Node *additive(Parser *p);
 static Node *term(Parser *p);
 static Node *power(Parser *p);
@@ -914,7 +916,7 @@ static Node *not_expr(Parser *p)
 
 static Node *comparison(Parser *p)
 {
-    Node *left = additive(p);
+    Node *left = bit_or(p);
     for (;;) {
         Token *t = peek(p, 0);
         if (t->kind == T_OP && (str_eq(t->value, "==") || str_eq(t->value, "=") || str_eq(t->value, "!=") ||
@@ -922,22 +924,22 @@ static Node *comparison(Parser *p)
                                 str_eq(t->value, ">="))) {
             next(p);
             Str op = str_eq(t->value, "=") ? str_cstr("==") : t->value;   /* '=' inside a condition means "equals" */
-            Node *right = additive(p);
+            Node *right = bit_or(p);
             left = bin(p, N_BIN, t, op, left, right);
         } else if (is_kw(p, "in", 0)) {
             next(p);
-            Node *right = additive(p);
+            Node *right = bit_or(p);
             Node *n = bin(p, N_IN, t, (Str){0}, left, right);
             n->flag = false;
             left = n;
         } else if (is_kw(p, "is", 0)) {
             next(p);
-            Node *right = additive(p);
+            Node *right = bit_or(p);
             left = bin(p, N_IS, t, (Str){0}, left, right);
         } else if (is_kw(p, "not", 0) && is_kw(p, "in", 1)) {
             next(p);
             next(p);
-            Node *right = additive(p);
+            Node *right = bit_or(p);
             Node *n = bin(p, N_IN, t, (Str){0}, left, right);
             n->flag = true;
             left = n;
@@ -945,6 +947,56 @@ static Node *comparison(Parser *p)
             return left;
         }
     }
+}
+
+/* bits (1.4), above the comparisons — unlike C, `flags & MASK == 0` means (flags & MASK) == 0:
+ * | < ~ < & < << >> < + - */
+static Node *bit_and(Parser *p);
+static Node *bit_xor(Parser *p);
+static Node *shift(Parser *p);
+
+static Node *bit_or(Parser *p)
+{
+    Node *left = bit_xor(p);
+    while (is_op(p, "|", 0)) {
+        Token *t = next(p);
+        Node *right = bit_xor(p);
+        left = bin(p, N_BIN, t, t->value, left, right);
+    }
+    return left;
+}
+
+static Node *bit_xor(Parser *p)
+{
+    Node *left = bit_and(p);
+    while (is_op(p, "~", 0)) {
+        Token *t = next(p);
+        Node *right = bit_and(p);
+        left = bin(p, N_BIN, t, t->value, left, right);
+    }
+    return left;
+}
+
+static Node *bit_and(Parser *p)
+{
+    Node *left = shift(p);
+    while (is_op(p, "&", 0)) {
+        Token *t = next(p);
+        Node *right = shift(p);
+        left = bin(p, N_BIN, t, t->value, left, right);
+    }
+    return left;
+}
+
+static Node *shift(Parser *p)
+{
+    Node *left = additive(p);
+    while (is_op(p, "<<", 0) || is_op(p, ">>", 0)) {
+        Token *t = next(p);
+        Node *right = additive(p);
+        left = bin(p, N_BIN, t, t->value, left, right);
+    }
+    return left;
 }
 
 static Node *additive(Parser *p)
@@ -961,7 +1013,7 @@ static Node *additive(Parser *p)
 static Node *term(Parser *p)
 {
     Node *left = unary(p);
-    while (is_op(p, "*", 0) || is_op(p, "/", 0) || is_op(p, "%", 0)) {
+    while (is_op(p, "*", 0) || is_op(p, "/", 0) || is_op(p, "%", 0) || is_kw(p, "div", 0)) {
         Token *t = next(p);
         Node *right = unary(p);
         left = bin(p, N_BIN, t, t->value, left, right);
@@ -974,6 +1026,12 @@ static Node *unary(Parser *p)
     if (is_op(p, "-", 0)) {
         Token *t = next(p);
         Node *n = node(p, N_NEG, t);
+        n->n1 = unary(p);
+        return n;
+    }
+    if (is_op(p, "~", 0)) {                             /* ~x: the bits flipped (1.4) */
+        Token *t = next(p);
+        Node *n = node(p, N_BNOT, t);
         n->n1 = unary(p);
         return n;
     }

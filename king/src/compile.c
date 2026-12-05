@@ -122,6 +122,7 @@ static BinOp bin_op(Str op)
     static const struct { const char *s; BinOp op; } T[] = {
         {"+", B_ADD}, {"-", B_SUB}, {"*", B_MUL}, {"/", B_DIV}, {"%", B_MOD}, {"**", B_POW},
         {"==", B_EQ}, {"=", B_EQ}, {"!=", B_NE}, {"<", B_LT}, {">", B_GT}, {"<=", B_LE}, {">=", B_GE},
+        {"div", B_IDIV}, {"&", B_BAND}, {"|", B_BOR}, {"~", B_BXOR}, {"<<", B_SHL}, {">>", B_SHR},
     };
     for (size_t i = 0; i < sizeof T / sizeof T[0]; i++) if (str_eq(op, T[i].s)) return T[i].op;
     return B_ADD;
@@ -131,7 +132,7 @@ static void assign(Comp *c, const Node *n)
 {
     const Node *tgt = n->n1;
     bool plain = str_eq(n->s1, "=");
-    BinOp op = plain ? B_ADD : bin_op((Str){n->s1.s, 1});     /* "+=" -> "+" (node.op[0]) */
+    BinOp op = plain ? B_ADD : bin_op((Str){n->s1.s, n->s1.n - 1});  /* "+=" -> "+", "<<=" -> "<<" */
     if (tgt->kind == N_NAME) {
         int32_t s = sym(c, tgt->s1);
         emit(c, OP_FIND); emit(c, s); emit(c, node_ref(c, tgt));
@@ -495,6 +496,10 @@ static void expr(Comp *c, const Node *n)
     case N_NEG:
         expr(c, n->n1);
         emit(c, OP_NEG); emit(c, node_ref(c, n));
+        break;
+    case N_BNOT:                                        /* ~x (1.4) */
+        expr(c, n->n1);
+        emit(c, OP_BNOT); emit(c, node_ref(c, n));
         break;
     case N_DEG: {                                       /* 90°: a number written with ° costs nothing */
         if (n->n1->kind == N_NUM) {

@@ -1,0 +1,6 @@
+Error — err_div_text.qn, line 1
+  1 │ say "10" div 2
+               ^^^
+  Can't do text div number:  "10" div 2
+  Hint: Looks like a number stored as text (e.g. from 'ask'). Convert it: number(...)
+[exit 1]

@@ -1,0 +1,9 @@
+Error — err_bits_text.qn, line 2
+  2 │ say answer & 4
+                 ^
+  & works with the bits of whole numbers, not with this text: "12".
+  Hint: Looks like a number stored as text (e.g. from 'ask'). Convert it: number(...)
+
+  Autopsy — what was in memory at the moment of death:
+     answer = "12"
+[exit 1]

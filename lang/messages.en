@@ -243,6 +243,16 @@ c_not_in_found_library = '{name}' belongs in version {version}, and the library 
 c_not_in_unknown_version = The library file found ({lib}) doesn't say which version it is, and it has no '{name}'.
 c_gone_in_found_library = '{name}' is in version {version}, and this machine has version {found} ({lib}): it's gone since {gone}.
 
+# bits and bases (1.4, D-066)
+bits_whole = {op} works with the bits of whole numbers, not with this {type}: {val}.
+shift_negative = Can't shift by a negative number of bits: {op} {n}.
+bad_based_number = After {prefix} only the digits {digits} can go: '{raw}'.
+caret_op = ^ means nothing in QUEEN.
+tilde_equals = ~= isn't "not equal" in QUEEN.
+base_range = A base goes from 2 to 36, and here it's {val}.
+base_whole = Only whole numbers are written in base {base}, not this {type}: {val}.
+not_a_number_base = The text '{text}' isn't a whole number in base {base}.
+
 [hint]
 pointer_needs_place = Like pointer to score, pointer to party[0] or pointer to hero.hp.
 pointer_attr = To reach inside what it points at: p.value.{name}.
@@ -379,6 +389,16 @@ c_gone_version = It was taken out in {gone}: see what that version has in its pl
 c_not_in_found_library = The file may be older than its name says: update the library.
 c_not_in_unknown_version = It is probably another version than this program expects: update the library, or see in which versions the .redo file has '{name}'.
 c_gone_in_found_library = Ask for version {found} and use what it has in its place — or install version {version} next to it.
+
+bits_bool = For true and false there are {AND}, {OR} and {NOT}; {op} is for the bits of numbers.
+bits_fraction = Make it whole first: {ROUND}(x) or {FLOOR}(x).
+shift_negative = To shift the other way, use {other}.
+bad_based_number = 0x is hexadecimal (0xff), 0b is binary (0b1010), 0o is octal (0o17).
+caret_op = A power is **: 2 ** 10 is 1024. For bits: ~ is xor (a ~ b), & is and, | is or.
+tilde_equals = Not equal is !=. To flip the bits of x under a mask: x = x ~ mask
+base_range = 2 is binary, 8 octal, 16 hexadecimal: {TXT}(255, 16) is "ff".
+base_whole = Make it whole first: {ROUND}(x) or {FLOOR}(x).
+not_a_number_base = A sign, then digits of that base; spaces and _ are fine: {NUM}("ff", 16) is 255.
 
 [note]
 degrees_cost = Turned degrees into radians while running: a couple of CPU cycles, and an old sysadmin from the 70s is furious. Radians are free — and a number written with ° (like 90°) is turned once, before the program runs.

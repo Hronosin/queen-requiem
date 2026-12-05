@@ -182,9 +182,64 @@ static Value f_join(VM *vm, Value *a, int argc, const Node *at, const char *fn)
 }
 
 /* number(): exactly the numbers QUEEN can write, plus a sign and a decimal comma */
+/* number(t, base), text(n, base): a base from 2 to 36 (1.4, D-066) */
+static int base_of(VM *vm, Value v, const Node *at, const char *fn)
+{
+    want(vm, at, fn, 2, v, is_int(v), "number", NULL);
+    int64_t b;
+    if (!int_to_i64(v, &b) || b < 2 || b > 36) {
+        rt_begin(vm, "base_range", at);
+        rt_param_val(vm, "val", v, true);
+        rt_throw(vm);
+    }
+    return (int)b;
+}
+
+static Value number_in_base(VM *vm, Value v, int base, const Node *at, const char *fn)
+{
+    want(vm, at, fn, 1, v, is_text(v), "text", NULL);
+    Text *t = AS_TEXT(v);
+    StrBuf *b = &vm->scratch[2];
+    sb_clear(b);
+    bool neg = false, ok = true;
+    size_t i = 0;
+    while (i < t->len && (t->s[i] == ' ' || t->s[i] == '\t' || t->s[i] == '\n' || t->s[i] == '\r')) i++;
+    if (i < t->len && (t->s[i] == '+' || t->s[i] == '-')) neg = t->s[i++] == '-';
+    if (i + 1 < t->len && t->s[i] == '0') {                   /* 0x… only where it means this base */
+        char pc = (char)(t->s[i + 1] | 0x20);
+        if ((pc == 'x' && base == 16) || (pc == 'b' && base == 2) || (pc == 'o' && base == 8)) i += 2;
+    }
+    for (; i < t->len && ok; i++) {
+        unsigned char c = (unsigned char)t->s[i];
+        if (c == '_' || c == ' ' || c == '\t' || c == '\n' || c == '\r') continue;
+        int d = c >= '0' && c <= '9' ? c - '0' : (c | 0x20) >= 'a' && (c | 0x20) <= 'z' ? (c | 0x20) - 'a' + 10 : 99;
+        if (d >= base) ok = false;
+        else sb_append_char(b, (char)c);
+    }
+    if (!ok || !b->len) {
+        rt_begin(vm, "not_a_number_base", at);
+        rt_param(vm, "text", t->s, t->len);
+        rt_param_long(vm, "base", base);
+        rt_throw(vm);
+    }
+    BigInt big;
+    bi_init(&big);
+    if (!bi_from_base(&big, b->data, b->len, base)) { bi_free(&big); vm_oom(vm); }
+    if (neg && big.sign) big.sign = -1;
+    return big_value(vm, &big);
+}
+
+static Value f_number(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+static Value f_text(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+int wg_max_args(const BuiltinDef *b)
+{
+    if (g_level_1_0 && (b->fn == f_number || b->fn == f_text)) return 1;   /* the base came in 1.4 */
+    return b->max_args;
+}
+
 static Value f_number(VM *vm, Value *a, int argc, const Node *at, const char *fn)
 {
-    (void)argc;
+    if (argc == 2) return number_in_base(vm, a[0], base_of(vm, a[1], at, fn), at, fn);
     Value v = a[0];
     if (is_num(v)) return v;
     want(vm, at, fn, 1, v, is_text(v), "text", "number");
@@ -245,9 +300,24 @@ static Value f_number(VM *vm, Value *a, int argc, const Node *at, const char *fn
 
 static Value f_text(VM *vm, Value *a, int argc, const Node *at, const char *fn)
 {
-    (void)argc; (void)at; (void)fn;
     StrBuf *b = &vm->scratch[2];
     sb_clear(b);
+    if (argc == 2) {                                           /* text(255, 16) is "ff" (1.4) */
+        int base = base_of(vm, a[1], at, fn);
+        if (!is_int(a[0])) {
+            rt_begin(vm, "base_whole", at);
+            rt_param_long(vm, "base", base);
+            rt_param_cstr(vm, "type", type_name(a[0]));
+            rt_param_val(vm, "val", a[0], true);
+            rt_throw(vm);
+        }
+        BigInt tmp;
+        BigInt *x = int_as_big(a[0], &tmp);
+        bool ok = x && bi_to_base(x, b, base);
+        if (a[0].tag == V_INT) bi_free(&tmp);
+        if (!ok) vm_oom(vm);
+        return text_new(vm, b->data ? b->data : "", b->len);
+    }
     fmt_value(vm, b, a[0], false);
     return text_new(vm, b->data ? b->data : "", b->len);
 }
@@ -1480,7 +1550,7 @@ Value f_load(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 
 const BuiltinDef WEATHERGIRL[] = {
     {"length", f_length, 1, 1, NULL}, {"split", f_split, 1, 2, NULL}, {"join", f_join, 1, 2, NULL},
-    {"number", f_number, 1, 1, NULL}, {"text", f_text, 1, 1, NULL}, {"random", f_random, 0, 2, NULL},
+    {"number", f_number, 1, 2, NULL}, {"text", f_text, 1, 2, NULL}, {"random", f_random, 0, 2, NULL},
     {"push", f_push, 2, 2, NULL}, {"remove", f_remove, 2, 2, NULL}, {"range", f_range, 1, 2, NULL},
     {"round", f_round, 1, 2, NULL}, {"type", f_type, 1, 1, NULL}, {"wait", f_wait, 1, 1, NULL},
     {"min", f_min, 1, 99, NULL}, {"max", f_max, 1, 99, NULL}, {"sum", f_sum, 1, 1, NULL},

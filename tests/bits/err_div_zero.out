@@ -1,0 +1,6 @@
+Error — err_div_zero.qn, line 1
+  1 │ say 10 div 0
+             ^^^
+  Division by zero. Not even the Queen can do that.
+  Hint: Check the divisor first: if divisor != 0: ...
+[exit 1]

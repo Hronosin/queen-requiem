@@ -588,7 +588,42 @@ static _Noreturn void type_mix(VM *vm, BinOp op, Value a, Value b, const Node *a
     rt_throw(vm);
 }
 
-static const char *const OP_NAMES[] = {"+", "-", "*", "/", "%", "**", "==", "!=", "<", ">", "<=", ">="};
+static const char *const OP_NAMES[] = {"+", "-", "*", "/", "%", "**", "==", "!=", "<", ">", "<=", ">=",
+                                       "div", "&", "|", "~", "<<", ">>"};
+
+/* & | ~ << >>: the bits of whole numbers (1.4) */
+static _Noreturn void bits_whole(VM *vm, const char *opname, Value v, const Node *at)
+{
+    rt_begin(vm, "bits_whole", at);
+    rt_param_cstr(vm, "op", opname);
+    rt_param_cstr(vm, "type", type_name(v));
+    rt_param_val(vm, "val", v, true);
+    rt_hints(vm);
+    if (v.tag == V_BOOL) rt_hint(vm, "bits_bool");
+    else if (v.tag == V_FLOAT) rt_hint(vm, "bits_fraction");
+    else if (is_text(v) && looks_numeric(v)) rt_hint(vm, "numeric_text");
+    rt_throw(vm);
+}
+
+static Value bits(VM *vm, BinOp op, Value a, Value b, const Node *at, const char *opname)
+{
+    for (int side = 0; side < 2; side++) {
+        Value v = side ? b : a;
+        if (is_int(v)) continue;
+        bits_whole(vm, opname, v, at);
+    }
+    if ((op == B_SHL || op == B_SHR) && int_sign(b) < 0) {
+        rt_begin(vm, "shift_negative", at);
+        rt_param_cstr(vm, "op", opname);
+        rt_param_cstr(vm, "other", op == B_SHL ? ">>" : "<<");
+        rt_param_val(vm, "n", b, true);
+        rt_throw(vm);
+    }
+    const Node *saved = vm->oom_node;
+    Value r = int_bitop(vm, op, a, b, at);
+    vm->oom_node = saved;
+    return r;
+}
 
 /* sequence * n (Python's repeat, with its overflow checks) */
 static Value repeat_seq(VM *vm, Value seq, Value n, const Node *at)
@@ -680,7 +715,8 @@ static Value ptr_arith(VM *vm, BinOp op, Value a, Value b, const Node *at)
 
 static Value binop(VM *vm, BinOp op, Value a, Value b, const Node *at)
 {
-    const char *opname = OP_NAMES[op];
+    const char *opname = op == B_IDIV ? maps_word_for("div", g_display) : OP_NAMES[op];
+    if (op >= B_BAND) return bits(vm, op, a, b, at, opname);
     if ((op == B_ADD || op == B_SUB) && (is_obj(a, O_POINTER) || is_obj(b, O_POINTER)))
         return ptr_arith(vm, op, a, b, at);
     if (op == B_ADD) {
@@ -1495,6 +1531,15 @@ static int run(VM *vm)
                 rt_throw(vm);
             }
             Value r = num_neg(vm, v);
+            vm->sp--;
+            push(vm, r);
+            break;
+        }
+        case OP_BNOT: {                                  /* ~x (1.4) */
+            const Node *at = NODE(p, *ip++);
+            Value v = PEEK(0);
+            if (!is_int(v)) bits_whole(vm, "~", v, at);
+            Value r = int_bnot(vm, v);
             vm->sp--;
             push(vm, r);
             break;
@@ -2543,10 +2588,10 @@ Value vm_call(VM *vm, Value fn, const Value *args, int argc, const Node *at)
     if (is_obj(fn, O_BUILTIN)) {                /* a Weathergirl function speaks under its own name */
         const BuiltinDef *b = &WEATHERGIRL[((Builtin *)fn.as.o)->id];
         const char *name = maps_word_for(b->name, g_display);
-        if (argc < b->min_args || argc > b->max_args) {
+        if (argc < b->min_args || argc > wg_max_args(b)) {
             char want[48];
-            if (b->min_args == b->max_args) snprintf(want, sizeof want, "%d", b->min_args);
-            else snprintf(want, sizeof want, "%d–%d", b->min_args, b->max_args);
+            if (b->min_args == wg_max_args(b)) snprintf(want, sizeof want, "%d", b->min_args);
+            else snprintf(want, sizeof want, "%d–%d", b->min_args, wg_max_args(b));
             rt_begin(vm, "builtin_arity", at);
             rt_param_cstr(vm, "name", name);
             rt_param_cstr(vm, "want", want);
@@ -2640,10 +2685,10 @@ static void call_value(VM *vm, int argc, const Node *at)
     call_name(at, &fname, &fname_n);
     if (is_obj(fv, O_BUILTIN)) {
         const BuiltinDef *b = &WEATHERGIRL[((Builtin *)fv.as.o)->id];
-        if (argc < b->min_args || argc > b->max_args) {
+        if (argc < b->min_args || argc > wg_max_args(b)) {
             char want[48];
-            if (b->min_args == b->max_args) snprintf(want, sizeof want, "%d", b->min_args);
-            else snprintf(want, sizeof want, "%d–%d", b->min_args, b->max_args);
+            if (b->min_args == wg_max_args(b)) snprintf(want, sizeof want, "%d", b->min_args);
+            else snprintf(want, sizeof want, "%d–%d", b->min_args, wg_max_args(b));
             rt_begin(vm, "builtin_arity", at);
             rt_param(vm, "name", fname, fname_n);
             rt_param_cstr(vm, "want", want);

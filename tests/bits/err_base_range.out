@@ -1,0 +1,6 @@
+Error — err_base_range.qn, line 1
+  1 │ say text(10, 40)
+              ^
+  A base goes from 2 to 36, and here it's 40.
+  Hint: 2 is binary, 8 octal, 16 hexadecimal: text(255, 16) is "ff".
+[exit 1]

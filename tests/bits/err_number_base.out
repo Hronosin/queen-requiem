@@ -1,0 +1,6 @@
+Error — err_number_base.qn, line 1
+  1 │ say number("12", 2)
+                ^
+  The text '12' isn't a whole number in base 2.
+  Hint: A sign, then digits of that base; spaces and _ are fine: number("ff", 16) is 255.
+[exit 1]

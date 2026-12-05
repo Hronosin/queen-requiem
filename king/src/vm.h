@@ -224,6 +224,7 @@ typedef enum {
     OP_BIN,             /* opcode node     [a b] -> [r] */
     OP_NOT,             /* node */
     OP_NEG,             /* node */
+    OP_BNOT,            /* node            ~x, the bits flipped (1.4) */
     OP_IN,              /* node */
     OP_BOOL,            /* node            need_bool on the top value (kept) */
     OP_JUMP,            /* target */
@@ -286,7 +287,8 @@ typedef enum {
 } OpCode;
 
 /* binary operators (OP_BIN operand) */
-typedef enum { B_ADD, B_SUB, B_MUL, B_DIV, B_MOD, B_POW, B_EQ, B_NE, B_LT, B_GT, B_LE, B_GE } BinOp;
+typedef enum { B_ADD, B_SUB, B_MUL, B_DIV, B_MOD, B_POW, B_EQ, B_NE, B_LT, B_GT, B_LE, B_GE,
+               B_IDIV, B_BAND, B_BOR, B_BXOR, B_SHL, B_SHR } BinOp;     /* div, & | ~ << >> (1.4) */
 
 /* where a plan's code is: moves, the way out, the end (absolute positions in the proto's code) */
 typedef struct {
@@ -464,6 +466,8 @@ bool num_eq(Value a, Value b);
 uint32_t num_hash(Value v);
 Value num_binop(VM *vm, BinOp op, Value a, Value b, const Node *at);   /* + - * / % ** on two numbers */
 Value num_neg(VM *vm, Value v);
+Value int_bitop(VM *vm, BinOp op, Value a, Value b, const Node *at);   /* & | ~ << >> on two whole numbers (1.4) */
+Value int_bnot(VM *vm, Value v);                                       /* ~x = -x - 1 (1.4) */
 bool num_is_integral_float(double d);
 bool int_to_i64(Value v, int64_t *out);
 int int_sign(Value v);
@@ -555,6 +559,7 @@ typedef struct {
 extern const BuiltinDef WEATHERGIRL[];
 extern const int WEATHERGIRL_COUNT;
 void weathergirl_install(VM *vm, Scope *s, const char *module);
+int wg_max_args(const BuiltinDef *b);     /* max_args, as the language level knows it */
 void weathergirl_seed(VM *vm);
 const char *module_canonical(const char *name, size_t n);   /* NULL if unknown */
 bool module_ready(const char *canon);

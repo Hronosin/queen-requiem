@@ -40,6 +40,16 @@ bool bi_neg(BigInt *r, const BigInt *a);
 /* Decimal text: optional sign, digits only. Returns false on bad syntax or OOM (*bad_syntax tells which). */
 bool bi_from_dec(BigInt *r, const char *s, size_t n, bool *bad_syntax);
 bool bi_to_dec(const BigInt *x, StrBuf *out);
+/* Digits in a base from 2 to 36 (since 1.4): no sign, no prefix, digits 0-9 and letters of either case; the text is
+ * checked by the caller. Out: lowercase letters, a '-' for negatives. */
+bool bi_from_base(BigInt *r, const char *s, size_t n, int base);
+bool bi_to_base(const BigInt *x, StrBuf *out, int base);
+
+/* Bits (since 1.4), as if every number had infinitely many bits in two's complement: -1 is ...1111.
+ * op is '&', '|' or '~' (xor). Shifts: a << n multiplies by 2^n, a >> n is floor(a / 2^n). */
+bool bi_bitop(BigInt *r, const BigInt *a, const BigInt *b, char op);
+bool bi_shl(BigInt *r, const BigInt *a, uint64_t bits);
+bool bi_shr(BigInt *r, const BigInt *a, uint64_t bits);
 
 /* Correctly rounded (round-half-to-even) conversion; *overflow is set if the value is beyond double range. */
 double bi_to_double(const BigInt *x, bool *overflow);

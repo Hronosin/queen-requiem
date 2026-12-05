@@ -153,7 +153,7 @@ static const char *const KEYWORDS[] = {
     "plan", "move", "resign", "need",
     "when", "tactic", "enable", "disable",
     "class", "self", "super", "is",
-    "pointer", "use_file", "use_module", "use_library", "named", "version",
+    "pointer", "use_file", "use_module", "use_library", "named", "version", "div",
 };
 
 /* keywords that came after 1.0: QUEEN_LEVEL=1.0 doesn't know them (the prototype's language) */
@@ -552,6 +552,7 @@ static const char *const KEYWORD_PARAMS[][2] = {
     {"SAVE", "save"}, {"INIT", "init"}, {"SELF", "self"}, {"IS", "is"},
     {"USE_FILE", "use_file"}, {"USE_LIBRARY", "use_library"}, {"NAMED", "named"}, {"POINTER", "pointer"},
     {"VERSION", "version"}, {"USE_MODULE", "use_module"}, {"RESIGN", "resign"},
+    {"OR", "or"}, {"NOT", "not"}, {"DIV", "div"}, {"ROUND", "round"}, {"FLOOR", "floor"},
 };
 
 static const char *lookup_param(const char *name, size_t n, const Param *params, int nparams, size_t *len)

@@ -308,7 +308,7 @@ func pitch(note):
     return 440 * 2 ** ((octave * 12 + semis - 57) / 12)
 
 func bytes4(x):
-    return [x % 256, floor(x / 256) % 256, floor(x / 65536) % 256, floor(x / 16777216) % 256]
+    return [x & 0xff, x >> 8 & 0xff, x >> 16 & 0xff, x >> 24 & 0xff]      // little-endian, 4 bytes
 
 func tone(note, seconds):
     let hz = pitch(note)

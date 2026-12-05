@@ -1,0 +1,34 @@
+# & | ~ << >> on whole numbers, as if every number had endless bits (-1 is ...1111)
+say 12 & 10, 12 | 10, 12 ~ 10, ~0, ~12
+say -12 & 10, -12 | 10, -12 ~ 10, ~-1
+say 1 << 0, 1 << 10, 3 << 62, -3 << 62
+say 1024 >> 3, 7 >> 1, -7 >> 1, -1 >> 100, 5 >> 100
+
+# big numbers keep working: no overflow, no wrap-around
+let big = 1 << 100
+say big, big >> 99, big | 1, big & (big - 1), big ~ big
+say -big & 0xffff, ~big, (~big) & 0xff
+
+# literals in other bases are just numbers
+say 0xff, 0xFF, 0x_ff_ff, 0b1010, 0B1111_0000, 0o17, 0o777
+say 0xff == 255, type(0b1)
+
+# bits sit between comparisons and arithmetic: no brackets needed around a mask
+let FLAG_A = 0b001
+let FLAG_B = 0b010
+let FLAG_C = 0b100
+let flags = FLAG_A | FLAG_C
+say flags & FLAG_B == 0, flags & FLAG_C == FLAG_C
+say 1 + 2 << 3, 1 << 2 + 3, 6 & 3 | 8, 6 | 3 & 8, 5 ~ 3 & 1
+
+# changing a variable in place
+let m = 0
+m |= 0b1000
+m |= FLAG_A
+m &= ~FLAG_A
+m <<= 2
+m >>= 1
+say m
+let xs = [1, 2]
+xs[0] |= 6
+say xs

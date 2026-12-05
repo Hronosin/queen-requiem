@@ -1,0 +1,6 @@
+Error — err_bits_fraction.qn, line 1
+  1 │ say 7.5 & 1
+              ^
+  & works with the bits of whole numbers, not with this number: 7.5.
+  Hint: Make it whole first: round(x) or floor(x).
+[exit 1]

@@ -1,0 +1,6 @@
+Error — err_hex_in_1_0.qn, line 2
+  2 │ say 0xff
+          ^^^^
+  Letters right after a number: '0xff'.
+  Hint: QUEEN has no 1e5 notation — write 100000. And if it's a name, it can't start with a digit.
+[exit 1]

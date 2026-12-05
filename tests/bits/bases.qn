@@ -1,0 +1,7 @@
+# a number written in another base, and back
+say text(255, 16), text(255, 2), text(255, 8), text(-255, 16), text(0, 2), text(35, 36)
+say text(1 << 70, 16), text(10, 10)
+say number("ff", 16), number("FF", 16), number("0xff", 16), number("-1010", 2), number("0b1010", 2)
+say number(" 1111_0000 ", 2), number("777", 8), number("z", 36)
+for each n in [0, 1, 7, 255, 65535, -42, 10 ** 20]:
+    say n, number(text(n, 16), 16) == n, number(text(n, 2), 2) == n

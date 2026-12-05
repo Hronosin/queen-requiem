@@ -49,6 +49,17 @@ def py_truediv(a, b):
     return py_repr(r)
 
 
+def to_base(a, base):
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    if a == 0:
+        return "0"
+    n, out = abs(a), []
+    while n:
+        n, d = divmod(n, base)
+        out.append(digits[d])
+    return ("-" if a < 0 else "") + "".join(reversed(out))
+
+
 def main():
     binary = sys.argv[1]
     cases = int(sys.argv[2]) if len(sys.argv) > 2 else 4000
@@ -57,7 +68,8 @@ def main():
     lines, expected = [], []
     for _ in range(cases):
         a, b = rand_int(rng), rand_int(rng)
-        op = rng.choice(["add", "sub", "mul", "cmp", "divmod", "truediv", "todouble", "pow", "repr", "repr"])
+        op = rng.choice(["add", "sub", "mul", "cmp", "divmod", "truediv", "todouble", "pow", "repr", "repr",
+                         "and", "or", "xor", "shl", "shr", "tobase", "frombase"])
         if op in ("divmod", "truediv") and b == 0:
             b = 7
         if op == "add":
@@ -75,6 +87,21 @@ def main():
             lines.append(f"truediv {a} {b}"); expected.append(py_truediv(a, b))
         elif op == "todouble":
             lines.append(f"todouble {a}"); expected.append(py_double(a))
+        elif op in ("and", "or", "xor"):            # bits (1.4): Python's ints are the reference
+            r = a & b if op == "and" else a | b if op == "or" else a ^ b
+            lines.append(f"{op} {a} {b}"); expected.append(str(r))
+        elif op in ("shl", "shr"):
+            n = rng.randint(0, 300)
+            lines.append(f"{op} {a} {n}"); expected.append(str(a << n if op == "shl" else a >> n))
+        elif op in ("tobase", "frombase"):
+            base = rng.randint(2, 36)
+            digits = to_base(a, base)
+            if op == "tobase":
+                lines.append(f"tobase {a} {base}"); expected.append(digits)
+            else:
+                d = digits.lstrip("-")
+                d = "".join(c.upper() if rng.random() < 0.5 else c for c in d)
+                lines.append(f"frombase {d} {base}"); expected.append(str(int(d, base)))
         elif op == "pow":
             base, e = rng.randint(-50, 50), rng.randint(0, 200)
             lines.append(f"pow {base} {e}"); expected.append(str(base ** e))

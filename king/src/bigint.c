@@ -494,3 +494,166 @@ bool bi_truediv(const BigInt *a, const BigInt *b, double *out, bool *overflow)
     bi_free(&A); bi_free(&Bv); bi_free(&Q); bi_free(&R);
     return ok;
 }
+
+/* ---------- bits (since 1.4) ---------- */
+
+/* n limbs of x in two's complement (n > x->len, so the top limb holds the sign) */
+static void to_twos(uint32_t *t, const BigInt *x, size_t n)
+{
+    for (size_t i = 0; i < n; i++) t[i] = i < x->len ? x->d[i] : 0;
+    if (x->sign >= 0) return;
+    uint64_t carry = 1;                      /* -m = ~m + 1 */
+    for (size_t i = 0; i < n; i++) {
+        carry += (uint32_t)~t[i];
+        t[i] = (uint32_t)carry;
+        carry >>= 32;
+    }
+}
+
+/* t (n limbs, two's complement) into r */
+static void from_twos(BigInt *r, uint32_t *t, size_t n)
+{
+    bool neg = n && (t[n - 1] >> 31);
+    if (neg) {
+        uint64_t carry = 1;
+        for (size_t i = 0; i < n; i++) {
+            carry += (uint32_t)~t[i];
+            t[i] = (uint32_t)carry;
+            carry >>= 32;
+        }
+    }
+    free(r->d);
+    r->d = t;
+    r->cap = n;
+    r->len = n;
+    r->sign = neg ? -1 : 1;
+    trim(r);
+}
+
+bool bi_bitop(BigInt *r, const BigInt *a, const BigInt *b, char op)
+{
+    size_t n = (a->len > b->len ? a->len : b->len) + 1;
+    uint32_t *x = malloc(n * sizeof(uint32_t)), *y = malloc(n * sizeof(uint32_t));
+    if (!x || !y) { free(x); free(y); return false; }
+    to_twos(x, a, n);
+    to_twos(y, b, n);
+    for (size_t i = 0; i < n; i++)
+        x[i] = op == '&' ? (x[i] & y[i]) : op == '|' ? (x[i] | y[i]) : (x[i] ^ y[i]);
+    free(y);
+    from_twos(r, x, n);
+    return true;
+}
+
+bool bi_shl(BigInt *r, const BigInt *a, uint64_t bits)
+{
+    if (!a->sign) { free(r->d); bi_init(r); return true; }
+    if (bits / 32 > SIZE_MAX / sizeof(uint32_t) - a->len - 2) return false;
+    return shl(r, a, (size_t)bits);
+}
+
+bool bi_shr(BigInt *r, const BigInt *a, uint64_t bits)
+{
+    /* floor(a / 2^bits): |a| >> bits for a >= 0; -(((|a| - 1) >> bits) + 1) for a < 0 */
+    BigInt m;
+    bi_init(&m);
+    if (!bi_copy(&m, a)) return false;
+    m.sign = m.len ? 1 : 0;
+    if (a->sign < 0) {
+        BigInt one;
+        bi_init(&one);
+        bool ok = bi_set_i64(&one, 1) && bi_sub(&m, &m, &one);
+        bi_free(&one);
+        if (!ok) { bi_free(&m); return false; }
+    }
+    uint64_t limbs = bits / 32;
+    unsigned sh = (unsigned)(bits % 32);
+    if (limbs >= m.len) { m.len = 0; }
+    else {
+        size_t nl = m.len - (size_t)limbs;
+        for (size_t i = 0; i < nl; i++) {
+            uint64_t lo = m.d[i + limbs], hi = i + 1 < nl ? m.d[i + limbs + 1] : 0;
+            m.d[i] = (uint32_t)(((hi << 32) | lo) >> sh);
+        }
+        m.len = nl;
+    }
+    trim(&m);
+    if (m.len) m.sign = 1;
+    if (a->sign < 0) {
+        BigInt one;
+        bi_init(&one);
+        bool ok = bi_set_i64(&one, 1) && bi_add(&m, &m, &one);
+        bi_free(&one);
+        if (!ok) { bi_free(&m); return false; }
+        m.sign = -1;
+    }
+    take(r, &m);
+    return true;
+}
+
+static int digit_of(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'Z') return c - 'A' + 10;
+    return 99;
+}
+
+bool bi_from_base(BigInt *r, const char *s, size_t n, int base)
+{
+    uint32_t big = (uint32_t)base;
+    int per = 1;                              /* digits per chunk: base^per fits in 32 bits */
+    while ((uint64_t)big * (uint32_t)base <= UINT32_MAX) { big *= (uint32_t)base; per++; }
+    BigInt t;
+    bi_init(&t);
+    for (size_t i = 0; i < n;) {
+        uint32_t val = 0, mul = 1;
+        for (int k = 0; k < per && i < n; k++, i++) {
+            val = val * (uint32_t)base + (uint32_t)digit_of(s[i]);
+            mul *= (uint32_t)base;
+        }
+        if (!mul_small_add(&t, mul, val)) { bi_free(&t); return false; }
+    }
+    trim(&t);
+    take(r, &t);
+    return true;
+}
+
+bool bi_to_base(const BigInt *x, StrBuf *out, int base)
+{
+    if (base == 10) return bi_to_dec(x, out);
+    if (!x->sign) return sb_append_char(out, '0');
+    uint32_t big = (uint32_t)base;
+    int per = 1;
+    while ((uint64_t)big * (uint32_t)base <= UINT32_MAX) { big *= (uint32_t)base; per++; }
+    size_t n = x->len;
+    uint32_t *m = malloc(n * sizeof(uint32_t));
+    size_t max_chunks = n * 32 + 2;           /* at least one bit per digit */
+    uint32_t *chunks = malloc(max_chunks / (size_t)per * sizeof(uint32_t) + 2 * sizeof(uint32_t));
+    if (!m || !chunks) { free(m); free(chunks); return false; }
+    memcpy(m, x->d, n * sizeof(uint32_t));
+    size_t nc = 0;
+    while (n) {
+        uint64_t rem = 0;
+        for (size_t j = n; j-- > 0;) {
+            uint64_t cur = (rem << 32) | m[j];
+            m[j] = (uint32_t)(cur / big);
+            rem = cur % big;
+        }
+        chunks[nc++] = (uint32_t)rem;
+        while (n && m[n - 1] == 0) n--;
+    }
+    static const char DIG[] = "0123456789abcdefghijklmnopqrstuvwxyz";
+    bool ok = true;
+    if (x->sign < 0) ok = sb_append_char(out, '-');
+    for (size_t i = nc; ok && i-- > 0;) {
+        char tmp[40];
+        int k = 0;
+        uint32_t c = chunks[i];
+        do { tmp[k++] = DIG[c % (uint32_t)base]; c /= (uint32_t)base; } while (c);
+        if (i != nc - 1) while (k < per) tmp[k++] = '0';
+        for (int j = k; ok && j-- > 0;) ok = sb_append_char(out, tmp[j]);
+    }
+    free(m);
+    free(chunks);
+    return ok;
+}

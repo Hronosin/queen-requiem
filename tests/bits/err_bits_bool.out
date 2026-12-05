@@ -1,0 +1,9 @@
+Error — err_bits_bool.qn, line 2
+  2 │ say ready | false
+                ^
+  | works with the bits of whole numbers, not with this boolean: true.
+  Hint: For true and false there are and, or and not; | is for the bits of numbers.
+
+  Autopsy — what was in memory at the moment of death:
+     ready = true
+[exit 1]

@@ -1,0 +1,6 @@
+Error — err_tilde_equals.qn, line 2
+  2 │ if a ~= 2:
+           ^^
+  ~= isn't "not equal" in QUEEN.
+  Hint: Not equal is !=. To flip the bits of x under a mask: x = x ~ mask
+[exit 1]

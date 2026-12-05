@@ -4,12 +4,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "bigint.h"
 #include "front.h"
 #include "unicode.h"
 
 static const char *const OPS[] = {"**", "==", "!=", "<=", ">=", "+=", "-=", "*=", "/=",
                                   "+", "-", "*", "/", "%", "<", ">", "=", "(", ")", "[", "]", "{", "}",
                                   ",", ":", "."};
+/* bits (1.4, D-066): checked before OPS, so <<= wins over << and << over <= */
+static const char *const BIT_OPS[] = {"<<=", ">>=", "<<", ">>", "|=", "&=", "|", "&", "~"};
 
 typedef struct {
     uint32_t *cp;       /* code points of the line */
@@ -372,6 +375,48 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
                 continue;
             }
 
+            /* --- 0x1F, 0b1010, 0o17: whole numbers in another base (1.4, D-066) --- */
+            if (!g_level_1_0 && c == '0' && i + 1 < n && L.cp[i + 1] && L.cp[i + 1] < 128 && strchr("xXbBoO", (int)L.cp[i + 1])) {
+                char pc = (char)(L.cp[i + 1] | 0x20);
+                int base = pc == 'x' ? 16 : pc == 'b' ? 2 : 8;
+                size_t j = i + 2;
+                while (j < n && u_is_word(L.cp[j])) j++;
+                StrBuf digits;
+                sb_init(&digits);
+                bool ok = true;
+                for (size_t k = i + 2; k < j && ok; k++) {
+                    uint32_t d = L.cp[k];
+                    if (d == '_') continue;
+                    int v = d >= '0' && d <= '9' ? (int)d - '0' : (d | 0x20) >= 'a' && (d | 0x20) <= 'z' ? (int)(d | 0x20) - 'a' + 10 : 99;
+                    if (v >= base) ok = false;
+                    else sb_append_char(&digits, (char)d);
+                }
+                if (!ok || !digits.len) {
+                    sb_free(&digits);
+                    char prefix[3] = {'0', (char)L.cp[i + 1], 0};
+                    err_param_str(ctx, "raw", slice(ctx, &L, i, j));
+                    err_param(ctx, "prefix", prefix);
+                    err_param(ctx, "digits", base == 16 ? "0–9, a–f" : base == 8 ? "0–7" : "0, 1");
+                    raise_error(ctx, "bad_based_number", ln, col, (int)(j - i));
+                }
+                BigInt big;
+                bi_init(&big);
+                StrBuf dec;
+                sb_init(&dec);
+                if (!bi_from_base(&big, digits.data, digits.len, base) || !bi_to_dec(&big, &dec)) {
+                    fputs("queen: out of memory\n", stderr);
+                    exit(1);
+                }
+                Str value = str_dup(ctx->arena, sb_cstr(&dec), dec.len);
+                bi_free(&big);
+                sb_free(&digits);
+                sb_free(&dec);
+                push(ctx, out, T_NUM, value, ln, col, slice(ctx, &L, i, j), (int)(j - i));
+                out->data[out->len - 1].is_float = false;
+                i = j;
+                continue;
+            }
+
             /* --- numbers --- */
             size_t m = match_number(&L, i);
             if (m) {
@@ -485,6 +530,21 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
                 push(ctx, out, T_OP, s, ln, col, s, 2);
                 i += 2;
                 continue;
+            }
+
+            /* --- bits (1.4, D-066): & | ~ << >>; ^ and ~= are traps from other languages --- */
+            if (!g_level_1_0) {
+                if (c == '^') raise_error(ctx, "caret_op", ln, col, 1);
+                if (starts_with(&L, i, "~=")) raise_error(ctx, "tilde_equals", ln, col, 2);
+                bool bit = false;
+                for (size_t o = 0; o < sizeof BIT_OPS / sizeof BIT_OPS[0] && !bit; o++) {
+                    if (!starts_with(&L, i, BIT_OPS[o])) continue;
+                    Str s = str_cstr(BIT_OPS[o]);
+                    push(ctx, out, T_OP, s, ln, col, s, (int)s.n);
+                    i += s.n;
+                    bit = true;
+                }
+                if (bit) continue;
             }
 
             /* --- operators and brackets --- */

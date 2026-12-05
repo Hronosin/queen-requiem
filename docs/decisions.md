@@ -1575,3 +1575,38 @@ changed with it; every golden test and every differential test still agrees. Not
 перед кодом: это текстовые символы в одну клетку, не эмодзи, и они несут смысл. Что печатает программа — её дело:
 примеры сохраняют свои 👑 и 💥. Прототип читает те же файлы сообщений, поэтому в нём поменялись только зашитые `💡`
 и приглашение; все эталонные и все сравнительные тесты по-прежнему сходятся. Не новая версия языка.
+
+### D-066 — Bits, `div`, numbers in other bases (1.4) · Биты, `нацело`, числа в других основаниях (1.4) (2026-12-05)
+
+**EN.** First step of "QUEEN without Weathergirl should be a real language, not English assembler" (Hronosin):
+what C, Rust and Lua have and QUEEN lacked. **Bits:** `&`, `|`, `<<`, `>>`, and — the author's choice, Lua's
+spelling — `~` for both exclusive or (`a ~ b`) and flipping (`~a`). `^` is not xor: a beginner writes `2^10` and
+means 1024 (calculators, Excel), C would give 8; QUEEN gives neither and says "a power is `**`, xor is `~`". `~=`
+is reported too (it is "not equal" in Lua). Numbers are unlimited (D-030), so there is no word size: every number
+acts as if it had endless bits, negatives in two's complement — Python's answers, checked against Python on
+random big numbers (bigcalc). The bit levels sit **above** the comparisons, so `flags & MASK == 0` means what it
+says (C's famous trap is gone); order `|` < `~` < `&` < shifts < `+ -`. Only whole numbers: `5.0 & 1`, `true | x`
+and texts are errors with a hint (`and/or/not` for true/false, `round/floor` for fractions). `|= &= <<= >>=`
+exist; there is no `~=` for the reason above. **Whole-number division:** `//` is a comment in QUEEN (D-045), so
+the author chose a word, Pascal's: `a div b` / `a нацело b` — floor division, always a whole number, consistent
+with `%` (`b * (a div b) + a % b == a`), for fractions too (`7.5 div 2` is `3`). **Bases:** literals `0xff`,
+`0b1010`, `0o17` (with `_`), and `text(n, base)` / `number(t, base)` for bases 2–36 — without them bits are blind.
+`window`'s WAV header now builds its bytes with `x >> 8 & 0xff`. Everything is hidden at QUEEN_LEVEL=1.0 (the
+prototype's language): there `0xff` is still "letters after a number", `^` an unknown character, and
+`text(x, 16)` a wrong number of arguments. Language 1.4 (not released yet).
+**RU.** Первый шаг «QUEEN без Weathergirl должен быть настоящим языком, а не ассемблером на английском»
+(Хроносин): то, что есть в C, Rust и Lua, а у QUEEN не было. **Биты:** `&`, `|`, `<<`, `>>` и — выбор автора, запись
+Lua — `~` и для исключающего или (`a ~ b`), и для переворота (`~a`). `^` — не xor: новичок пишет `2^10` и имеет в
+виду 1024 (калькуляторы, Excel), C дал бы 8; QUEEN не даёт ни того, ни другого и говорит «степень — `**`, xor — `~`».
+`~=` тоже объясняется (в Lua это «не равно»). Числа не ограничены (D-030), поэтому размера слова нет: каждое число
+ведёт себя так, будто у него бесконечно много битов, отрицательные — в дополнительном коде; ответы как в Python,
+сверены с Python на случайных больших числах (bigcalc). Уровни битов стоят **выше** сравнений, поэтому
+`флаги & МАСКА == 0` значит то, что написано (знаменитой ловушки C нет); порядок `|` < `~` < `&` < сдвиги < `+ -`.
+Только целые числа: `5.0 & 1`, `правда | x` и тексты — ошибки с подсказкой (`и/или/не` для правды/лжи,
+`округли/вниз` для дробных). `|= &= <<= >>=` есть; `~=` нет по причине выше. **Деление нацело:** `//` в QUEEN —
+комментарий (D-045), поэтому автор выбрал слово, как в Паскале: `a div b` / `a нацело b` — деление с округлением вниз,
+всегда целое, сходится с `%` (`b * (a нацело b) + a % b == a`), и для дробных тоже (`7.5 нацело 2` — это `3`).
+**Основания:** записи `0xff`, `0b1010`, `0o17` (с `_`) и `текст(n, основание)` / `число(t, основание)` для оснований
+2–36 — без них биты слепые. Заголовок WAV в `окне` теперь собирает байты через `x >> 8 & 0xff`. Всё это спрятано при
+QUEEN_LEVEL=1.0 (язык прототипа): там `0xff` — по-прежнему «буквы после числа», `^` — непонятный символ, а
+`текст(x, 16)` — не то число аргументов. Язык 1.4 (ещё не выпущен).

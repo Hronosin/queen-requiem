@@ -118,6 +118,12 @@ number = digit { digit | "_" } [ "." digit { digit } ]
 (`.5` is not valid; write `0.5`). Letters directly after a number (`1e5`, `3abc`) are a compile-time
 error. A negative number is written with unary minus (§6.4).
 
+**Other bases (since 1.4).** A whole number may be written in hexadecimal, binary or octal after a prefix:
+`0xff`, `0b1010`, `0o17` (the prefix and the digits in either case; `_` groups digits, `0xFF_FF`). It is the
+same number as `255`, `10`, `15` — only the spelling differs, and it is displayed in decimal (§10). A digit that
+doesn't belong to the base (`0b102`) or a prefix with no digits (`0x`) is a compile-time error
+(`bad_based_number`). For other bases there are `text(n, base)` and `number(t, base)` (§12.1).
+
 ### §3.4 Texts
 
 A text literal is enclosed in one of the quote pairs:
@@ -152,7 +158,12 @@ say "you have {score * 2} points"
 ```
 **  ==  !=  <=  >=  +=  -=  *=  /=
 +  -  *  /  %  <  >  =  (  )  [  ]  {  }  ,  :  .
+<<=  >>=  <<  >>  |=  &=  |  &  ~                    (since 1.4, §6.13)
 ```
+
+Two spellings from other languages are compile-time errors with an explanation instead of a surprise
+(since 1.4): `^` (a power is `**`, and an exclusive or of bits is `~`; in calculators `2^10` is 1024, in C it
+is 8 — QUEEN says neither) and `~=` (not equal is `!=`).
 
 When several operators could match, the longest one is taken (`**` before `*`). Any other
 character outside a text or comment is a compile-time error.
@@ -265,6 +276,7 @@ not reserved on their own: `each` and `каждого` are ordinary names.
 | `self` | `self` | `сам` |
 | `super` | `super` | `родитель` |
 | `is` | `is` | `это` |
+| `div` | `div` | `нацело` (since 1.4) |
 
 The constructor name `init` (§8.17) is also mapped (`создать` in Russian) but is not a keyword.
 Weathergirl function names are listed in §12. Unlike keywords, they are **not** reserved:
@@ -331,11 +343,18 @@ From lowest to highest:
 | 2 | `and` | left |
 | 3 | `not` (prefix) | — |
 | 4 | `=` `==` `!=` `<` `>` `<=` `>=` `in` `not in` `is` | left, see §6.6 |
-| 5 | `+` `-` | left |
-| 6 | `*` `/` `%` | left |
-| 7 | `-` (prefix) | — |
-| 8 | `**` | right |
-| 9 | call `f(...)`, index `x[...]`, field/method `x.name` | left |
+| 5 | `\|` | left |
+| 6 | `~` (exclusive or) | left |
+| 7 | `&` | left |
+| 8 | `<<` `>>` | left |
+| 9 | `+` `-` | left |
+| 10 | `*` `/` `%` `div` | left |
+| 11 | `-` `~` (prefix) | — |
+| 12 | `**` | right |
+| 13 | call `f(...)`, index `x[...]`, field/method `x.name` | left |
+
+Levels 5–8 came in 1.4 (§6.13). They sit **above** the comparisons, unlike C: `flags & MASK == 0` means
+`(flags & MASK) == 0`, which is what anyone means by it.
 
 Parentheses `( )` group.
 
@@ -358,6 +377,7 @@ Parentheses `( )` group.
 | `a * n`, `n * a` | text or list, and a whole number `n ≥ 0` | `a` repeated `n` times |
 | `a / b` | numbers, `b ≠ 0` | if both are integers and the division is exact, an integer; otherwise a fraction (`7 / 2` → `3.5`, `6 / 2` → `3`) |
 | `a % b` | numbers, `b ≠ 0` | remainder; its sign follows `b` |
+| `a div b` | numbers, `b ≠ 0` | division rounded **down** to a whole number (since 1.4): `7 div 2` → `3`, `-7 div 2` → `-4`, `7.5 div 2` → `3`. Always a whole number, and it fits `%`: `b * (a div b) + a % b == a` |
 | `a ** b` | numbers | power; `0 ** negative` is a division-by-zero error; a negative number to a fractional power is an error (QUEEN has no complex numbers) |
 
 Any other combination is a runtime error (e.g. `"5" + 3`, `true + 1`). Division or remainder by
@@ -444,6 +464,40 @@ let d = {(k): 1}                            # parentheses: use the VALUE of a va
   field, so a typo can't silently create a new one.
 - Lists and dictionaries are shared, not copied: `let b = a` makes `b` the same dictionary as `a`.
 
+### §6.13 Bits (since 1.4)
+
+A whole number is also a row of bits. These operators work on whole numbers only:
+
+| expression | result |
+|---|---|
+| `a & b` | the bits set in both |
+| `a \| b` | the bits set in either |
+| `a ~ b` | the bits set in exactly one (exclusive or) |
+| `~a` | every bit flipped; the same as `-a - 1` |
+| `a << n` | the bits moved `n` places up: `a × 2ⁿ` |
+| `a >> n` | the bits moved `n` places down: `a ÷ 2ⁿ` rounded down (`-7 >> 1` is `-4`) |
+
+Numbers are unlimited (§5), so there is no word size: a number behaves as if it had endlessly many bits, and a
+negative one is endlessly many ones on the left in two's complement (`-1` is `…1111`, so `-1 & 0xff` is `255`).
+Nothing overflows and nothing wraps around: `1 << 100` is 2¹⁰⁰. The answers are Python's.
+
+- A fraction, true/false, a text or anything else that isn't a whole number is a runtime error
+  (`bits_whole`) — not even `5.0`; for true/false the hint points at `and`, `or`, `not`.
+- `n` in `<<` and `>>` MUST NOT be negative (`shift_negative`); `a >> n` with a huge `n` is `0` or `-1`; a
+  result of more than 2⁴⁰ bits is an out-of-memory error, like `**`.
+- `x |= m`, `x &= m`, `x <<= n`, `x >>= n` change a variable (§8.2). There is no `~=`: QUEEN reports it, because
+  in some languages it means "not equal".
+
+```
+let FLAG_A = 0b001
+let FLAG_B = 0b010
+let flags = FLAG_A | FLAG_B
+flags &= ~FLAG_A                       # FLAG_A off
+if flags & FLAG_B != 0:
+    say "B is on"
+say text(flags, 2)                     # 10
+```
+
 ---
 
 ## §7 Program structure
@@ -487,7 +541,7 @@ exists in the current scope it is rebound. `let` is the only way to create a var
 
 ```
 target = expression
-target += expression      # also -=  *=  /=
+target += expression      # also -=  *=  /=, and |=  &=  <<=  >>= (since 1.4)
 ```
 
 `target` is a name or an index expression `x[i]`.
@@ -972,8 +1026,10 @@ number of arguments or an argument of a wrong type is a runtime error.
 | `split(t)` | `разрежь` | text | list of words split by whitespace |
 | `split(t, sep)` | | text, text | list split by `sep`; `sep = ""` splits into characters |
 | `join(list)` / `join(list, sep)` | `склей` | list[, text] | items displayed (§10) and joined with `sep` (default `""`) |
+| `number(t, base)` | | text, integer 2–36 | a whole number written in that base (since 1.4): `number("ff", 16)` is `255`. A sign, then digits; letters in either case; spaces and `_` are ignored; a prefix that names the same base (`"0xff"` for 16) is allowed. Anything else is an error (`not_a_number_base`) |
 | `number(x)` | `число` | number or text | the number. A text must look like a QUEEN number: an optional `+`/`-`, digits, and an optional fractional part after `.` or `,`; spaces and `_` are ignored (`"1 000"`, `"-3,25"`). Anything else (`"nan"`, `"inf"`, `"1e5"`, `".5"`, `""`) is an error, and so is a fraction beyond about ±1.8 × 10³⁰⁸ |
 | `text(x)` | `текст` | any | the value displayed as text (§10) |
+| `text(n, base)` | | integer, integer 2–36 | the whole number in that base, small letters, no prefix (since 1.4): `text(255, 16)` is `"ff"`, `text(-5, 2)` is `"-101"`. A base outside 2–36 is an error (`base_range`), and so is a number that isn't whole (`base_whole`) |
 | `random()` | `случайное`, `случайно` | — | fraction in `[0, 1)` |
 | `random(list)` | | list | a random item; an empty list is an error |
 | `random(a, b)` | | two integers | random integer from `a` to `b` inclusive (order doesn't matter) |
@@ -1401,7 +1457,7 @@ class_stmt  = "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT member { member }
 member      = [ "let" ] NAME "=" expression NEWLINE | func_stmt ;
 
 let_stmt    = "let" NAME "=" expression ;
-assign      = target ( "=" | "+=" | "-=" | "*=" | "/=" ) expression ;
+assign      = target ( "=" | "+=" | "-=" | "*=" | "/=" | "|=" | "&=" | "<<=" | ">>=" ) expression ;   (* the last four: 1.4 *)
 target      = ( NAME | "self" ) { call_suffix | index_suffix | attr_suffix } ;        (* must end as a name or an index *)
 return_stmt = "return" [ expression ] ;
 say_stmt    = "say" [ expression { "," expression } ] ;
@@ -1419,10 +1475,14 @@ expression  = or_expr ;
 or_expr     = and_expr { "or" and_expr } ;
 and_expr    = not_expr { "and" not_expr } ;
 not_expr    = "not" not_expr | comparison ;
-comparison  = sum { ( "==" | "=" | "!=" | "<" | ">" | "<=" | ">=" | "in" | "not" "in" ) sum } ;
+comparison  = bit_or { ( "==" | "=" | "!=" | "<" | ">" | "<=" | ">=" | "in" | "not" "in" | "is" ) bit_or } ;
+bit_or      = bit_xor { "|" bit_xor } ;                  (* bits: 1.4, §6.13 *)
+bit_xor     = bit_and { "~" bit_and } ;
+bit_and     = shift { "&" shift } ;
+shift       = sum { ( "<<" | ">>" ) sum } ;
 sum         = product { ( "+" | "-" ) product } ;
-product     = unary { ( "*" | "/" | "%" ) unary } ;
-unary       = "-" unary | power ;
+product     = unary { ( "*" | "/" | "%" | "div" ) unary } ;   (* div: 1.4 *)
+unary       = "-" unary | "~" unary | power ;
 power       = postfix [ "**" unary ] ;
 postfix     = primary { call_suffix | index_suffix | attr_suffix } ;
 call_suffix = "(" [ expression { "," expression } ] ")" ;

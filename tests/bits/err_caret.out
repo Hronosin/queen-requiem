@@ -1,0 +1,6 @@
+Error — err_caret.qn, line 1
+  1 │ say 2 ^ 10
+            ^
+  ^ means nothing in QUEEN.
+  Hint: A power is **: 2 ** 10 is 1024. For bits: ~ is xor (a ~ b), & is and, | is or.
+[exit 1]

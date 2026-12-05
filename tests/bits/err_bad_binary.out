@@ -1,0 +1,6 @@
+Error — err_bad_binary.qn, line 1
+  1 │ say 0b102
+          ^^^^^
+  After 0b only the digits 0, 1 can go: '0b102'.
+  Hint: 0x is hexadecimal (0xff), 0b is binary (0b1010), 0o is octal (0o17).
+[exit 1]

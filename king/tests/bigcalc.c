@@ -58,12 +58,30 @@ int main(void)
             parse(&a, x);
             bi_pow(&r, &a, strtoull(y, NULL, 10));
             print_big(&r);
+        } else if (strcmp(op, "shl") == 0 || strcmp(op, "shr") == 0) {   /* shl <a> <bits> (1.4) */
+            parse(&a, x);
+            uint64_t n = strtoull(y, NULL, 10);
+            if (op[2] == 'l') bi_shl(&r, &a, n); else bi_shr(&r, &a, n);
+            print_big(&r);
+        } else if (strcmp(op, "tobase") == 0) {      /* tobase <a> <base> */
+            parse(&a, x);
+            StrBuf sb;
+            sb_init(&sb);
+            bi_to_base(&a, &sb, atoi(y));
+            fputs(sb_cstr(&sb), stdout);
+            sb_free(&sb);
+        } else if (strcmp(op, "frombase") == 0) {    /* frombase <digits> <base> */
+            bi_from_base(&a, x, strlen(x), atoi(y));
+            print_big(&a);
         } else {
             parse(&a, x);
             parse(&b, y);
             if (strcmp(op, "add") == 0) { bi_add(&r, &a, &b); print_big(&r); }
             else if (strcmp(op, "sub") == 0) { bi_sub(&r, &a, &b); print_big(&r); }
             else if (strcmp(op, "mul") == 0) { bi_mul(&r, &a, &b); print_big(&r); }
+            else if (strcmp(op, "and") == 0) { bi_bitop(&r, &a, &b, '&'); print_big(&r); }
+            else if (strcmp(op, "or") == 0) { bi_bitop(&r, &a, &b, '|'); print_big(&r); }
+            else if (strcmp(op, "xor") == 0) { bi_bitop(&r, &a, &b, '~'); print_big(&r); }
             else if (strcmp(op, "cmp") == 0) { printf("%d", bi_cmp(&a, &b)); }
             else if (strcmp(op, "divmod") == 0) {
                 bi_divmod(&r, &m, &a, &b);

@@ -1,0 +1,9 @@
+Error — err_shift_negative.qn, line 2
+  2 │ say 1 << n
+            ^^
+  Can't shift by a negative number of bits: << -2.
+  Hint: To shift the other way, use >>.
+
+  Autopsy — what was in memory at the moment of death:
+     n = -2
+[exit 1]

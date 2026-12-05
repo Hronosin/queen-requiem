@@ -1,0 +1,6 @@
+Error — err_base_whole.qn, line 1
+  1 │ say text(2.5, 2)
+              ^
+  Only whole numbers are written in base 2, not this number: 2.5.
+  Hint: Make it whole first: round(x) or floor(x).
+[exit 1]
