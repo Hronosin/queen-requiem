@@ -1,0 +1,2 @@
+1.3
+# need and resign work anywhere since 1.3 (D-064); errors inside a library that comes with QUEEN point at the program's line. The prototype (1.0) skips this folder.

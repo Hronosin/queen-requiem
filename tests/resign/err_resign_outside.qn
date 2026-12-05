@@ -1,0 +1,7 @@
+// since 1.3 `resign` works anywhere: outside a plan's move it is an error with its reason (D-064)
+func age_check(age):
+    if age < 0:
+        resign "an age can't be below zero, and here it is {age}"
+    return age
+say age_check(3)
+say age_check(-1)

@@ -125,8 +125,9 @@ static int remove_entry(const char *path, const struct stat *st, int flag, struc
     return 0;
 }
 
-/* the environment of a test: no colours, C locale, no QUEEN_*, a fixed seed */
-static char **test_env(void)
+/* the environment of a test: no colours, C locale, no QUEEN_*, a fixed seed — and the language level its
+ * NAME.level file asks for ("1.0": a test of 1.0 behaviour that a later version changed, D-064) */
+static char **test_env(const char *level)
 {
     size_t n = 0;
     while (environ[n]) n++;
@@ -142,6 +143,7 @@ static char **test_env(void)
     const char *pinned[] = {"LANG=C", "LC_ALL=C", "NO_COLOR=1", "QUEEN_SEED=42", "TZ=UTC", "PYTHONIOENCODING=utf-8",
                             "PYTHONDONTWRITEBYTECODE=1"};
     for (size_t i = 0; i < sizeof pinned / sizeof *pinned; i++) env[k++] = (char *)pinned[i];
+    if (level) env[k++] = (char *)level;
     env[k] = NULL;
     return env;
 }
@@ -188,7 +190,18 @@ static void run_one(const char *engine, const char *qn, StrBuf *out)
 
     int pipefd[2];
     if (pipe(pipefd) != 0) { sb_append_cstr(out, "can't make a pipe\n[exit -1]\n"); return; }
-    char **env = test_env();
+    StrBuf lv;
+    sb_init(&lv);
+    char level[64] = "";
+    snprintf(path, sizeof path, "%s.level", base);
+    if (slurp(path, &lv)) {
+        const char *t = sb_cstr(&lv);
+        size_t n = strcspn(t, " \t\r\n");
+        snprintf(level, sizeof level, "QUEEN_LEVEL=%.*s", (int)n, t);
+    }
+    sb_free(&lv);
+    snprintf(path, sizeof path, "%s.in", base);
+    char **env = test_env(level[0] ? level : NULL);
     pid_t pid = fork();
     if (pid == 0) {
         int in = open(path, O_RDONLY);

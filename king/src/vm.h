@@ -271,7 +271,7 @@ typedef enum {
     OP_MOVE_EXIT,       /* levels target   break / continue out of a move: leaves `levels` plans */
     OP_MOVE_RETURN,     /* levels          [v] return from inside a move */
     OP_NEED,            /* node            [v] need: false fails the move */
-    OP_RESIGN,          /* has_reason      [reason] */
+    OP_RESIGN,          /* has_reason node [reason] */
     OP_WHEN,            /* rule index */
     OP_TACTIC,          /* tactic index */
     OP_SWITCH,          /* node */
@@ -352,6 +352,7 @@ typedef struct {
     struct Instance *ctor;  /* running `init`: the call gives this object, not init's value */
     int call_file;          /* the file call_line is in */
     bool is_file;           /* a file brought in with `as file use`, running its commands once */
+    const Node *call_at;    /* the call (or the use line) that made this frame: where a library's error points */
 } Frame;
 enum { VISIBLE = 0, HIDDEN_COND = 1, HIDDEN_FIELD = 2 };
 
@@ -405,6 +406,9 @@ typedef struct VM {
     struct { Known *data; size_t len, cap; } known;
     bool in_rule;
     int depth;              /* visible frames above the main program (ctx.stack) */
+    size_t blamed;          /* an error inside a library that comes with QUEEN, shown at the program's call to it:
+                               the frame of that call's callee (its autopsy is the caller's); 0: none */
+    int moves;              /* plan moves running now: need/resign outside them are errors (D-064) */
     Value last_value;       /* the value of the last expression command (for the move advice) */
     Value signal;           /* resign's reason / need's text, while the signal flies to its plan */
     bool err_fatal;         /* not a QUEEN error (out of memory, interrupted, ...): plans don't catch it */

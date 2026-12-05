@@ -1,0 +1,6 @@
+// `need` outside a plan: an error that shows the condition as written (D-064)
+функция половина(n):
+    нужно n % 2 = 0
+    верни n / 2
+скажи половина(4)
+скажи половина(7)

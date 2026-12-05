@@ -1,0 +1,11 @@
+// a function called from a move resigns: the move fails, with the reason, and the next one is tried
+func check(x):
+    need x > 0
+    if x > 100:
+        resign "too big: {x}"
+    return x
+plan pick:
+    move: say check(500)
+    move: say check(-1)
+    move: say check(7)
+inspect pick

@@ -69,6 +69,7 @@ void rt_begin_at(VM *vm, const char *key, int line, int col, int length)
     vm->err.length = length < 1 ? 1 : length;
     vm->err_has_scope = false;
     vm->err_fatal = true;       /* not raised by a statement: not a QUEEN error a plan could catch */
+    vm->blamed = 0;
 }
 
 void rt_begin(VM *vm, const char *key, const Node *where)
@@ -174,9 +175,53 @@ static size_t chars_prefix(const char *s, size_t n, size_t limit)
     return off == (size_t)-1 ? n : off;
 }
 
+/* a library that comes with QUEEN ("<queen>/window.qn") */
+static bool shipped(VM *vm, int file)
+{
+    return file > 0 && (size_t)file < vm->files.len && !strncmp(vm->files.data[file].name, "<queen>/", 8);
+}
+
+/* An error inside a library that comes with QUEEN is shown where the program called it: that is the line to
+ * look at (D-064). Where inside the library it happened is one more line, for whoever wonders. */
+static void blame_caller(VM *vm)
+{
+    if (vm->blamed || !shipped(vm, vm->err.file)) return;
+    size_t t = vm->nframes;
+    while (t-- > 1) {
+        const Frame *f = &vm->frames[t];
+        if (f->call_at && !shipped(vm, f->call_file)) break;
+    }
+    if (t == 0 || t >= vm->nframes) return;      /* no call from the program: nothing better to show */
+    const Frame *f = &vm->frames[t];
+    StrBuf line;
+    sb_init(&line);
+    char num[16];
+    snprintf(num, sizeof num, "%d", vm->err.line);
+    const char *fn = vm->frames[vm->nframes - 1].label_sym >= 0 ? sym_name(vm, vm->frames[vm->nframes - 1].label_sym)
+                                                                 : "";
+    Param p[3] = {{"file", vm->files.data[vm->err.file].name, strlen(vm->files.data[vm->err.file].name)},
+                  {"line", num, strlen(num)}, {"fn", fn, strlen(fn)}};
+    if (vm->err.details) sb_append_cstr(&line, vm->err.details);
+    sb_append_cstr(&line, "\n  ");
+    fill(&line, ui(vm->frames[vm->nframes - 1].is_file ? "inside_library_file" : "inside_library"), p, 3);
+    vm->err.details = arena_copy(vm, line.data, line.len);
+    sb_free(&line);
+    const Node *at = f->call_at, *left = at;     /* a call: underline what was called, «окно.тон» */
+    while ((left->kind == N_CALL || left->kind == N_ATTR || left->kind == N_INDEX) && left->n1) left = left->n1;
+    vm->err.line = at->line;
+    vm->err.col = at->col;
+    vm->err.length = at->length < 1 ? 1 : at->length;
+    if (at->kind == N_CALL && left != at && left->line == at->line && left->col < at->col) {
+        vm->err.col = left->col;
+        vm->err.length = at->col - left->col;
+    }
+    vm->err.file = f->call_file;
+    vm->blamed = t;
+}
+
 static void render_autopsy(VM *vm, StrBuf *out, bool color)
 {
-    size_t t = vm->nframes - 1;
+    size_t t = vm->blamed ? vm->blamed - 1 : vm->nframes - 1;   /* blamed: the caller's scope, not the library's */
     while (t > 0 && vm->frames[t].hidden == HIDDEN_FIELD) t--;   /* a field default: the caller's scope */
     Frame *top = &vm->frames[t];
     /* shown: names from the innermost scope outwards, each name once, the Weathergirl scope excluded */
@@ -239,7 +284,8 @@ static void render_autopsy(VM *vm, StrBuf *out, bool color)
         Step *steps = calloc(depth + 1, sizeof *steps);
         size_t nsteps = 0;
         if (!steps) { sb_free(&v); return; }
-        for (size_t i = 1; i < vm->nframes; i++) {
+        size_t upto = vm->blamed ? vm->blamed + 1 : vm->nframes;   /* blamed: up to the library's door */
+        for (size_t i = 1; i < upto; i++) {
             if (vm->frames[i].hidden) continue;
             sb_clear(&v);
             sb_append_cstr(&v, sym_name(vm, vm->frames[i].label_sym));
@@ -295,6 +341,7 @@ static void report(VM *vm)
         return;
     }
     bool color = isatty(2) && !(getenv("NO_COLOR") && *getenv("NO_COLOR"));
+    if (vm->err_has_scope && vm->nframes) blame_caller(vm);
     StrBuf tail;
     sb_init(&tail);
     if (vm->err_has_scope && vm->nframes) render_autopsy(vm, &tail, color);
@@ -1032,7 +1079,7 @@ static void check_rules(VM *vm)
             Watcher *w = (Watcher *)AS_LIST(vm->stack[vm->sp - 1])->items[i].as.o;
             if (!watching(vm, w)) continue;       /* switched off by another rule meanwhile */
             const RuleInfo *r = w->rule;
-            push_frame(vm, (Frame){r->p, r->p->code.data + r->cond, w->scope, NULL, vm->sp, -1, 0, HIDDEN_COND, NULL, 0, false});
+            push_frame(vm, (Frame){r->p, r->p->code.data + r->cond, w->scope, NULL, vm->sp, -1, 0, HIDDEN_COND, NULL, 0, false, NULL});
             run(vm);                              /* -> R_COND_END */
             Value v = POP();
             bool now = need_bool(vm, v, r->node->n1);
@@ -1041,7 +1088,7 @@ static void check_rules(VM *vm)
                 w->last = true;
                 w->fired++;
                 fired = true;
-                push_frame(vm, (Frame){r->p, r->p->code.data + r->body, w->scope, NULL, vm->sp, rule_label(vm, w), 0, VISIBLE, NULL, 0, false});
+                push_frame(vm, (Frame){r->p, r->p->code.data + r->body, w->scope, NULL, vm->sp, rule_label(vm, w), 0, VISIBLE, NULL, 0, false, NULL});
                 run(vm);                          /* -> R_RULE_END */
                 pop_frame(vm);
             } else {
@@ -1247,6 +1294,7 @@ static int s_plan(VM *vm, const PlanInfo *info, size_t *next)
     push(vm, v_obj(g));                           /* keeps the game alive while moves run */
     size_t move_sp = vm->sp, saved_frames = vm->nframes;
     int saved_depth = vm->depth;
+    int saved_moves = vm->moves;
     bool saved_in_rule = vm->in_rule;
     size_t saved_stop = vm->stop_frames;          /* an error inside a sort key etc. skips vm_call's restore */
     jmp_buf jb, *outer = vm->jmp;
@@ -1256,7 +1304,9 @@ static int s_plan(VM *vm, const PlanInfo *info, size_t *next)
         vm->jmp = &jb;
         if (setjmp(jb) == 0) {
             vm->frames[fi].ip = p->code.data + info->moves[i];
+            vm->moves = saved_moves + 1;
             int r = run(vm);
+            vm->moves = saved_moves;
             vm->jmp = outer;
             g->moves[i].status = MOVE_OK;
             g->won = true;
@@ -1265,6 +1315,8 @@ static int s_plan(VM *vm, const PlanInfo *info, size_t *next)
         }
         vm->jmp = outer;
         vm->stop_frames = saved_stop;
+        vm->moves = saved_moves;
+        if (vm->err_has_scope && !vm->err_fatal) blame_caller(vm);   /* the review names the program's line */
         if (vm->err_fatal) {                       /* not a QUEEN error: plans don't catch it */
             QError keep = vm->err;                 /* (the reference's `finally` still names the game) */
             bool keep_scope = vm->err_has_scope;
@@ -1313,6 +1365,7 @@ static int s_plan(VM *vm, const PlanInfo *info, size_t *next)
             }
         }
         vm->signal = v_nothing();
+        vm->blamed = 0;                            /* its frames are gone */
         g->moves[i].status = MOVE_LOST;
         g->moves[i].reason = reason;
     }
@@ -1999,12 +2052,25 @@ static int run(VM *vm)
         case OP_NEED: {
             const Node *at = NODE(p, *ip++);
             Value v = POP();
-            if (!need_bool(vm, v, at->n1)) signal_throw(vm, SIGNAL_NEED, text_new(vm, at->s2.s, at->s2.n));
-            break;
+            if (need_bool(vm, v, at->n1)) break;
+            if (vm->moves) signal_throw(vm, SIGNAL_NEED, text_new(vm, at->s2.s, at->s2.n));
+            f->ip = ip;                              /* outside a plan: an error (D-064) */
+            rt_begin(vm, "need_unmet", at);
+            rt_param(vm, "cond", at->s2.s, at->s2.n);
+            rt_throw(vm);
         }
         case OP_RESIGN: {
-            Value reason = *ip++ ? POP() : v_nothing();
-            signal_throw(vm, SIGNAL_RESIGN, reason);
+            bool has = *ip++;
+            const Node *at = NODE(p, *ip++);
+            Value reason = has ? POP() : v_nothing();
+            if (vm->moves) signal_throw(vm, SIGNAL_RESIGN, reason);
+            f->ip = ip;                              /* outside a plan: an error (D-064) */
+            rt_begin(vm, has ? "resigned_here" : "resigned_here_plain", at);
+            if (has) {
+                if (is_text(reason)) rt_param(vm, "reason", AS_TEXT(reason)->s, AS_TEXT(reason)->len);
+                else rt_param_val(vm, "reason", reason, false);
+            }
+            rt_throw(vm);
         }
         case OP_WHEN: {
             const RuleInfo *r = p->rules.data[*ip++];
@@ -2124,7 +2190,7 @@ static void enter_function(VM *vm, Func *fn, size_t base, int argc, const Node *
     local->self_obj = self;
     local->owner = owner;
     for (int i = 0; i < argc; i++) scope_set(vm, local, p->params[i], vm->stack[base + 1 + (size_t)i]);
-    push_frame(vm, (Frame){p, p->code.data, local, fn, base, label, at->line, VISIBLE, ctor, at->file, false});
+    push_frame(vm, (Frame){p, p->code.data, local, fn, base, label, at->line, VISIBLE, ctor, at->file, false, at});
     vm->sp = base + 1;                               /* keep the callee on the stack while it runs */
 }
 
@@ -2141,7 +2207,7 @@ static Value field_default(VM *vm, ClassV *cls, const ClassField *f, Scope *abov
 {
     size_t saved_frames = vm->nframes;
     push_frame(vm, (Frame){f->info->p, f->info->p->code.data + f->info->code, above, NULL, vm->sp, -1, 0,
-                           HIDDEN_FIELD, NULL, 0, false});
+                           HIDDEN_FIELD, NULL, 0, false, NULL});
     jmp_buf jb, *outer = vm->jmp;
     vm->jmp = &jb;
     if (setjmp(jb) != 0) {
@@ -2209,7 +2275,7 @@ static void run_file(VM *vm, int idx, Proto *pr, Scope *scope, const Node *at)
 {
     size_t saved_frames = vm->nframes, saved_sp = vm->sp, saved_stop = vm->stop_frames;
     push_frame(vm, (Frame){pr, pr->code.data, scope, NULL, vm->sp, sym_intern(vm, vm->files.data[idx].name,
-               strlen(vm->files.data[idx].name)), at->line, VISIBLE, NULL, at->file, true});
+               strlen(vm->files.data[idx].name)), at->line, VISIBLE, NULL, at->file, true, at});
     jmp_buf jb, *outer = vm->jmp;
     vm->jmp = &jb;
     if (setjmp(jb) != 0) {
@@ -2679,7 +2745,7 @@ int vm_exec(VM *vm, const NodeList *body)
     if (setjmp(jb) == 0) {
         Proto *main_p = compile_program(vm, body);
         vm->nframes = 1;
-        vm->frames[0] = (Frame){main_p, main_p->code.data, vm->main, NULL, 0, vm->sym_main, 0, VISIBLE, NULL, 0, false};
+        vm->frames[0] = (Frame){main_p, main_p->code.data, vm->main, NULL, 0, vm->sym_main, 0, VISIBLE, NULL, 0, false, NULL};
         vm->depth = 0;
         run(vm);
         out_flush(vm);

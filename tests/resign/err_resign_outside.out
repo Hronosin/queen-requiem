@@ -1,0 +1,11 @@
+3
+💀 Error — err_resign_outside.qn, line 4
+  4 │         resign "an age can't be below zero, and here it is {age}"
+              ^^^^^^
+  I resign: an age can't be below zero, and here it is -1
+
+  🔬 Autopsy — what was in memory at the moment of death:
+     age = -1
+     age_check = <function age_check(age)>
+  📜 Path to death: main program → age_check (called on line 7)
+[exit 1]

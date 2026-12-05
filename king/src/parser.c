@@ -271,12 +271,18 @@ static Node *statement(Parser *p)
             next(p);
             n = node(p, brk ? N_BREAK : N_CONTINUE, tok);
         } else if (str_eq(v, "resign")) {
-            if (p->move_depth == 0) { param(p, "kw", tok->raw); fail(p, p->in_rule ? "flow_in_rule" : "resign_outside", tok); }
+            if (p->move_depth == 0 && (p->in_rule || g_level_1_0)) {   /* since 1.3 anywhere but a rule (D-064) */
+                param(p, "kw", tok->raw);
+                fail(p, p->in_rule ? "flow_in_rule" : "resign_outside", tok);
+            }
             next(p);
             n = node(p, N_RESIGN, tok);
             n->n1 = at_end(p) ? NULL : expression(p);
         } else if (str_eq(v, "need")) {
-            if (p->move_depth == 0) { param(p, "kw", tok->raw); fail(p, p->in_rule ? "flow_in_rule" : "need_outside", tok); }
+            if (p->move_depth == 0 && (p->in_rule || g_level_1_0)) {
+                param(p, "kw", tok->raw);
+                fail(p, p->in_rule ? "flow_in_rule" : "need_outside", tok);
+            }
             next(p);
             size_t start = p->pos;
             n = node(p, N_NEED, tok);

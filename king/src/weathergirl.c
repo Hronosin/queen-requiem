@@ -1446,6 +1446,13 @@ static Value f_date(VM *vm, Value *a, int argc, const Node *at, const char *fn)
 }
 
 /* format_time(seconds): "m:ss", or "h:mm:ss" from an hour on; whole seconds, rounded down */
+/* message_language(): the language QUEEN speaks to the human now ("en", "ru") — so a library can too (1.3) */
+static Value f_message_language(VM *vm, Value *a, int argc, const Node *at, const char *fn)
+{
+    (void)a; (void)argc; (void)at; (void)fn;
+    return text_new(vm, LANG_CODES[g_lang], strlen(LANG_CODES[g_lang]));
+}
+
 static Value f_format_time(VM *vm, Value *a, int argc, const Node *at, const char *fn)
 {
     (void)argc;
@@ -1499,6 +1506,7 @@ const BuiltinDef WEATHERGIRL[] = {
     {"format_time", f_format_time, 1, 1, NULL},
     /* ---- 1.3 */
     {"full_path", f_full_path, 1, 1, "files"},
+    {"message_language", f_message_language, 0, 0, NULL},
 };
 #define FIRST_1_1 "upper"     /* the first function of Weathergirl 1.1 in the table above */
 const int WEATHERGIRL_COUNT = (int)(sizeof WEATHERGIRL / sizeof WEATHERGIRL[0]);

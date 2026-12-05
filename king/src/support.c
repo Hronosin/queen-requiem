@@ -551,7 +551,7 @@ static const char *const KEYWORD_PARAMS[][2] = {
     {"WHEN", "when"}, {"GET", "get"}, {"FUNC", "func"}, {"AND", "and"}, {"EXISTS", "exists"},
     {"SAVE", "save"}, {"INIT", "init"}, {"SELF", "self"}, {"IS", "is"},
     {"USE_FILE", "use_file"}, {"USE_LIBRARY", "use_library"}, {"NAMED", "named"}, {"POINTER", "pointer"},
-    {"VERSION", "version"}, {"USE_MODULE", "use_module"},
+    {"VERSION", "version"}, {"USE_MODULE", "use_module"}, {"RESIGN", "resign"},
 };
 
 static const char *lookup_param(const char *name, size_t n, const Param *params, int nparams, size_t *len)

@@ -1513,3 +1513,36 @@ Chick) — принудительная смерть кода зоны внут�
   переоткрытия их наследуют; код зоны может читать переданные данные и не может их менять.
 - **Порядок:** (1) блок `зона`, переоткрытие, `зона.имя`, метки на объектах; (2) Execution Clap — время и шаги, казнь
   зоны, мёртвые функции; (3) барьер записи; (4) права — файлы, `окно`, C (явно и честно).
+
+### D-064 — Errors: libraries point at your line; `resign` and `need` work anywhere (1.3.x) · Ошибки: библиотеки показывают твою строку; `сдаюсь` и `нужно` работают везде (2026-12-05)
+
+**EN.** First item of polishing the standard library (Hronosin: errors first). (1) **An error inside a library that
+comes with QUEEN** was shown inside `window.qn`, with an autopsy of the library's insides — a beginner who wrote
+`окно.тон("ху5", 0.2)` saw a line he never wrote and a hundred variables he never made. Now the report is moved to
+the program's own line that called into the library (the nearest frame whose call is not in `<queen>/…`), with
+what was called underlined (`окно.тон`); the autopsy and the path to death are the caller's; and one line keeps the
+truth for whoever wonders: `📚 It happened inside <queen>/window.qn, line 295 (pitch)`. Frames now remember the call
+node that made them. The program's own files are not libraries: their errors stay put. The game review of a plan
+names the program's line too. (2) **A way for a library to say "error: …"** — not a new word: `resign reason`
+already said "I give up, and here is why", but only inside a plan's move. Since 1.3 `resign` and `need` work
+anywhere but inside rules: inside a running move (however deep) they fail the move, as before; with no move running
+they are runtime errors — `I resign: …`, `Needed: x > 0 — and it isn't so`. So a plan around a call catches a
+library's resign — plans stay the only way to handle errors (§11.2). (3) **`message_language()`** /
+`язык_сообщений()`: `"en"` or `"ru"` — so a library speaks the human's language; `window` uses it for its own
+errors (a note that isn't one, a sound file that isn't there — with where it looked). The 1.0 tests of the old
+compile-time errors run at their level through a new `name.level` file; `QUEEN_LEVEL=1.0` keeps 1.0 exactly.
+**RU.** Первый пункт причёсывания стандартной библиотеки (Hronosin: сначала ошибки). (1) **Ошибка внутри
+библиотеки, которая приходит с QUEEN**, показывалась внутри `window.qn`, со вскрытием внутренностей библиотеки —
+новичок, написавший `окно.тон("ху5", 0.2)`, видел строку, которую не писал, и сотню переменных, которых не заводил.
+Теперь отчёт переезжает к собственной строке программы, которая позвала библиотеку (ближайший кадр, чей вызов не в
+`<queen>/…`), подчёркнуто то, что позвали (`окно.тон`); вскрытие и путь до смерти — вызывающего; и одна строка
+сохраняет правду для любопытных: `📚 Это случилось внутри <queen>/window.qn, строка 295 (pitch)`. Кадры теперь помнят
+узел вызова, который их создал. Собственные файлы программы — не библиотеки: их ошибки остаются на месте. Разбор
+партии плана тоже называет строку программы. (2) **Способ для библиотеки сказать «ошибка: …»** — не новое слово:
+`сдаюсь причина` и так говорило «сдаюсь, и вот почему», но только внутри хода плана. С 1.3 `сдаюсь` и `нужно` работают
+где угодно, кроме правил: внутри идущего хода (как бы глубоко) они проваливают ход, как раньше; когда ход не идёт —
+это ошибки во время работы: `Сдаюсь: …`, `Нужно было: x > 0 — а это не так`. Так что план вокруг вызова ловит
+`сдаюсь` библиотеки — планы остаются единственным способом обрабатывать ошибки (§11.2). (3) **`язык_сообщений()`** /
+`message_language()`: `"ru"` или `"en"` — чтобы библиотека говорила на языке человека; `окно` пользуется этим в своих
+ошибках (нота, которая не нота; файл звука, которого нет, — с тем, где искала). Тесты 1.0 на старые ошибки компиляции
+идут на своём уровне через новый файл `имя.level`; `QUEEN_LEVEL=1.0` держит 1.0 в точности.

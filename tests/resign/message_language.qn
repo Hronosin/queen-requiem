@@ -1,0 +1,2 @@
+// message_language (1.3): the language QUEEN speaks to the human, so a library can speak it too
+say message_language()

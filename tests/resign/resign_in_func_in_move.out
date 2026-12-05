@@ -1,0 +1,7 @@
+7
+🔍 inspect: <game pick: ✓ move 3>
+   game review of 'pick':
+   move 1 (line 8): ✗ failed — resigned: too big: 500
+   move 2 (line 9): ✗ failed — needed: x > 0
+   move 3 (line 10): ✓ worked
+[exit 0]

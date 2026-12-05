@@ -317,7 +317,7 @@ static void stmt(Comp *c, const Node *n)
         break;
     case N_RESIGN:
         if (n->n1) expr(c, n->n1);
-        emit(c, OP_RESIGN); emit(c, n->n1 != NULL);
+        emit(c, OP_RESIGN); emit(c, n->n1 != NULL); emit(c, node_ref(c, n));
         break;
     case N_WHEN: rule(c, n); break;
     case N_TACTIC: tactic(c, n); break;

@@ -38,11 +38,19 @@ let FONT_SIZE = 64
 let audio = "not yet"                               // "on", "off" (no sound card: everything stays quiet)
 let music_on = []                                    // music playing now: frame() feeds it
 
-// the full path of a file the program names; a file that isn't there is an honest error right here
+// a message in the language QUEEN speaks to the human now
+func words(en, ru):
+    if message_language() = "ru":
+        return ru
+    return en
+
+// the full path of a file the program names; a file that isn't there is an honest error at the program's line
 func file_here(path):
+    let full = full_path(path)
     if not exists(path):
-        read(path)                                   // says which file and where it was looked for
-    return full_path(path)
+        resign words("there is no file '" + text(path) + "' (looked for it here: " + full + ")",
+                     "файла «" + text(path) + "» нет (искала здесь: " + full + ")")
+    return full
 
 // ---------------------------------------------------------------- the window
 
@@ -275,9 +283,18 @@ func pitch(note):
     for each n in keys(NOTES):
         if starts(name, n) and (step = nothing or length(n) > length(step)):
             step = n
+    let rest = ""
+    if step != nothing:
+        rest = part(name, length(step), length(name) - 1)
+    if starts(rest, "#") or starts(rest, "b"):
+        rest = part(rest, 1, length(rest) - 1)
+    for each c in rest:
+        if not (c in "0123456789"):
+            step = nothing
     if step = nothing:
-        return NOTES[name]                           // not a note: the error lists the ones there are
-    let rest = part(name, length(step), length(name) - 1)
+        resign words("'" + text(note) + "' is not a note: write A4, C#5, Bb3 — or ля4, до#5, сиb3",
+                     "«" + text(note) + "» — не нота: пиши ля4, до#5, сиb3 — или A4, C#5, Bb3")
+    rest = part(name, length(step), length(name) - 1)
     let semis = NOTES[step]
     if starts(rest, "#"):
         semis += 1

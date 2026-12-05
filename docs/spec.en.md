@@ -667,9 +667,14 @@ resign reason
 
 `need condition` checks a condition (true/false, as for `if`): when it is false the current move
 fails, and the game review shows the condition as written (`needed: wallet >= 5`). `resign` fails the
-current move on purpose; the optional `reason` (any value) is written into the game review. Both MUST
-appear inside a `move:` block (not inside a function defined there); anywhere else they are
-compile-time errors.
+current move on purpose; the optional `reason` (any value) is written into the game review.
+
+Since 1.3 (D-064) both work anywhere but inside a `when`/`tactic` rule. Inside a running move — however deep,
+in a function it called — they fail that move, as above. With no move running they are runtime errors: `need`
+says `Needed: x > 0 — and it isn't so` (`need_unmet`), `resign reason` says `I resign: reason`
+(`resigned_here`; without a reason, `resigned_here_plain`). So `resign` is how a function or a library says "I
+can't do this, and here is why" — and a plan around the call can catch it. Under `QUEEN_LEVEL=1.0` outside a
+move they stay the compile-time errors of 1.0 (`need_outside`, `resign_outside`).
 
 ### §8.15 `when`
 
@@ -922,6 +927,12 @@ and every runtime error report additionally contains an **autopsy** (when non-em
 5. the variables visible at the moment of failure with their values;
 6. the chain of function calls that led there (repeated calls are collapsed: `f ×399`).
 
+An error inside a library that comes with QUEEN (`<queen>/…`, §15.2) is shown at the program's own line that
+called into it — what was called is underlined, `window.tone` — and the autopsy shows the program's variables,
+not the library's insides. One more line says where in the library it happened: `📚 It happened inside
+<queen>/window.qn, line 295 (pitch)` (since 1.3, D-064). A program's own files (`as file use`) are not
+libraries: their errors stay where they are.
+
 ### §11.4 Exit status
 
 `0` — the program finished; `1` — an error (compile-time, runtime, or file not found);
@@ -1008,6 +1019,7 @@ from `0`, like indices (§6.8).
 | `time()` / `time(y, m, d[, h, min, s])` | `время` | — / whole numbers | seconds since 1970-01-01 UTC, a fraction / that local moment, a whole number. A moment that doesn't exist (31 February) is an error (`bad_date`) |
 | `date()` / `date(seconds)` | `дата` | — / number | the local moment as a dictionary: year, month, day, hour, minute, second, weekday (Monday `1` … Sunday `7`); the keys are in the program language (§4.5): `date()["year"]`, `дата()["год"]` |
 | `format_time(seconds)` | `как_время` | number | `"m:ss"`, or `"h:mm:ss"` from an hour on — for timers (whole seconds, rounded down) |
+| `message_language()` | `язык_сообщений` | — | the language QUEEN speaks to the human now: `"en"`, `"ru"` (§4.5) — so a library can speak it too (since 1.3) |
 
 **Degrees: `°`.** Angles are radians — the functions' own language. A value followed by `°` (U+00B0) is in
 degrees: `sin(90°)`. A number written with `°` is turned into radians once, before the program runs — it costs
@@ -1090,7 +1102,8 @@ with `:` starts a block that ends with an empty line.
 
 `queen test [folder|file]` (default: `tests` in the current folder) runs every `name.qn` under it as a separate process and compares everything it printed
 (output and errors, in order) plus its exit code with `name.out`. `name.in` is fed as keyboard input,
-`name.args` replaces the command-line arguments (`{file}` stands for the test file). The environment is
+`name.args` replaces the command-line arguments (`{file}` stands for the test file), `name.level` runs it at
+that language level (`1.0`: a test of 1.0 behaviour that a later version changed, since 1.3). The environment is
 pinned (no colours, `C` locale, `QUEEN_SEED=42` for `random`, `TZ=UTC` for `date`) so results don't depend on the machine.
 `queen test --update` rewrites `.out` files; it is used only after reading the diff and agreeing that the
 new output is correct. `queen test --engine PATH` runs the same tests with another engine — e.g. `prototype/queen`, the Python

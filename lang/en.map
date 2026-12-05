@@ -134,6 +134,7 @@ delete = delete
 save = save
 load = load
 [1.3] full_path = full_path
+[1.3] message_language = message_language
 
 # --- special method names (not keywords) ---
 init = init

@@ -1,0 +1,5 @@
+as library use "window"
+let x = 5
+func beeps():
+    return window.tone("H5", 0.1)
+let b = beeps()
