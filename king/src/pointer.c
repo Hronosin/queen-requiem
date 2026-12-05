@@ -100,15 +100,22 @@ void ptr_write(VM *vm, Pointer *p, Value v, const Node *at)
             rt_param_cstr(vm, "cls", ((Instance *)p->box)->cls->cname);
             rt_throw(vm);
         }
+        if (p->kind == P_FIELD && p->box->frozen) frozen_change(vm, v_obj(p->box), at);     /* 1.4 */
+        {
+            Var *var = scope_get_local(p->scope, p->sym);
+            if (var && var->fixed) const_error(vm, "const_assign", p->sym, var, at);
+        }
         scope_set(vm, p->scope, p->sym, v);
         return;
     case P_ITEM: {
         List *l = (List *)p->box;
+        if (l->h.frozen) frozen_change(vm, v_obj(p->box), at);
         if (p->index < 0 || (size_t)p->index >= l->len) item_gone(vm, p, at);
         l->items[p->index] = v;
         return;
     }
     case P_KEY:
+        if (p->box->frozen) frozen_change(vm, v_obj(p->box), at);
         dict_set(vm, (Dict *)p->box, p->key, v);
         return;
     case P_C: break;

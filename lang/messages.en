@@ -253,6 +253,13 @@ base_range = A base goes from 2 to 36, and here it's {val}.
 base_whole = Only whole numbers are written in base {base}, not this {type}: {val}.
 not_a_number_base = The text '{text}' isn't a whole number in base {base}.
 
+# constants (1.4, D-067)
+const_needs_name = After '{kw}' there must be a name for the constant.
+const_needs_eq = After the name '{name}' there must be = and a value.
+const_assign = '{name}' is a constant{where}: it can't be changed.
+const_again = '{name}' is already a constant here{where}: it can't be made anew.
+frozen_change = This {type} belongs to a constant, so it can't be changed: {val}
+
 [hint]
 pointer_needs_place = Like pointer to score, pointer to party[0] or pointer to hero.hp.
 pointer_attr = To reach inside what it points at: p.value.{name}.
@@ -400,6 +407,12 @@ base_range = 2 is binary, 8 octal, 16 hexadecimal: {TXT}(255, 16) is "ff".
 base_whole = Make it whole first: {ROUND}(x) or {FLOOR}(x).
 not_a_number_base = A sign, then digits of that base; spaces and _ are fine: {NUM}("ff", 16) is 255.
 
+const_needs_name = For example: {CONST} MAX_HP = 100
+const_needs_eq = Like this: {CONST} {name} = ...
+const_assign = If it has to change, make it a variable: {LET} {name} = ...
+const_again = Pick another name. Inside a function, {LET} {name} = ... makes a separate variable of the function.
+frozen_change = A constant never changes. To get a copy you can change: {COPY}(...)
+
 [note]
 degrees_cost = Turned degrees into radians while running: a couple of CPU cycles, and an old sysadmin from the 70s is furious. Radians are free — and a number written with ° (like 90°) is turned once, before the program runs.
 move_false_ignored = This line gave {F}, but the move went on: {F} by itself doesn't fail a move. To make it fail, put '{NEED}' in front of it.
@@ -448,6 +461,7 @@ value_root = value
 repl_hello = Queen Requiem. Type commands. Quit with 'exit' or Ctrl+D.
 repl_block =    A block (after ':') ends with an empty line.
 usage = Queen Requiem v{v} — KING v1 engine, Weathergirl stdlib\n\n  queen                       interactive mode (try commands one by one)\n  queen file.qn               run a program\n  queen run file.qn           same thing\n  queen show file.qn --to ru  show a program in another language (en / ru)\n  queen check file.qn [--ast] only parse the program (don't run it); --ast prints the tree\n  queen test [dir|file]       run the tests (--update rewrites expected output;\n                              --engine PATH runs them with another engine, e.g. prototype/queen)\n  queen version               version\n\n  --lang en|ru                language of error messages (default: the system language)\n  --quiet                     hide the Queen's advice notes\n  --no-mentor                 no hints and no advice, just the errors (also --i-dont-need-a-mentor)\n
+const_mark = (constant)
 hint_mark = Hint:
 brought_in = brought in: {chain}
 inside_library = It happened inside {file}, line {line} ({fn}) — shown here at your line, the one that called it.

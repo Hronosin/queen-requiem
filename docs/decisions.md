@@ -1610,3 +1610,40 @@ Lua — `~` и для исключающего или (`a ~ b`), и для пе�
 2–36 — без них биты слепые. Заголовок WAV в `окне` теперь собирает байты через `x >> 8 & 0xff`. Всё это спрятано при
 QUEEN_LEVEL=1.0 (язык прототипа): там `0xff` — по-прежнему «буквы после числа», `^` — непонятный символ, а
 `текст(x, 16)` — не то число аргументов. Язык 1.4 (ещё не выпущен).
+
+### D-067 — Constants: `const` / `константа` (1.4) · Константы: `const` / `константа` (1.4) (2026-12-05)
+
+**EN.** Second step of the real-language core (D-066). `const NAME = value` is `let` whose name and value never
+change. Choices: **(1) deep, not shallow.** JavaScript's `const` freezes only the name, and `const COLORS = [...]`
+then `push(COLORS, …)` working is a classic surprise; for someone who isn't a programmer "constant" means the
+thing doesn't change, so everything inside is frozen too (lists, dictionaries, objects; a part read out stays
+frozen), and every way of changing — `push/insert/remove`, `x[i] =`, `x.name =`, methods on `self`, pointers —
+says so, with `copy(…)` as the way out. **(2) A copy, not the original.** Freezing the list the value came from
+would change the program behind its back (`const SNAPSHOT = party` would forbid `push(party, …)`); the constant
+is the value at this moment, the original stays free — "the honest snapshot". **(3) The name** can't be assigned
+(`=`, `+=`, a pointer, `file.NAME =`) nor made anew in its scope by `let/const/func/class/for/plan/tactic/named` —
+except by its own `const` line run again in a loop, so `const` inside a loop body works (each round has its
+constant; QUEEN has no block scopes). A function's own `let NAME` still makes a local variable (shadowing, §9.2).
+**(4) Honest reports:** the error names the line (and file) where the constant was made, and the autopsy marks it
+`(constant)`. **(5) C:** a constant list goes to C as a copy even through a non-const pointer (many C headers
+forget `const`); what C writes is dropped rather than refused, so constants still work with such libraries. The
+word: `const` — the one .redo files already use for the same idea (in .redo files and C prototypes it keeps
+being their word); Russian `константа`. Not in a class body. QUEEN_LEVEL=1.0 doesn't know the word (`let const = 5`
+still works there). Language 1.4.
+**RU.** Второй шаг ядра-настоящего-языка (D-066). `константа ИМЯ = значение` — это `запомни`, у которого ни имя, ни
+значение не меняются. Решения: **(1) вглубь, а не поверхностно.** `const` в JavaScript замораживает только имя, и то,
+что после `const ЦВЕТА = [...]` работает `добавь(ЦВЕТА, …)`, — классический сюрприз; для непрограммиста «константа»
+значит, что вещь не меняется, поэтому заморожено и всё внутри (списки, словари, объекты; прочитанная часть остаётся
+замороженной), и каждый способ поменять — `добавь/вставь/убери`, `x[i] =`, `x.имя =`, методы через `сам`, указатели —
+об этом говорит, а выход — `копия(…)`. **(2) Копия, а не оригинал.** Заморозить список, из которого взято значение,
+значило бы поменять программу за её спиной (`константа СНИМОК = отряд` запретила бы `добавь(отряд, …)`); константа —
+это значение в этот момент, а оригинал остаётся свободным, — «честный снимок». **(3) Имя** нельзя присвоить (`=`,
+`+=`, указатель, `файл.ИМЯ =`) и нельзя создать заново в его области через `запомни/константа/функция/класс/для/план/
+тактика/под именем` — кроме её собственной строки `константа`, выполненной снова в цикле, так что `константа` в теле
+цикла работает (у каждого круга своя константа; блочных областей в QUEEN нет). Собственное `запомни ИМЯ` функции по-
+прежнему создаёт локальную переменную (затенение, §9.2). **(4) Честные отчёты:** ошибка называет строку (и файл), где
+константа создана, а вскрытие отмечает её `(константа)`. **(5) C:** список-константа уходит в C копией даже через
+указатель без const (многие заголовки C забывают `const`); то, что C записал, отбрасывается, а не запрещается, так
+что константы работают и с такими библиотеками. Слово: `const` — то самое, которое уже используют файлы .redo для той
+же идеи (в .redo и прототипах C оно остаётся их словом); по-русски `константа`. Не внутри класса. QUEEN_LEVEL=1.0 этого
+слова не знает (`запомни const = 5` там по-прежнему работает). Язык 1.4.

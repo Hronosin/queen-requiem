@@ -66,7 +66,10 @@ static void dump_node(StrBuf *o, const Node *n)
     snprintf(head, sizeof head, "(%s @%d:%d+%d", KIND_NAMES[n->kind], n->line, n->col, n->length);
     sb_append_cstr(o, head);
     switch (n->kind) {
-    case N_LET: field(o, "name"); text(o, n->s1); field(o, "value"); dump_node(o, n->n1); break;
+    case N_LET:
+        field(o, "name"); text(o, n->s1); field(o, "value"); dump_node(o, n->n1);
+        if (n->flag) { field(o, "const"); sb_append_cstr(o, "true"); }       /* 1.4 */
+        break;
     case N_ASSIGN: field(o, "target"); dump_node(o, n->n1); field(o, "op"); text(o, n->s1);
         field(o, "value"); dump_node(o, n->n2); break;
     case N_EXPRSTMT: field(o, "expr"); dump_node(o, n->n1); break;

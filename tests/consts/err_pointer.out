@@ -1,0 +1,10 @@
+Error — err_pointer.qn, line 3
+  3 │ *p = 1
+      ^
+  'MAX_HP' is a constant (line 1): it can't be changed.
+  Hint: If it has to change, make it a variable: let MAX_HP = ...
+
+  Autopsy — what was in memory at the moment of death:
+     MAX_HP = 100 (constant)
+     p = <pointer → MAX_HP>
+[exit 1]

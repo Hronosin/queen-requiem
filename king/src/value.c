@@ -377,7 +377,7 @@ void scope_set(VM *vm, Scope *s, int sym, Value v)
         s->vars = vm_realloc_raw(vm, s->vars, s->cap * sizeof(Var), nc * sizeof(Var));
         s->cap = nc;
     }
-    s->vars[s->n++] = (Var){sym, v};
+    s->vars[s->n++] = (Var){sym, v, NULL};
     if (s->n > SCOPE_INDEX_FROM && s->n * 3 >= s->icap * 2) {
         size_t ic = s->icap ? s->icap * 2 : 32;
         while (s->n * 3 >= ic * 2) ic *= 2;

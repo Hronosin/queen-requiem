@@ -1,0 +1,2 @@
+const START = {x: 1}
+START.x = 5

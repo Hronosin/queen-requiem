@@ -1,0 +1,2 @@
+const COLORS = ["red"]
+COLORS[0] = "blue"

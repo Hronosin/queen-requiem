@@ -1,0 +1,9 @@
+Error — err_from_file.qn, line 2
+  2 │ settings.SPEED = 10
+               ^^^^^
+  'SPEED' is a constant (line 1, parts/settings.qn): it can't be changed.
+  Hint: If it has to change, make it a variable: let SPEED = ...
+
+  Autopsy — what was in memory at the moment of death:
+     settings = <file parts/settings.qn>
+[exit 1]

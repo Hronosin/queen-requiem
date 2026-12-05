@@ -1,0 +1,2 @@
+const MAX_HP = 100
+MAX_HP = 120

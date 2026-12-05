@@ -1,0 +1,2 @@
+const LIVES = 3
+LIVES -= 1

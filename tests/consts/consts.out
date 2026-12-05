@@ -1,0 +1,11 @@
+100 ["red", "green"] map number
+["Ann", "Bob"] ["Ann"]
+["red", "green", "blue"] ["red", "green"]
+0
+1
+4
+5 100
+5
+100
+70 100
+[exit 0]

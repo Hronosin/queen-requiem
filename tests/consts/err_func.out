@@ -1,0 +1,9 @@
+Error — err_func.qn, line 2
+  2 │ func SCORE():
+      ^^^^
+  'SCORE' is already a constant here (line 1): it can't be made anew.
+  Hint: Pick another name. Inside a function, let SCORE = ... makes a separate variable of the function.
+
+  Autopsy — what was in memory at the moment of death:
+     SCORE = 0 (constant)
+[exit 1]

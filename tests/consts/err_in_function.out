@@ -1,0 +1,11 @@
+Error — err_in_function.qn, line 3
+  3 │     SPEED = SPEED * 2
+          ^^^^^
+  'SPEED' is a constant (line 1): it can't be changed.
+  Hint: If it has to change, make it a variable: let SPEED = ...
+
+  Autopsy — what was in memory at the moment of death:
+     SPEED = 2 (constant)
+     faster = <function faster()>
+  Path to death: main program → faster (called on line 4)
+[exit 1]

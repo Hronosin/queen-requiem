@@ -1,0 +1,9 @@
+Error — err_assign.qn, line 2
+  2 │ MAX_HP = 120
+      ^^^^^^
+  'MAX_HP' is a constant (line 1): it can't be changed.
+  Hint: If it has to change, make it a variable: let MAX_HP = ...
+
+  Autopsy — what was in memory at the moment of death:
+     MAX_HP = 100 (constant)
+[exit 1]

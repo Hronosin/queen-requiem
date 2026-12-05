@@ -698,7 +698,8 @@ static int lay_args(Call *c, const Node *d, const Value *args, Regs *r, Back *ba
                     c->wlen = old;
                     c->where[old] = '\0';
                 }
-                if (!(t & CT_CONST)) {                   /* not const: what C writes comes back into the list */
+                if (!(t & CT_CONST) && !list->h.frozen) {   /* not const: what C writes comes back into the list —
+                                                             * unless the list belongs to a QUEEN constant (1.4) */
                     backs[i].buf = b;
                     backs[i].list = list;
                     backs[i].len = list->len;
@@ -1128,6 +1129,7 @@ static void use_redo(VM *vm, const Node *at, int bind, const char *package)
             else rt_param_cstr(vm, "had", "?");
             rt_throw(vm);
         }
+        const_guard(vm, vm->frames[vm->nframes - 1].scope, bind, at);
         scope_set(vm, vm->frames[vm->nframes - 1].scope, bind, mv);
         return;
     }
@@ -1235,6 +1237,7 @@ static void use_redo(VM *vm, const Node *at, int bind, const char *package)
     m->found = found;
     vm->files.data[idx].module = v_obj(m);
     vm->files.data[idx].state = FILE_DONE;
+    const_guard(vm, vm->frames[vm->nframes - 1].scope, bind, at);
     scope_set(vm, vm->frames[vm->nframes - 1].scope, bind, v_obj(m));
 }
 
@@ -1267,6 +1270,7 @@ void clib_use(VM *vm, const Node *at)
         bool fresh;
         int idx = vm_bring_embedded(vm, at, package, &fresh);
         if (fresh) vm_run_module(vm, idx, at);
+        const_guard(vm, vm->frames[vm->nframes - 1].scope, bind, at);
         scope_set(vm, vm->frames[vm->nframes - 1].scope, bind, vm->files.data[idx].module);
         return;
     }
@@ -1291,6 +1295,7 @@ void clib_use(VM *vm, const Node *at)
     int lib_sym = sym_intern(vm, at->s1.s, at->s1.n);
     Scope *scope = library_scope(vm, lib_sym);
     for (size_t i = 0; i < at->l1.len; i++) add_function(vm, scope, h, at->l1.data[i], at->s1, lib_sym, -1);
+    const_guard(vm, vm->frames[vm->nframes - 1].scope, bind, at);
     scope_set(vm, vm->frames[vm->nframes - 1].scope, bind, v_obj(library_module(vm, scope, at->file, lib_sym)));
 #endif
 }

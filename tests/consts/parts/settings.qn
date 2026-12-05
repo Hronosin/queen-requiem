@@ -1,0 +1,2 @@
+const SPEED = 3
+let lives = 2

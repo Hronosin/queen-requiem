@@ -1,0 +1,2 @@
+const COLORS = ["red"]
+push(COLORS, "blue")

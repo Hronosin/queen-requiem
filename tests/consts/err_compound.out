@@ -1,0 +1,9 @@
+Error — err_compound.qn, line 2
+  2 │ LIVES -= 1
+      ^^^^^
+  'LIVES' is a constant (line 1): it can't be changed.
+  Hint: If it has to change, make it a variable: let LIVES = ...
+
+  Autopsy — what was in memory at the moment of death:
+     LIVES = 3 (constant)
+[exit 1]

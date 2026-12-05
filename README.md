@@ -290,7 +290,7 @@ Show the same program in another language:
 6. ~~Freeze v0.x — spec + tests become the contract~~ 🧊 v0.7 (D-025, D-027)
 7. ~~KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test~~ 👑 **v1.0** — [how](king/README.md) · ~~comments `//`, `/* */`~~ ✅
 8. ~~Redo files: C libraries with structs, in QUEEN's shape~~ ✅ · ~~`window` — graphics via raylib, mini-games~~ ✅ · ~~version trees~~ ✅ · ~~sound~~ ✅ 👑 **v1.3** · OpenGL (`as api use`)
-9. The core as a real language: ~~bits `& | ~ << >>`, `div`, `0xff`~~ ✅ (1.4) · constants, unnamed functions, `match`, several values at once · goals (`find … where …`), range promises (`let hp: 0..100`, D-031)
+9. The core as a real language: ~~bits `& | ~ << >>`, `div`, `0xff`~~ ✅ · ~~constants~~ ✅ (1.4) · unnamed functions, `match`, several values at once · goals (`find … where …`), range promises (`let hp: 0..100`, D-031)
 10. ~~Several files (`as file use`), pointers, C libraries (`as library use`)~~ 👑 **v1.2** · manual memory with a watching allocator (D-017)
 11. QRDK — the Queen Requiem Development Kit (D-037), with `.qro` build orders
 12. BRAIN — JIT. Someday. The Queen is patient.

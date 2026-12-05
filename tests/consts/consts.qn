@@ -1,0 +1,36 @@
+// a constant: the value at this moment, forever
+const MAX_HP = 100
+const COLORS = ["red", "green"]
+const START = {x: 1, y: 2, bag: ["map"]}
+say MAX_HP, COLORS, START.bag[0], type(MAX_HP)
+
+// a constant is made from a copy: the list it came from stays free, and the constant doesn't follow it
+let party = ["Ann"]
+const FIRST_PARTY = party
+push(party, "Bob")
+say party, FIRST_PARTY
+
+// copy() gives a list you can change
+let mine = copy(COLORS)
+push(mine, "blue")
+say mine, COLORS
+
+// in a loop the const line runs every round: each round has its constant
+for each i in range(3):
+    const SQUARE = i * i
+    say SQUARE
+
+// inside a function, let makes the function's own variable — the constant outside is untouched
+func local():
+    let MAX_HP = 5
+    return MAX_HP
+say local(), MAX_HP
+
+// reading is free: functions, pointers, other variables
+const GREET = local
+say GREET()
+let p = pointer to MAX_HP
+say *p
+let hp = MAX_HP
+hp -= 30
+say hp, MAX_HP

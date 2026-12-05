@@ -1,0 +1,5 @@
+// a constant list goes into C as a copy: what C writes into it doesn't come back (1.4, D-067)
+as library use "parts/qrtest.redo" named q
+const XS = [1, 2, 3]
+q.double_ints(XS, length(XS))
+say XS

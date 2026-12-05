@@ -459,6 +459,7 @@ static Value f_push(VM *vm, Value *a, int argc, const Node *at, const char *fn)
 {
     (void)argc;
     want(vm, at, fn, 1, a[0], is_list(a[0]), "list", NULL);
+    if (a[0].as.o->frozen) frozen_change(vm, a[0], at);
     list_push(vm, AS_LIST(a[0]), a[1]);
     return v_nothing();
 }
@@ -466,6 +467,7 @@ static Value f_push(VM *vm, Value *a, int argc, const Node *at, const char *fn)
 static Value f_remove(VM *vm, Value *a, int argc, const Node *at, const char *fn)
 {
     (void)argc;
+    if ((is_dict(a[0]) || is_list(a[0])) && a[0].as.o->frozen) frozen_change(vm, a[0], at);
     if (is_dict(a[0])) {
         if (is_key(a[1]) && dict_remove(vm, AS_DICT(a[0]), a[1])) return v_nothing();
         rt_begin(vm, "key_missing", at);
@@ -1071,6 +1073,7 @@ static Value f_insert(VM *vm, Value *a, int argc, const Node *at, const char *fn
     (void)argc;
     want(vm, at, fn, 1, a[0], is_list(a[0]), "list", NULL);
     want(vm, at, fn, 2, a[1], is_int(a[1]), "number", NULL);
+    if (a[0].as.o->frozen) frozen_change(vm, a[0], at);
     List *l = AS_LIST(a[0]);
     size_t n = l->len;
     int64_t p = a[1].tag == V_INT ? a[1].as.i : INT64_MAX;
@@ -1130,6 +1133,34 @@ static Value deep_copy(VM *vm, Value v, CopyMap *seen)
         Scope *to = ((Instance *)r.as.o)->fields;
         for (size_t i = 0; i < f->n; i++) scope_set(vm, to, f->vars[i].sym, deep_copy(vm, f->vars[i].val, seen));
     }
+    return r;
+}
+
+/* const NAME = v (1.4, D-067): the value at this moment, forever — a deep copy that nothing can change, so the
+ * list it was made from stays free, and the constant can't change behind its back */
+static void freeze(Value v)
+{
+    if (!(is_list(v) || is_dict(v) || is_obj(v, O_INSTANCE)) || v.as.o->frozen) return;
+    v.as.o->frozen = true;
+    if (is_list(v)) {
+        List *l = AS_LIST(v);
+        for (size_t i = 0; i < l->len; i++) freeze(l->items[i]);
+    } else if (is_dict(v)) {
+        Dict *d = AS_DICT(v);
+        for (size_t i = 0; i < d->n; i++) if (d->e[i].live) freeze(d->e[i].val);
+    } else {
+        Scope *f = ((Instance *)v.as.o)->fields;
+        for (size_t i = 0; i < f->n; i++) freeze(f->vars[i].val);
+    }
+}
+
+Value frozen_copy(VM *vm, Value v)
+{
+    if (!(is_list(v) || is_dict(v) || is_obj(v, O_INSTANCE))) return v;
+    CopyMap seen = {0};
+    Value r = deep_copy(vm, v, &seen);
+    free(seen.data);
+    freeze(r);
     return r;
 }
 

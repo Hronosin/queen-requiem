@@ -1,0 +1,9 @@
+Error — err_dot.qn, line 2
+  2 │ START.x = 5
+            ^
+  This dictionary belongs to a constant, so it can't be changed: {"x": 1}
+  Hint: A constant never changes. To get a copy you can change: copy(...)
+
+  Autopsy — what was in memory at the moment of death:
+     START = {"x": 1} (constant)
+[exit 1]

@@ -1,0 +1,3 @@
+as file use "parts/settings.qn" named settings
+settings.lives -= 1
+say settings.SPEED, settings.lives

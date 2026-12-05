@@ -1,0 +1,2 @@
+as file use "parts/settings.qn" named settings
+settings.SPEED = 10

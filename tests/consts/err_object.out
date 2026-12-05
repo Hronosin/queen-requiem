@@ -1,0 +1,11 @@
+Error — err_object.qn, line 4
+  4 │         self.hp -= 1
+                   ^^
+  This Hero belongs to a constant, so it can't be changed: Hero{hp: 10}
+  Hint: A constant never changes. To get a copy you can change: copy(...)
+
+  Autopsy — what was in memory at the moment of death:
+     Hero = <class Hero>
+     BOSS = Hero{hp: 10} (constant)
+  Path to death: main program → Hero.hurt (called on line 6)
+[exit 1]

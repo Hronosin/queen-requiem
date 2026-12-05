@@ -1,0 +1,4 @@
+const SPEED = 2
+func faster():
+    SPEED = SPEED * 2
+faster()

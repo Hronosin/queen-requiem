@@ -225,7 +225,7 @@ static void render_autopsy(VM *vm, StrBuf *out, bool color)
     while (t > 0 && vm->frames[t].hidden == HIDDEN_FIELD) t--;   /* a field default: the caller's scope */
     Frame *top = &vm->frames[t];
     /* shown: names from the innermost scope outwards, each name once, the Weathergirl scope excluded */
-    struct { int sym; Value val; } *shown = NULL;
+    struct { int sym; Value val; bool fixed; } *shown = NULL;
     size_t nshown = 0, cap = 0;
     for (Scope *s = top->scope; s && s->parent; s = s->parent) {
         for (size_t i = 0; i < s->n; i++) {
@@ -240,6 +240,7 @@ static void render_autopsy(VM *vm, StrBuf *out, bool color)
             }
             shown[nshown].sym = s->vars[i].sym;
             shown[nshown].val = s->vars[i].val;
+            shown[nshown].fixed = s->vars[i].fixed != NULL;
             nshown++;
         }
     }
@@ -269,6 +270,7 @@ static void render_autopsy(VM *vm, StrBuf *out, bool color)
         } else {
             sb_append(out, v.data ? v.data : "", v.len);
         }
+        if (shown[k].fixed) { sb_append_char(out, ' '); sb_append_cstr(out, ui("const_mark")); }   /* 1.4 */
     }
     if (nshown > 12) {
         char num[32];
@@ -623,6 +625,36 @@ static Value bits(VM *vm, BinOp op, Value a, Value b, const Node *at, const char
     Value r = int_bitop(vm, op, a, b, at);
     vm->oom_node = saved;
     return r;
+}
+
+/* ---------------------------------------------------------------- constants (1.4, D-067) */
+
+_Noreturn void const_error(VM *vm, const char *key, int sym, const Var *var, const Node *at)
+{
+    rt_begin(vm, key, at);
+    rt_param_cstr(vm, "name", sym_name(vm, sym));
+    StrBuf w;                                     /* " (line 1)", or " (line 1, parts/settings.qn)" from another file */
+    sb_init(&w);
+    where_tail(vm, &w, "line_word", var->fixed->line, var->fixed->file);
+    rt_param(vm, "where", w.data, w.len);
+    sb_free(&w);
+    rt_throw(vm);
+}
+
+/* a name that is a constant in this scope can't be bound again — except by its own `const` line run once more
+ * (in a loop, each round has its constant) */
+void const_guard(VM *vm, Scope *s, int sym, const Node *at)
+{
+    Var *v = scope_get_local(s, sym);
+    if (v && v->fixed && v->fixed != at) const_error(vm, "const_again", sym, v, at);
+}
+
+_Noreturn void frozen_change(VM *vm, Value box, const Node *at)
+{
+    rt_begin(vm, "frozen_change", at);
+    rt_param_cstr(vm, "type", type_name(box));
+    rt_param_val(vm, "val", box, true);
+    rt_throw(vm);
 }
 
 /* sequence * n (Python's repeat, with its overflow checks) */
@@ -1286,6 +1318,7 @@ static void s_class(VM *vm, const ClassInfo *info)
         sb_free(&ch);
     }
     vm->sp--;
+    const_guard(vm, scope, cls->name_sym, node);
     scope_set(vm, scope, cls->name_sym, v_obj(cls));
 }
 
@@ -1325,6 +1358,7 @@ static int s_plan(VM *vm, const PlanInfo *info, size_t *next)
     size_t fi = vm->nframes - 1;
     Proto *p = vm->frames[fi].p;
     const Node *node = info->node;
+    const_guard(vm, vm->frames[fi].scope, sym_intern(vm, node->s1.s, node->s1.n), node);   /* 1.4 */
     Game *g = game_new(vm, node);
     size_t base_sp = vm->sp;
     push(vm, v_obj(g));                           /* keeps the game alive while moves run */
@@ -1473,7 +1507,25 @@ static int run(VM *vm)
             push(vm, found->val);
             break;
         }
-        case OP_LET: scope_set(vm, f->scope, *ip++, POP()); break;
+        case OP_LET: {
+            int sym = ip[0];
+            const Node *at = NODE(p, ip[1]);
+            ip += 2;
+            const_guard(vm, f->scope, sym, at);
+            scope_set(vm, f->scope, sym, POP());
+            break;
+        }
+        case OP_LET_CONST: {                             /* const NAME = v (1.4) */
+            int sym = ip[0];
+            const Node *at = NODE(p, ip[1]);
+            ip += 2;
+            const_guard(vm, f->scope, sym, at);
+            Value v = frozen_copy(vm, PEEK(0));
+            vm->sp--;
+            scope_set(vm, f->scope, sym, v);
+            scope_get_local(f->scope, sym)->fixed = at;
+            break;
+        }
         case OP_FIND: {
             int sym = ip[0];
             const Node *at = NODE(p, ip[1]);
@@ -1491,6 +1543,8 @@ static int run(VM *vm)
                 rt_param(vm, "name", at->s1.s, at->s1.n);
                 rt_throw(vm);
             }
+            Var *var = scope_get_local(owner, sym);
+            if (var->fixed) const_error(vm, "const_assign", sym, var, at);
             push(vm, v_obj(owner));
             break;
         }
@@ -1700,6 +1754,7 @@ static int run(VM *vm)
             ip += 2;
             Value key = PEEK(0), obj = PEEK(1);
             if (is_text(obj)) { rt_begin(vm, "text_immutable", at); rt_throw(vm); }
+            if ((is_dict(obj) || is_list(obj)) && obj.as.o->frozen) frozen_change(vm, obj, at);
             if (is_dict(obj)) {
                 if (!is_key(key)) {
                     rt_begin(vm, "bad_key", at->n2);
@@ -1723,12 +1778,14 @@ static int run(VM *vm)
                 break;
             }
             if (is_obj(PEEK(0), O_MODULE)) {             /* enemies.count = ...: only a name the file made */
-                module_var(vm, (Module *)PEEK(0).as.o, at);
+                Var *mv = module_var(vm, (Module *)PEEK(0).as.o, at);
+                if (mv->fixed) const_error(vm, "const_assign", mv->sym, mv, at);
                 push(vm, text_new(vm, at->s1.s, at->s1.n));
                 break;
             }
             if (is_obj(PEEK(0), O_INSTANCE)) {           /* object.field = ... */
                 Instance *o = (Instance *)PEEK(0).as.o;
+                if (o->h.frozen) frozen_change(vm, PEEK(0), at);
                 int sym = sym_intern(vm, at->s1.s, at->s1.n);
                 if (!scope_get_local(o->fields, sym)) {
                     if (find_method(o->cls, sym, NULL)) {
@@ -1750,6 +1807,7 @@ static int run(VM *vm)
                 break;
             }
             Value obj = need_dict(vm, PEEK(0), at);
+            if (obj.as.o->frozen) frozen_change(vm, obj, at);
             Value key = text_new(vm, at->s1.s, at->s1.n);
             if (!dict_find(vm, AS_DICT(obj), key)) {
                 rt_begin(vm, "dot_new_key", at);
@@ -1892,6 +1950,7 @@ static int run(VM *vm)
         }
         case OP_FOR_NEXT: {
             int s1 = ip[0], s2 = ip[1];
+            const Node *for_at = NODE(p, ip[3]);
             Iter *it = (Iter *)PEEK(0).as.o;
             Value a, b;
             bool done;
@@ -1917,7 +1976,9 @@ static int run(VM *vm)
             }
             if (done) { ip = p->code.data + ip[2]; break; }
             it->i++;
-            ip += 3;
+            ip += 4;
+            const_guard(vm, f->scope, s1, for_at);
+            if (s2 >= 0) const_guard(vm, f->scope, s2, for_at);
             if (s2 < 0) scope_set(vm, f->scope, s1, it->mode == IT_DICT ? a : b);
             else { scope_set(vm, f->scope, s1, a); scope_set(vm, f->scope, s2, b); }
             break;
@@ -2138,6 +2199,7 @@ static int run(VM *vm)
                 vm->sp--;
                 known_add(vm, ti->node, f->scope, &t->h);
             }
+            const_guard(vm, f->scope, sym_intern(vm, ti->node->s1.s, ti->node->s1.n), ti->node);
             scope_set(vm, f->scope, sym_intern(vm, ti->node->s1.s, ti->node->s1.n), v_obj(t));   /* starts disabled */
             break;
         }
@@ -2573,6 +2635,7 @@ static void use_file(VM *vm, const Node *at)
         rt_param_cstr(vm, "path", vm->files.data[idx].name);
         rt_throw(vm);
     }
+    const_guard(vm, frame_scope(vm), bind, at);
     scope_set(vm, frame_scope(vm), bind, vm->files.data[idx].module);
 }
 

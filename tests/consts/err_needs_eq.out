@@ -1,0 +1,6 @@
+Error — err_needs_eq.qn, line 1
+  1 │ const MAX_HP 100
+                   ^^^
+  After the name 'MAX_HP' there must be = and a value.
+  Hint: Like this: const MAX_HP = ...
+[exit 1]

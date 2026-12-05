@@ -277,6 +277,7 @@ not reserved on their own: `each` and `каждого` are ordinary names.
 | `super` | `super` | `родитель` |
 | `is` | `is` | `это` |
 | `div` | `div` | `нацело` (since 1.4) |
+| `const` | `const` | `константа` (since 1.4) |
 
 The constructor name `init` (§8.17) is also mapped (`создать` in Russian) but is not a keyword.
 Weathergirl function names are listed in §12. Unlike keywords, they are **not** reserved:
@@ -897,6 +898,35 @@ handler, not a new grammar.
   (`use_file_not_utf8`) are runtime errors at the `use` line. A file is shown as `<file parts/enemies.qn>`;
   `type` says `file`; `inspect` lists its names. A module gets no name of its own (`use_module_named`).
 
+### §8.20 `const` (since 1.4)
+
+```
+const MAX_HP = 100
+константа ЦВЕТА = ["красный", "зелёный"]
+```
+
+Like `let` (§8.1), but the name is a **constant**: the value at this moment, forever.
+
+- **The value is a copy that can't change.** A list, dictionary or object is copied deeply (like `copy`, §12.1)
+  and the copy is frozen all the way down, so `const SNAPSHOT = party` stays as it was when `party` changes later,
+  and nothing — `push`, `insert`, `remove`, `x[i] = …`, `x.name = …`, a method changing `self`, a pointer
+  (§8.18) — can change the constant's parts: a runtime error (`frozen_change`), with `copy(…)` as the way to get
+  a list you can change. Numbers, texts and functions never change anyway and are not copied. A part read out of a
+  constant (`let row = MAP[0]`) is still the constant's: it stays frozen.
+- **The name can't change.** `MAX_HP = 1`, `MAX_HP += 1` and writing through `pointer to MAX_HP` are runtime
+  errors (`const_assign`) that say on which line (and in which file) the constant was made. So is making the name
+  anew in the same scope — `let`, `const`, `func`, `class`, `for each`, `plan`, `tactic`, `named` (`const_again`).
+- **Except by its own line:** a `const` line that runs again (in a loop) gives the constant its new value — each
+  round has its own constant.
+- Inside a function, `let NAME` makes the function's own variable, as always (§9.2); the constant outside is
+  untouched. Through `as file use` a file's constants are constants for whoever uses it.
+- The autopsy (§11.3) marks constants: `MAX_HP = 100 (constant)`.
+- C (§15) gets a constant list as a copy, even through a pointer that isn't `const`: what C writes into it is not
+  brought back.
+
+`const` is not allowed inside a class body (fields are the object's own, §8.17). In a .redo file and in C
+prototypes (§15) `const` keeps its own meaning there.
+
 ## §9 Names and scopes
 
 ### §9.1 Scopes
@@ -978,7 +1008,7 @@ Every error report MUST contain:
 
 and every runtime error report additionally contains an **autopsy** (when non-empty):
 
-5. the variables visible at the moment of failure with their values;
+5. the variables visible at the moment of failure with their values (a constant is marked `(constant)`, since 1.4);
 6. the chain of function calls that led there (repeated calls are collapsed: `f ×399`).
 
 Reports are plain text: words, not pictures (since 1.3.x, D-065). Each part is named in the message language —
@@ -1226,7 +1256,8 @@ header** — the program says what it expects, because a library can't tell (unt
   `const char **` — not `void *`, not `FILE *`) takes a **list**: C gets an array of its items, each converted
   to the pointed type (an error names the item: `const float *xs, item 2`), with one zeroed item after the
   last, so NULL-terminated arrays work too. If the pointer isn't `const`, what C writes comes back into the
-  list's items after the call — the list changes, as `pointer to x` changes x. The list's length is C's to
+  list's items after the call — the list changes, as `pointer to x` changes x (but never a QUEEN constant's list,
+  §8.20: C writes into a copy). The list's length is C's to
   respect: QUEEN can't know how far C writes. A list for `void *` is an error (`c_array_void`): a .redo file can
   say what's inside (`data: float[]`).
 - **Values out.** Whole numbers (beyond int64 for big `unsigned long`), fractions (an infinite or NaN result
@@ -1456,7 +1487,7 @@ switch_stmt = ( "enable" | "disable" ) NAME ;
 class_stmt  = "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT member { member } DEDENT ;
 member      = [ "let" ] NAME "=" expression NEWLINE | func_stmt ;
 
-let_stmt    = "let" NAME "=" expression ;
+let_stmt    = ( "let" | "const" ) NAME "=" expression ;      (* const: 1.4, §8.20 *)
 assign      = target ( "=" | "+=" | "-=" | "*=" | "/=" | "|=" | "&=" | "<<=" | ">>=" ) expression ;   (* the last four: 1.4 *)
 target      = ( NAME | "self" ) { call_suffix | index_suffix | attr_suffix } ;        (* must end as a name or an index *)
 return_stmt = "return" [ expression ] ;

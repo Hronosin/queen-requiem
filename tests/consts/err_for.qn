@@ -1,0 +1,3 @@
+const I = 0
+for each I in [1, 2]:
+    say I

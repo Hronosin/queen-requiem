@@ -1,0 +1,6 @@
+class Hero:
+    hp = 10
+    func hurt():
+        self.hp -= 1
+const BOSS = Hero()
+BOSS.hurt()

@@ -215,9 +215,9 @@ static void stmt(Comp *c, const Node *n)
 {
     emit(c, OP_STMT); emit(c, node_ref(c, n));
     switch (n->kind) {
-    case N_LET:
+    case N_LET:                                         /* flag: const NAME = ... (1.4) */
         expr(c, n->n1);
-        emit(c, OP_LET); emit(c, sym(c, n->s1));
+        emit(c, n->flag ? OP_LET_CONST : OP_LET); emit(c, sym(c, n->s1)); emit(c, node_ref(c, n));
         break;
     case N_ASSIGN:
         assign(c, n);
@@ -259,6 +259,7 @@ static void stmt(Comp *c, const Node *n)
         size_t next = here(c);
         emit(c, OP_FOR_NEXT); emit(c, sym(c, n->s1)); emit(c, n->has_s2 ? sym(c, n->s2) : -1); emit(c, -1);
         size_t to_done = here(c) - 1;
+        emit(c, node_ref(c, n));
         loop_begin(c, next);
         block(c, &n->l1);
         emit(c, OP_JUMP); emit(c, (int32_t)next);
@@ -286,7 +287,7 @@ static void stmt(Comp *c, const Node *n)
         size_t idx = 0;
         while (c->vm->protos.data[idx] != p) idx++;
         emit(c, OP_FUNC); emit(c, (int32_t)idx);
-        emit(c, OP_LET); emit(c, sym(c, n->s1));
+        emit(c, OP_LET); emit(c, sym(c, n->s1)); emit(c, node_ref(c, n));
         break;
     }
     case N_RETURN:

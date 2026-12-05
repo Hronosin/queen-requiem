@@ -249,13 +249,15 @@ static Node *statement(Parser *p)
         if (str_eq(v, "else")) { param(p, "kw", tok->raw); fail(p, "else_without_if", tok); }
         if (str_eq(v, "move")) { param(p, "kw", tok->raw); fail(p, "move_outside_plan", tok); }
 
-        if (str_eq(v, "let")) {
+        if (str_eq(v, "let") || str_eq(v, "const")) {        /* const NAME = ...: 1.4, D-067 (flag) */
+            bool fixed = str_eq(v, "const");
             next(p);
-            Token *name = expect_name(p, "let_needs_name", "kw", tok->raw);
-            if (!is_op(p, "=", 0)) { param(p, "name", name->value); fail(p, "let_needs_eq", peek(p, 0)); }
+            Token *name = expect_name(p, fixed ? "const_needs_name" : "let_needs_name", "kw", tok->raw);
+            if (!is_op(p, "=", 0)) { param(p, "name", name->value); fail(p, fixed ? "const_needs_eq" : "let_needs_eq", peek(p, 0)); }
             next(p);
             n = node(p, N_LET, tok);
             n->s1 = name->value;
+            n->flag = fixed;
             n->n1 = expression(p);
         } else if (str_eq(v, "return")) {
             if (p->func_depth == 0) { param(p, "kw", tok->raw); fail(p, p->in_rule ? "flow_in_rule" : "return_outside", tok); }

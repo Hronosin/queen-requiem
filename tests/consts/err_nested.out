@@ -1,0 +1,10 @@
+Error — err_nested.qn, line 3
+  3 │ row[1] = 9
+         ^
+  This list belongs to a constant, so it can't be changed: [1, 2]
+  Hint: A constant never changes. To get a copy you can change: copy(...)
+
+  Autopsy — what was in memory at the moment of death:
+     MAP = [[1, 2], [3, 4]] (constant)
+     row = [1, 2]
+[exit 1]

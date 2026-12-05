@@ -1,0 +1,9 @@
+Error — err_index.qn, line 2
+  2 │ COLORS[0] = "blue"
+            ^
+  This list belongs to a constant, so it can't be changed: ["red"]
+  Hint: A constant never changes. To get a copy you can change: copy(...)
+
+  Autopsy — what was in memory at the moment of death:
+     COLORS = ["red"] (constant)
+[exit 1]

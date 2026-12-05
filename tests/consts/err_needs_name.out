@@ -1,0 +1,6 @@
+Error — err_needs_name.qn, line 1
+  1 │ const = 5
+            ^
+  After 'const' there must be a name for the constant.
+  Hint: For example: const MAX_HP = 100
+[exit 1]

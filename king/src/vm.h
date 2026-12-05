@@ -45,6 +45,7 @@ struct Obj {
     Obj *next;          /* every managed object is on one list (Episode X sweeps it) */
     uint8_t type;
     bool mark;
+    bool frozen;        /* a list, dictionary or object that belongs to a constant (1.4, D-067) */
 };
 
 typedef struct { Obj h; BigInt b; } BigObj;
@@ -68,7 +69,7 @@ typedef struct {
     size_t icap;        /* power of two */
 } Dict;
 
-typedef struct { int sym; Value val; } Var;
+typedef struct { int sym; Value val; const struct Node *fixed; } Var;   /* fixed: the `const` line (1.4) */
 typedef struct Scope {
     Obj h;
     struct Scope *parent;   /* NULL only for the Weathergirl scope */
@@ -217,7 +218,7 @@ typedef enum {
     OP_CONST,           /* k */
     OP_NOTHING, OP_TRUE, OP_FALSE,
     OP_LOAD,            /* sym node */
-    OP_LET,             /* sym             [v] -> []           current scope */
+    OP_LET,             /* sym node        [v] -> []           current scope */
     OP_FIND,            /* sym node        [] -> [owner]       the scope that has the name */
     OP_LOAD_OWNER,      /* sym             [owner] -> [owner v] */
     OP_STORE_OWNER,     /* sym             [owner v] -> [] */
@@ -225,6 +226,7 @@ typedef enum {
     OP_NOT,             /* node */
     OP_NEG,             /* node */
     OP_BNOT,            /* node            ~x, the bits flipped (1.4) */
+    OP_LET_CONST,       /* sym node        [v] -> []           const NAME = v: a frozen copy (1.4) */
     OP_IN,              /* node */
     OP_BOOL,            /* node            need_bool on the top value (kept) */
     OP_JUMP,            /* target */
@@ -252,7 +254,7 @@ typedef enum {
     OP_USE,             /* node */
     OP_FUNC,            /* proto index */
     OP_FOR_PREP,        /* node            [iterable] -> [iter] */
-    OP_FOR_NEXT,        /* sym sym2 target (sym2 = -1: one name) */
+    OP_FOR_NEXT,        /* sym sym2 target node (sym2 = -1: one name) */
     OP_REPEAT_PREP,     /* node            [count] -> [counter] */
     OP_REPEAT_NEXT,     /* target */
     OP_DEGREES,         /* node            [deg] -> [rad], with the sysadmin's note */
@@ -559,6 +561,10 @@ typedef struct {
 extern const BuiltinDef WEATHERGIRL[];
 extern const int WEATHERGIRL_COUNT;
 void weathergirl_install(VM *vm, Scope *s, const char *module);
+Value frozen_copy(VM *vm, Value v);       /* const: a deep copy, frozen all the way down (1.4) */
+_Noreturn void frozen_change(VM *vm, Value box, const Node *at);   /* changing what belongs to a constant */
+void const_guard(VM *vm, Scope *s, int sym, const Node *at);
+_Noreturn void const_error(VM *vm, const char *key, int sym, const Var *var, const Node *at);        /* binding a name that is a constant here */
 int wg_max_args(const BuiltinDef *b);     /* max_args, as the language level knows it */
 void weathergirl_seed(VM *vm);
 const char *module_canonical(const char *name, size_t n);   /* NULL if unknown */

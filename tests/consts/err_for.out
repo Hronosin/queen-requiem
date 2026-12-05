@@ -1,0 +1,9 @@
+Error — err_for.qn, line 2
+  2 │ for each I in [1, 2]:
+      ^^^^^^^^
+  'I' is already a constant here (line 1): it can't be made anew.
+  Hint: Pick another name. Inside a function, let I = ... makes a separate variable of the function.
+
+  Autopsy — what was in memory at the moment of death:
+     I = 0 (constant)
+[exit 1]

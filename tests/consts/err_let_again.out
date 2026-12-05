@@ -1,0 +1,9 @@
+Error — err_let_again.qn, line 2
+  2 │ let LEVEL = 2
+      ^^^
+  'LEVEL' is already a constant here (line 1): it can't be made anew.
+  Hint: Pick another name. Inside a function, let LEVEL = ... makes a separate variable of the function.
+
+  Autopsy — what was in memory at the moment of death:
+     LEVEL = 1 (constant)
+[exit 1]
