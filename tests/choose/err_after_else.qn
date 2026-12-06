@@ -1,0 +1,3 @@
+choose 1:
+    else: say "anything"
+    2: say "two"

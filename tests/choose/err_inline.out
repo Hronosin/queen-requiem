@@ -1,0 +1,9 @@
+Error — err_inline.qn, line 1
+  1 │ choose 1: say 1
+                ^^^
+  Under 'choose' there must be the choices, one per line, each with a colon.
+  Hint: Like this:
+       choose weapon:
+           "sword": damage = 10
+           else: damage = 1
+[exit 1]

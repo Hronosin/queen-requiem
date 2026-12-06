@@ -227,6 +227,8 @@ typedef enum {
     OP_NEG,             /* node */
     OP_BNOT,            /* node            ~x, the bits flipped (1.4) */
     OP_LET_CONST,       /* sym node        [v] -> []           const NAME = v: a frozen copy (1.4) */
+    OP_DUP,             /*                 [v] -> [v v]        (1.4: choose) */
+    OP_CHOOSE_FAIL,     /* node            [v] -> error        no arm of a choose fit (1.4) */
     OP_IN,              /* node */
     OP_BOOL,            /* node            need_bool on the top value (kept) */
     OP_JUMP,            /* target */

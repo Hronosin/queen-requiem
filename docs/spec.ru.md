@@ -288,6 +288,7 @@ forms:
 | `is` | `is` | `это` |
 | `div` | `div` | `нацело` (с 1.4) |
 | `const` | `const` | `константа` (с 1.4) |
+| `choose` | `choose`, `match` | `выбери` (с 1.4) |
 
 Имя конструктора `init` (§8.17) тоже есть в картах (`создать` по-русски), но ключевым словом не является.
 Имена функций Weathergirl перечислены в §12. В отличие от ключевых слов, они **не**
@@ -963,6 +964,35 @@ const COLORS = ["red", "green"]
 Внутри класса `константа` не разрешена (поля — собственность объекта, §8.17). В файле .redo и в прототипах C (§15)
 `const` сохраняет там своё значение.
 
+### §8.21 `выбери` (с 1.4)
+
+```
+выбери оружие:
+    "меч": урон = 10
+    "лук", "арбалет":
+        урон = 6
+    это Маг: урон = оружие.мана
+    если оружие в магия: урон = 99
+    иначе: урон = 1
+```
+
+Один из нескольких путей. Выражение после `выбери` вычисляется один раз; варианты под ним пробуются сверху вниз,
+и выполняется блок **первого** подошедшего — только он: без `прерви`, без проваливания в следующий. Блок идёт после
+двоеточия на той же строке или с отступом ниже, как у `если`. Вариант — это:
+
+- **значения** через запятую: подходит, если то, из чего выбираем, `==` одному из них (§6.6 — `1` подходит к `1.0`,
+  списки — по элементам). Каждое значение вычисляется только в свою очередь и вовсе не вычисляется, когда что-то
+  уже подошло;
+- **`это` Класс**: подходит, если это объект этого класса (`это`, §6.6);
+- **`если` условие**: подходит, если условие истинно, — для того, чего одним сравнением не сказать;
+- **`иначе`**: подходит всегда; он ДОЛЖЕН быть последним (`choose_after_else`).
+
+**Если ничего не подошло и `иначе` нет — это ошибка во время работы** (`choose_no_match`), которая показывает, из
+чего выбирали, и его значение. Забытый случай — это баг, и QUEEN его не прячет; когда ничего делать не надо, так и
+скажи заглушкой: `иначе: ничего`. `выбери` без вариантов — ошибка компиляции (`choose_empty`).
+
+По-английски годятся оба слова — `choose` и `match` (§4.4).
+
 ## §9 Имена и области видимости
 
 ### §9.1 Области
@@ -1507,7 +1537,7 @@ program     = { NEWLINE | statement } ;
 
 statement   = compound | simple NEWLINE ;
 compound    = if_stmt | while_stmt | for_stmt | repeat_stmt | func_stmt | plan_stmt
-            | when_stmt | tactic_stmt | class_stmt ;
+            | when_stmt | tactic_stmt | class_stmt | choose_stmt ;
 simple      = let_stmt | assign | return_stmt | "break" | "continue" | resign_stmt
             | switch_stmt
             | say_stmt | inspect_stmt | use_stmt | expression ;
@@ -1515,6 +1545,8 @@ simple      = let_stmt | assign | return_stmt | "break" | "continue" | resign_st
 block       = ":" ( NEWLINE INDENT statement { statement } DEDENT | statement ) ;
 
 if_stmt     = "if" expression block [ "else" ( if_stmt | block ) ] ;
+choose_stmt = "choose" expression ":" NEWLINE INDENT choice { choice } DEDENT ;   (* 1.4, §8.21; и "match" *)
+choice      = ( expression { "," expression } | "is" expression | "if" expression | "else" ) block ;
 while_stmt  = "while" expression block ;
 for_stmt    = "for" NAME [ "," NAME ] "in" expression block ;
 repeat_stmt = "repeat" expression [ "times" ] block ;

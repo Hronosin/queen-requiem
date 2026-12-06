@@ -1,0 +1,30 @@
+// choose: the first choice that fits runs, and only it — no break, no falling into the next one
+class Hero:
+    hp = 10
+let magic = ["staff", "wand"]
+func damage(weapon):
+    let d = 0
+    choose weapon:
+        "sword": d = 10
+        "bow", "crossbow":
+            d = 6
+            d += 1
+        is Hero: d = weapon.hp
+        if weapon in magic: d = 99
+        else: d = 1
+    return d
+for each w in ["sword", "bow", "crossbow", Hero(), "wand", "axe", 5]:
+    say damage(w)
+for each i in range(6):
+    match i % 3:
+        0: continue
+        1:
+            if i > 3: break
+            say "one", i
+        else: say "two", i
+func sign(n):
+    choose true:
+        if n < 0: return -1
+        if n == 0: return 0
+        else: return 1
+say sign(-5), sign(0), sign(7)

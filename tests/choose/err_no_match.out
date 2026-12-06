@@ -1,0 +1,9 @@
+Error — err_no_match.qn, line 2
+  2 │ choose weapon:
+             ^^^^^^
+  None of the choices fits: weapon is "axe".
+  Hint: Add a choice for it, or at least a stub at the end: else: nothing
+
+  Autopsy — what was in memory at the moment of death:
+     weapon = "axe"
+[exit 1]

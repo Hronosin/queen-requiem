@@ -264,6 +264,11 @@ frozen_change = This {type} belongs to a constant, so it can't be changed: {val}
 unnamed_func_colon = After {kw}(...) there must be a colon and what the function gives back.
 unnamed_func_body = After {kw}(...): there must be an expression on the same line — what the function gives back.
 
+# choose (1.4, D-069)
+choose_empty = Under '{kw}' there must be the choices, one per line, each with a colon.
+choose_after_else = Nothing can come after '{else}' in '{kw}': it already takes everything that's left.
+choose_no_match = None of the choices fits: {expr} is {val}.
+
 [hint]
 pointer_needs_place = Like pointer to score, pointer to party[0] or pointer to hero.hp.
 pointer_attr = To reach inside what it points at: p.value.{name}.
@@ -419,6 +424,10 @@ frozen_change = A constant never changes. To get a copy you can change: {COPY}(.
 
 unnamed_func_colon = For example: {SORT}(heroes, {kw}(h): h.hp)
 unnamed_func_body = A function without a name is one expression. For more lines give it a name: {kw} name(...): and a block.
+
+choose_empty = Like this:\n       {CHOOSE} weapon:\n           "sword": damage = 10\n           {ELSE}: damage = 1
+choose_after_else = Move '{else}' to the end.
+choose_no_match = Add a choice for it, or at least a stub at the end: {ELSE}: {NOTHING}
 
 [note]
 degrees_cost = Turned degrees into radians while running: a couple of CPU cycles, and an old sysadmin from the 70s is furious. Radians are free — and a number written with ° (like 90°) is turned once, before the program runs.

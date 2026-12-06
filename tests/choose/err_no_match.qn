@@ -1,0 +1,4 @@
+let weapon = "axe"
+choose weapon:
+    "sword": say "slash"
+    "bow": say "shoot"

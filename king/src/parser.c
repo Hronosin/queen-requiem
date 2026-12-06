@@ -198,6 +198,7 @@ static Node *class_statement(Parser *p);
 static Node *when_statement(Parser *p);
 static Node *tactic_statement(Parser *p);
 static Node *plan_statement(Parser *p);
+static Node *choose_statement(Parser *p);
 static Node *simple_statement(Parser *p);
 static Node *use_statement(Parser *p);
 static void c_block(Parser *p, Node *n, Token *kw);
@@ -246,6 +247,7 @@ static Node *statement(Parser *p)
         if (str_eq(v, "when")) return when_statement(p);
         if (str_eq(v, "class")) return class_statement(p);
         if (str_eq(v, "tactic")) return tactic_statement(p);
+        if (str_eq(v, "choose")) return choose_statement(p);
         if (str_eq(v, "else")) { param(p, "kw", tok->raw); fail(p, "else_without_if", tok); }
         if (str_eq(v, "move")) { param(p, "kw", tok->raw); fail(p, "move_outside_plan", tok); }
 
@@ -678,6 +680,50 @@ static Node *func_statement(Parser *p)
     p->loop_depth = saved_loop;
     p->move_depth = saved_move;
     p->in_rule = saved_rule;
+    return n;
+}
+
+/* choose x: — one of several ways, the first that fits (1.4, D-069). Arms: values (a, b:), `is Class:`, `if cond:`,
+ * `else:` (last). cval of an arm: 0 values (in l2), 1 is, 2 if (test in n1), 3 else; its body in l1. */
+static Node *choose_statement(Parser *p)
+{
+    Token *tok = next(p);
+    size_t start = p->pos;
+    Node *n = node(p, N_CHOOSE, tok);
+    n->n1 = expression(p);
+    n->s2 = source_text(p, start);
+    n->has_s2 = true;
+    if (!is_op(p, ":", 0)) fail(p, "missing_colon", peek(p, 0));
+    next(p);
+    if (peek(p, 0)->kind != T_NEWLINE) { param(p, "kw", tok->raw); fail(p, "choose_empty", peek(p, 0)); }
+    next(p);
+    if (peek(p, 0)->kind != T_INDENT) { param(p, "kw", tok->raw); fail(p, "choose_empty", peek(p, 0)); }
+    next(p);
+    NodeList arms = {0};
+    Token *else_tok = NULL;
+    while (peek(p, 0)->kind != T_DEDENT && peek(p, 0)->kind != T_EOF) {
+        if (peek(p, 0)->kind == T_NEWLINE) { next(p); continue; }
+        if (peek(p, 0)->kind == T_INDENT) fail(p, "unexpected_indent", peek(p, 0));
+        Token *at = peek(p, 0);
+        if (else_tok) { param(p, "kw", tok->raw); param(p, "else", else_tok->raw); fail(p, "choose_after_else", at); }
+        Node *arm = node(p, N_ARM, at);
+        if (is_kw(p, "else", 0)) { next(p); arm->cval = 3; else_tok = at; }
+        else if (is_kw(p, "if", 0)) { next(p); arm->cval = 2; arm->n1 = expression(p); }
+        else if (is_kw(p, "is", 0)) { next(p); arm->cval = 1; arm->n1 = expression(p); }
+        else {
+            NodeList vals = {0};
+            for (;;) {
+                list_push(p, &vals, expression(p));
+                if (is_op(p, ",", 0)) { next(p); continue; }
+                break;
+            }
+            arm->l2 = vals;
+        }
+        arm->l1 = block(p, false);
+        list_push(p, &arms, arm);
+    }
+    if (peek(p, 0)->kind == T_DEDENT) next(p);
+    n->l1 = arms;
     return n;
 }
 

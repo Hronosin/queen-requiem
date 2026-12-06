@@ -1488,6 +1488,15 @@ static int run(VM *vm)
             if (g_interrupted) vm_check_interrupt(vm);
             break;
         case OP_POP: vm->sp--; break;
+        case OP_DUP: { Value v = PEEK(0); push(vm, v); break; }
+        case OP_CHOOSE_FAIL: {                           /* choose x: nothing fit, and there's no else (1.4) */
+            const Node *at = NODE(p, *ip++);
+            f->ip = ip;
+            rt_begin(vm, "choose_no_match", at->n1);       /* under the thing being chosen by */
+            rt_param(vm, "expr", at->s2.s, at->s2.n);
+            rt_param_val(vm, "val", PEEK(0), true);
+            rt_throw(vm);
+        }
         case OP_CONST: push(vm, p->consts.data[*ip++]); break;
         case OP_NOTHING: push(vm, v_nothing()); break;
         case OP_TRUE: push(vm, v_bool(true)); break;

@@ -11,7 +11,7 @@ static const char *const KIND_NAMES[N_KIND_COUNT] = {
     "Say", "Inspect", "Use", "Plan", "Move", "Resign", "Need", "When", "Tactic", "Switch", "Class", "Field",
     "Num", "Str", "Interp", "Name", "Const", "List", "Dict", "Bin", "Logic", "Not", "Neg", "In", "Is",
     "Index", "Attr", "Call", "Ask", "Self", "Super", "Deg", "Pointer", "Deref", "CDecl", "CParam", "Redo", "CStruct",
-    "CConst", "CValue", "CVersion", "CMark", "BNot",
+    "CConst", "CValue", "CVersion", "CMark", "BNot", "Choose", "Arm",
 };
 
 static void text(StrBuf *o, Str s)
@@ -154,6 +154,15 @@ static void dump_node(StrBuf *o, const Node *n)
         sb_append_char(o, ']'); break;
     case N_BIN: case N_LOGIC: field(o, "op"); text(o, n->s1); field(o, "left"); dump_node(o, n->n1);
         field(o, "right"); dump_node(o, n->n2); break;
+    case N_CHOOSE: field(o, "subject"); dump_node(o, n->n1); field(o, "arms"); list(o, &n->l1); break;
+    case N_ARM: {
+        static const char *const KINDS[] = {"values", "is", "if", "else"};
+        field(o, "kind"); sb_append_char(o, '"'); sb_append_cstr(o, KINDS[n->cval]); sb_append_char(o, '"');
+        if (n->cval == 0) { field(o, "values"); list(o, &n->l2); }
+        if (n->cval == 1 || n->cval == 2) { field(o, "test"); dump_node(o, n->n1); }
+        field(o, "body"); list(o, &n->l1);
+        break;
+    }
     case N_NOT: case N_NEG: case N_BNOT: case N_DEG: case N_DEREF: field(o, "expr"); dump_node(o, n->n1); break;
     case N_POINTER: field(o, "place"); dump_node(o, n->n1); break;
     case N_IN: field(o, "negate"); sb_append_cstr(o, n->flag ? "true" : "false"); field(o, "left");

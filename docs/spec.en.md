@@ -278,6 +278,7 @@ not reserved on their own: `each` and `каждого` are ordinary names.
 | `is` | `is` | `это` |
 | `div` | `div` | `нацело` (since 1.4) |
 | `const` | `const` | `константа` (since 1.4) |
+| `choose` | `choose`, `match` | `выбери` (since 1.4) |
 
 The constructor name `init` (§8.17) is also mapped (`создать` in Russian) but is not a keyword.
 Weathergirl function names are listed in §12. Unlike keywords, they are **not** reserved:
@@ -942,6 +943,34 @@ Like `let` (§8.1), but the name is a **constant**: the value at this moment, fo
 `const` is not allowed inside a class body (fields are the object's own, §8.17). In a .redo file and in C
 prototypes (§15) `const` keeps its own meaning there.
 
+### §8.21 `choose` (since 1.4)
+
+```
+choose weapon:                       # match weapon: — the same
+    "sword": damage = 10
+    "bow", "crossbow":
+        damage = 6
+    is Mage: damage = weapon.mana
+    if weapon in magic: damage = 99
+    else: damage = 1
+```
+
+One of several ways. The expression after `choose` is worked out once; the choices below it are tried from the
+top, and the **first** that fits runs its block — only it: no `break`, no falling into the next one. A block goes
+after the colon on the same line or indented below it, as with `if`. A choice is:
+
+- **values** separated by commas: fits if the thing `==` one of them (§6.6 — `1` fits `1.0`, lists by their
+  items). Each value is worked out only when it is its turn, and not at all once something has fit;
+- **`is` Class**: fits if the thing is an object of that class (`is`, §6.6);
+- **`if` condition**: fits if the condition is true — for what one comparison can't say;
+- **`else`**: fits always; it MUST be the last choice (`choose_after_else`).
+
+**If nothing fits and there is no `else`, it is a runtime error** (`choose_no_match`) that shows what was chosen
+by and its value. A case that was forgotten is a bug QUEEN won't hide; when nothing has to happen, say so with a
+stub: `else: nothing`. A `choose` with no choices is a compile-time error (`choose_empty`).
+
+`choose` and `match` are both English words for it (§4.4); in Russian `выбери`.
+
 ## §9 Names and scopes
 
 ### §9.1 Scopes
@@ -1480,7 +1509,7 @@ program     = { NEWLINE | statement } ;
 
 statement   = compound | simple NEWLINE ;
 compound    = if_stmt | while_stmt | for_stmt | repeat_stmt | func_stmt | plan_stmt
-            | when_stmt | tactic_stmt | class_stmt ;
+            | when_stmt | tactic_stmt | class_stmt | choose_stmt ;
 simple      = let_stmt | assign | return_stmt | "break" | "continue" | resign_stmt
             | switch_stmt
             | say_stmt | inspect_stmt | use_stmt | expression ;
@@ -1488,6 +1517,8 @@ simple      = let_stmt | assign | return_stmt | "break" | "continue" | resign_st
 block       = ":" ( NEWLINE INDENT statement { statement } DEDENT | statement ) ;
 
 if_stmt     = "if" expression block [ "else" ( if_stmt | block ) ] ;
+choose_stmt = "choose" expression ":" NEWLINE INDENT choice { choice } DEDENT ;   (* 1.4, §8.21; "match" too *)
+choice      = ( expression { "," expression } | "is" expression | "if" expression | "else" ) block ;
 while_stmt  = "while" expression block ;
 for_stmt    = "for" NAME [ "," NAME ] "in" expression block ;
 repeat_stmt = "repeat" expression [ "times" ] block ;

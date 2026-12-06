@@ -1671,3 +1671,30 @@ Language 1.4.
 начале строки `функция` остаётся командой (просит имя), так что ничего написанное раньше не меняется. Замыкание,
 как любая функция; показывается `<функция без имени(x)>`, в пути до смерти — `без имени` (имя — пустое, такого не
 бывает ни у одной переменной). QUEEN_LEVEL=1.0 сохраняет прежнюю ошибку (там `функция` — служебное слово). Язык 1.4.
+
+### D-069 — `choose` / `match` / `выбери` (1.4) · `выбери` (1.4) (2026-12-06)
+
+**EN.** Fourth step of the real-language core (D-066): a ladder of `else if` comparing one thing becomes a list of
+choices. The author's sketch was "choose from …: if this, use that"; his dispatch table of functions already works
+with D-068 (`actions[command]()`), so the statement took his `if` arms instead. A choice is values (`"bow",
+"crossbow":`, compared with `==`, worked out lazily), `is Class:` (the `is` QUEEN already has), `if condition:` or
+`else:` (last). The first that fits runs, only it — none of C's `break`/fall-through. **Nothing fits and no `else`
+is a runtime error** — the author's call: a forgotten case is a bug, and who wants "nothing" writes the stub
+`else: nothing`; stricter than C/Python, in the spirit of `need`. The thing chosen by is shown in the error by its
+source text and value, underlined. Words: both `choose` and `match` in English (the maps allow several words for one
+keyword — the author's idea), `выбери` in Russian. The subject sits on the stack only while choices test it and is
+dropped before a block runs, so `break`/`continue`/`return` inside work as anywhere. Not added: type tests
+(`is number`) — `is` takes classes, as before; `if type(x) == "number":` covers it. QUEEN_LEVEL=1.0 doesn't know the
+words. Language 1.4.
+**RU.** Четвёртый шаг ядра-настоящего-языка (D-066): лестница из `иначе если`, сравнивающая одну вещь, становится
+списком вариантов. Набросок автора — «выбери из …: если то — используй это»; его таблица функций уже работает
+благодаря D-068 (`действия[команда]()`), поэтому команда взяла его варианты с `если`. Вариант — это значения (`"лук",
+"арбалет":`, сравниваются через `==`, вычисляются по очереди), `это Класс:` (то `это`, что уже есть в QUEEN), `если
+условие:` или `иначе:` (последний). Выполняется первый подошедший и только он — без `break` и проваливания, как в C.
+**Ничего не подошло и нет `иначе` — ошибка во время работы**, решение автора: забытый случай — это баг, а кому нужно
+«ничего», тот пишет заглушку `иначе: ничего`; строже, чем в C/Python, в духе `нужно`. То, из чего выбирали, ошибка
+показывает его исходным текстом и значением и подчёркивает. Слова: по-английски и `choose`, и `match` (карты
+позволяют несколько слов для одного служебного — идея автора), по-русски `выбери`. То, из чего выбирают, лежит на
+стеке, только пока варианты его проверяют, и убирается до запуска блока, поэтому `прерви`/`продолжи`/`верни` внутри
+работают, как везде. Не добавлено: проверка типов (`это число`) — `это` по-прежнему берёт классы; её покрывает
+`если тип(x) == "число":`. QUEEN_LEVEL=1.0 этих слов не знает. Язык 1.4.

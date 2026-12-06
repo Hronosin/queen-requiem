@@ -322,6 +322,50 @@ static void stmt(Comp *c, const Node *n)
         emit(c, OP_RESIGN); emit(c, n->n1 != NULL); emit(c, node_ref(c, n));
         break;
     case N_WHEN: rule(c, n); break;
+    case N_CHOOSE: {                                    /* choose x: the first arm that fits (1.4, D-069) */
+        expr(c, n->n1);                                 /* the subject stays on the stack while arms test it, */
+        struct { size_t *data; size_t len, cap; } ends = {0};   /* it goes before a body runs: break/return stay clean */
+        bool has_else = false;
+        for (size_t a = 0; a < n->l1.len; a++) {
+            const Node *arm = n->l1.data[a];
+            size_t to_next = 0;
+            struct { size_t *data; size_t len, cap; } hits = {0};
+            if (arm->cval == 3) has_else = true;
+            else if (arm->cval == 2) {
+                expr(c, arm->n1);
+                emit(c, OP_COND); emit(c, node_ref(c, arm->n1)); emit(c, -1);
+                to_next = here(c) - 1;
+            } else if (arm->cval == 1) {
+                emit(c, OP_DUP);
+                expr(c, arm->n1);
+                emit(c, OP_IS); emit(c, node_ref(c, arm));
+                emit(c, OP_COND); emit(c, node_ref(c, arm)); emit(c, -1);
+                to_next = here(c) - 1;
+            } else {
+                for (size_t i = 0; i < arm->l2.len; i++) {
+                    const Node *v = arm->l2.data[i];
+                    emit(c, OP_DUP);
+                    expr(c, v);
+                    emit(c, OP_BIN); emit(c, B_EQ); emit(c, node_ref(c, v));
+                    emit(c, OP_COND); emit(c, node_ref(c, v)); emit(c, -1);
+                    size_t miss = here(c) - 1;
+                    if (i + 1 == arm->l2.len) { to_next = miss; break; }
+                    if (!VEC_PUSH(hits, emit_jump(c, OP_JUMP))) vm_oom(c->vm);   /* this one fits */
+                    patch(c, miss, here(c));
+                }
+            }
+            for (size_t i = 0; i < hits.len; i++) patch(c, hits.data[i], here(c));
+            VEC_FREE(hits);
+            emit(c, OP_POP);
+            block(c, &arm->l1);
+            if (!VEC_PUSH(ends, emit_jump(c, OP_JUMP))) vm_oom(c->vm);
+            if (arm->cval != 3) patch(c, to_next, here(c));
+        }
+        if (!has_else) { emit(c, OP_CHOOSE_FAIL); emit(c, node_ref(c, n)); }   /* nothing fit: say so */
+        for (size_t i = 0; i < ends.len; i++) patch(c, ends.data[i], here(c));
+        VEC_FREE(ends);
+        break;
+    }
     case N_TACTIC: tactic(c, n); break;
     case N_CLASS: class_stmt(c, n); break;
     case N_SWITCH:

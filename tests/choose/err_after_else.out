@@ -1,0 +1,6 @@
+Error — err_after_else.qn, line 3
+  3 │     2: say "two"
+          ^
+  Nothing can come after 'else' in 'choose': it already takes everything that's left.
+  Hint: Move 'else' to the end.
+[exit 1]

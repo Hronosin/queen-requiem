@@ -1,0 +1,4 @@
+# match works too: both words are English
+match 2 * 2:
+    4: say "four"
+    else: say "?"

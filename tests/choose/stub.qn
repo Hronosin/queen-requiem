@@ -1,0 +1,7 @@
+// a stub: when nothing else fits and nothing has to happen
+for each key in ["up", "jump", "sneeze"]:
+    choose key:
+        "up": say "going up"
+        "jump": say "jumping"
+        else: nothing
+say "done"
