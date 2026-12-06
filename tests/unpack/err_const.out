@@ -1,0 +1,10 @@
+Error — err_const.qn, line 2
+  2 │ W, H = 1024, 768
+      ^
+  'W' is a constant (line 1): it can't be changed.
+  Hint: If it has to change, make it a variable: let W = ...
+
+  Autopsy — what was in memory at the moment of death:
+     W = 800 (constant)
+     H = 600 (constant)
+[exit 1]

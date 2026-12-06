@@ -1,0 +1,14 @@
+// the values are all worked out first, then the names get them left to right
+let a = 1
+let b = 2
+a, b = b, a + b
+say a, b
+let xs = [10, 20, 30]
+let i = 0
+i, xs[i] = 2, 99
+say i, xs
+// in a loop, each round
+let pairs = [[1, "one"], [2, "two"]]
+for each pair in pairs:
+    let n, word = pair
+    say n, word

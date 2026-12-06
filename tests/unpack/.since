@@ -1,0 +1,2 @@
+1.4
+# several values at once: let a, b = …, a, b = …, return a, b (D-070, since 1.4). The prototype (1.0) skips this folder.

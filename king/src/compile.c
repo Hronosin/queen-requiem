@@ -128,6 +128,36 @@ static BinOp bin_op(Str op)
     return B_ADD;
 }
 
+/* let a, b = … / const … / a, b = …: the value is a list; OP_UNPACK leaves its items with the first on top,
+ * and each target takes the top one, left to right (1.4, D-070) */
+static void unpack(Comp *c, const Node *n)
+{
+    expr(c, n->n1);
+    emit(c, OP_UNPACK); emit(c, (int32_t)n->l1.len); emit(c, node_ref(c, n->n1));
+    for (size_t i = 0; i < n->l1.len; i++) {
+        const Node *tgt = n->l1.data[i];
+        if (n->cval < 2) {
+            emit(c, n->cval ? OP_LET_CONST : OP_LET); emit(c, sym(c, tgt->s1)); emit(c, node_ref(c, tgt));
+        } else if (tgt->kind == N_NAME) {
+            int32_t s = sym(c, tgt->s1);
+            emit(c, OP_FIND); emit(c, s); emit(c, node_ref(c, tgt));
+            emit(c, OP_SWAP);                                  /* [value owner] -> [owner value] */
+            emit(c, OP_STORE_OWNER); emit(c, s);
+        } else {
+            expr(c, tgt->n1);
+            if (tgt->kind == N_DEREF) { emit(c, OP_DEREF_CHECK); emit(c, node_ref(c, tgt)); }
+            else if (tgt->kind == N_ATTR) {
+                emit(c, OP_SETATTR_CHECK); emit(c, node_ref(c, tgt)); emit(c, tgt->n1->kind == N_SELF);
+            } else {
+                expr(c, tgt->n2);
+                emit(c, OP_SETITEM_CHECK); emit(c, node_ref(c, tgt)); emit(c, 0);
+            }
+            emit(c, OP_ROT);                                   /* [value obj key] -> [obj key value] */
+            emit(c, OP_SETITEM);
+        }
+    }
+}
+
 static void assign(Comp *c, const Node *n)
 {
     const Node *tgt = n->n1;
@@ -322,6 +352,7 @@ static void stmt(Comp *c, const Node *n)
         emit(c, OP_RESIGN); emit(c, n->n1 != NULL); emit(c, node_ref(c, n));
         break;
     case N_WHEN: rule(c, n); break;
+    case N_UNPACK: unpack(c, n); break;
     case N_CHOOSE: {                                    /* choose x: the first arm that fits (1.4, D-069) */
         expr(c, n->n1);                                 /* the subject stays on the stack while arms test it, */
         struct { size_t *data; size_t len, cap; } ends = {0};   /* it goes before a body runs: break/return stay clean */

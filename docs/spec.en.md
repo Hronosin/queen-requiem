@@ -971,6 +971,27 @@ stub: `else: nothing`. A `choose` with no choices is a compile-time error (`choo
 
 `choose` and `match` are both English words for it (§4.4); in Russian `выбери`.
 
+### §8.22 Several values at once (since 1.4)
+
+```
+func position():
+    return 3, 4                      # the same as return [3, 4]
+let x, y = position()
+x, y = y, x                          # swap
+const W, H = 800, 600
+```
+
+- After `return`, `=` of several names, values separated by commas make **one list** of them.
+- `let a, b = list` (and `const`, §8.20) takes the list apart: the first name gets the first item, and so on. The
+  list MUST have exactly as many items as there are names (`unpack_count`), and it MUST be a list
+  (`unpack_not_list`, whose hint shows `return a, b`).
+- `a, b = …` gives existing targets (names, `x[i]`, `obj.field`, `*p` — as in §8.2) new values. All the values
+  are worked out first, then the targets get them from left to right: `a, b = b, a + b` works, and in
+  `i, xs[i] = 2, 99` the index is the new `i`, as in Python. Only `=`: `a, b += 1` is an error (`multi_assign_op`).
+- One name with several values (`let point = 3, 4`) is a compile-time error (`one_name_many_values`): a list is
+  `[3, 4]`. And `1,5` without a space after the comma there is read as a decimal comma — QUEEN writes `1.5`
+  (`decimal_comma`); two numbers are `1, 5`.
+
 ## §9 Names and scopes
 
 ### §9.1 Scopes
@@ -1533,10 +1554,12 @@ switch_stmt = ( "enable" | "disable" ) NAME ;
 class_stmt  = "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT member { member } DEDENT ;
 member      = [ "let" ] NAME "=" expression NEWLINE | func_stmt ;
 
-let_stmt    = ( "let" | "const" ) NAME "=" expression ;      (* const: 1.4, §8.20 *)
-assign      = target ( "=" | "+=" | "-=" | "*=" | "/=" | "|=" | "&=" | "<<=" | ">>=" ) expression ;   (* the last four: 1.4 *)
+let_stmt    = ( "let" | "const" ) NAME { "," NAME } "=" values ;   (* const, several names: 1.4, §8.20, §8.22 *)
+assign      = target ( "=" | "+=" | "-=" | "*=" | "/=" | "|=" | "&=" | "<<=" | ">>=" ) expression   (* the last four: 1.4 *)
+            | target "," target { "," target } "=" values ;              (* 1.4, §8.22 *)
+values      = expression { "," expression } ;            (* several: a list (1.4) *)
 target      = ( NAME | "self" ) { call_suffix | index_suffix | attr_suffix } ;        (* must end as a name or an index *)
-return_stmt = "return" [ expression ] ;
+return_stmt = "return" [ values ] ;
 say_stmt    = "say" [ expression { "," expression } ] ;
 inspect_stmt= "inspect" expression ;
 use_stmt    = "use" NAME

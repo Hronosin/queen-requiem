@@ -1,0 +1,6 @@
+Error — err_count.qn, line 1
+  1 │ let x, y = [1, 2, 3]
+                 ^
+  2 names, but 3 values: [1, 2, 3]
+  Hint: There must be as many names as values — or keep the whole list in one name.
+[exit 1]

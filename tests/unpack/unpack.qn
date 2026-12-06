@@ -1,0 +1,27 @@
+// several values at once: return a, b gives a list, and let a, b = … takes it apart
+func position():
+    return 3, 4
+let x, y = position()
+say x, y
+x, y = y, x
+say x, y
+let a, b, c = [1, 2, 3]
+say a + b + c
+const W, H = 800, 600
+say W * H
+let pts = [0, 0]
+let d = {k: 1}
+pts[0], d.k = "first", "second"
+say pts, d
+func min_max(xs):
+    return min(xs), max(xs)
+let lo, hi = min_max([5, 1, 9])
+say lo, hi
+let r = position()
+say r
+func fib(n):
+    let a, b = 0, 1
+    repeat n times:
+        a, b = b, a + b
+    return a
+say fib(50)

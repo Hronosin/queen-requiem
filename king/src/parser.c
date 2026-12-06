@@ -192,6 +192,50 @@ static void end_statement(Parser *p)
 
 /* ---------- statements ---------- */
 
+/* `1,5` — a decimal comma, Russian style: QUEEN writes 1.5, and two numbers are `1, 5` (1.4) */
+static void decimal_comma(Parser *p, const Node *a, const Token *comma)
+{
+    Token *b = peek(p, 0);
+    if (a->kind != N_NUM || a->is_float || b->kind != T_NUM || b->is_float) return;
+    if (comma->line != a->line || comma->col != a->col + a->length || b->line != comma->line || b->col != comma->col + 1)
+        return;
+    for (int k = 0; k < 2; k++) {                       /* "1,5" and "1.5" */
+        StrBuf t;
+        sb_init(&t);
+        sb_append(&t, a->s1.s, a->s1.n);
+        sb_append_char(&t, k ? '.' : ',');
+        sb_append(&t, b->raw.s, b->raw.n);
+        param(p, k ? "fixed" : "text", str_dup(p->ctx->arena, t.data, t.len));
+        sb_free(&t);
+    }
+    param(p, "a", a->s1);
+    param(p, "b", b->raw);
+    fail(p, "decimal_comma", peek(p, 0));
+}
+
+/* the value(s) after `=` or `return`: one expression, or several made into a list (1.4: let a, b = 1, 2) */
+static Node *values(Parser *p, bool many)
+{
+    Node *first = expression(p);
+    if (!is_op(p, ",", 0) || g_level_1_0) return first;
+    Token *comma = peek(p, 0);
+    if (!many) {                                       /* let x = 1, 2: one name for several values */
+        next(p);
+        decimal_comma(p, first, comma);
+        fail(p, "one_name_many_values", comma);
+    }
+    Node *n = node(p, N_LIST, comma);
+    n->line = first->line;
+    n->col = first->col;
+    list_push(p, &n->l1, first);
+    while (is_op(p, ",", 0)) {
+        Token *c = next(p);
+        decimal_comma(p, n->l1.data[n->l1.len - 1], c);
+        list_push(p, &n->l1, expression(p));
+    }
+    return n;
+}
+
 static Node *if_statement(Parser *p);
 static Node *func_statement(Parser *p);
 static Node *class_statement(Parser *p);
@@ -255,17 +299,37 @@ static Node *statement(Parser *p)
             bool fixed = str_eq(v, "const");
             next(p);
             Token *name = expect_name(p, fixed ? "const_needs_name" : "let_needs_name", "kw", tok->raw);
+            NodeList names = {0};
+            if (is_op(p, ",", 0) && !g_level_1_0) {    /* let x, y = …: several names at once (1.4) */
+                Node *first = node(p, N_NAME, name);
+                first->s1 = name->value;
+                list_push(p, &names, first);
+                while (is_op(p, ",", 0)) {
+                    next(p);
+                    Token *more = expect_name(p, fixed ? "const_needs_name" : "let_needs_name", "kw", tok->raw);
+                    Node *m = node(p, N_NAME, more);
+                    m->s1 = more->value;
+                    list_push(p, &names, m);
+                }
+            }
             if (!is_op(p, "=", 0)) { param(p, "name", name->value); fail(p, fixed ? "const_needs_eq" : "let_needs_eq", peek(p, 0)); }
             next(p);
-            n = node(p, N_LET, tok);
-            n->s1 = name->value;
-            n->flag = fixed;
-            n->n1 = expression(p);
+            if (names.len) {
+                n = node(p, N_UNPACK, tok);
+                n->cval = fixed ? 1 : 0;
+                n->l1 = names;
+                n->n1 = values(p, true);
+            } else {
+                n = node(p, N_LET, tok);
+                n->s1 = name->value;
+                n->flag = fixed;
+                n->n1 = values(p, false);
+            }
         } else if (str_eq(v, "return")) {
             if (p->func_depth == 0) { param(p, "kw", tok->raw); fail(p, p->in_rule ? "flow_in_rule" : "return_outside", tok); }
             next(p);
             n = node(p, N_RETURN, tok);
-            n->n1 = at_end(p) ? NULL : expression(p);
+            n->n1 = at_end(p) ? NULL : values(p, true);   /* return x, y: a list of them (1.4) */
         } else if (str_eq(v, "break") || str_eq(v, "continue")) {
             bool brk = str_eq(v, "break");
             if (p->loop_depth == 0) {
@@ -891,8 +955,37 @@ static Node *simple_statement(Parser *p)
             Node *n = node(p, N_ASSIGN, tok);
             n->n1 = target;
             n->s1 = op->value;
-            n->n2 = expression(p);
+            n->n2 = values(p, false);
             return n;
+        }
+        if (is_op(p, ",", 0) && !g_level_1_0 && (target->kind == N_NAME || target->kind == N_INDEX ||
+                                                  target->kind == N_ATTR || target->kind == N_DEREF)) {
+            /* a, b = b, a: several targets at once (1.4) — only if `=` follows them; else it's an expression */
+            NodeList targets = {0};
+            list_push(p, &targets, target);
+            bool ok = true;
+            while (ok && is_op(p, ",", 0)) {
+                next(p);
+                Token *t = peek(p, 0);
+                if (!(t->kind == T_NAME || is_kw(p, "self", 0) || is_op(p, "*", 0))) { ok = false; break; }
+                Node *more = is_op(p, "*", 0) ? unary(p) : postfix(p);
+                if (more->kind != N_NAME && more->kind != N_INDEX && more->kind != N_ATTR && more->kind != N_DEREF) ok = false;
+                else list_push(p, &targets, more);
+            }
+            Token *eq = peek(p, 0);
+            if (ok && eq->kind == T_OP && str_eq(eq->value, "=")) {
+                next(p);
+                Node *n = node(p, N_UNPACK, tok);
+                n->cval = 2;
+                n->l1 = targets;
+                n->n1 = values(p, true);
+                return n;
+            }
+            if (ok && eq->kind == T_OP && eq->value.n >= 2 && eq->value.s[eq->value.n - 1] == '=' &&
+                !str_eq(eq->value, "==") && !str_eq(eq->value, "!=") && !str_eq(eq->value, "<=") && !str_eq(eq->value, ">=")) {
+                param(p, "op", eq->value);
+                fail(p, "multi_assign_op", eq);
+            }
         }
         p->pos = start;
     }

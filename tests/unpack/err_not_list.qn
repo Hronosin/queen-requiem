@@ -1,0 +1,3 @@
+func size():
+    return 5
+let w, h = size()

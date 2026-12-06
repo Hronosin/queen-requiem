@@ -269,6 +269,13 @@ choose_empty = Under '{kw}' there must be the choices, one per line, each with a
 choose_after_else = Nothing can come after '{else}' in '{kw}': it already takes everything that's left.
 choose_no_match = None of the choices fits: {expr} is {val}.
 
+# several values at once (1.4, D-070)
+decimal_comma = '{text}': QUEEN writes a fraction with a dot — {fixed}.
+one_name_many_values = One name but several values after '=': a name holds one value.
+unpack_count = {n} names, but {got} values: {val}
+unpack_not_list = {n} names need a list of {n} values, not this {type}: {val}
+multi_assign_op = Several names at once take values only with '=', not with '{op}'.
+
 [hint]
 pointer_needs_place = Like pointer to score, pointer to party[0] or pointer to hero.hp.
 pointer_attr = To reach inside what it points at: p.value.{name}.
@@ -428,6 +435,12 @@ unnamed_func_body = A function without a name is one expression. For more lines 
 choose_empty = Like this:\n       {CHOOSE} weapon:\n           "sword": damage = 10\n           {ELSE}: damage = 1
 choose_after_else = Move '{else}' to the end.
 choose_no_match = Add a choice for it, or at least a stub at the end: {ELSE}: {NOTHING}
+
+decimal_comma = If these are two numbers, put a space after the comma: {a}, {b}
+one_name_many_values = Several names: {LET} x, y = 1, 2 — or one list: {LET} x = [1, 2]
+unpack_count = There must be as many names as values — or keep the whole list in one name.
+unpack_not_list = A function gives several values with {RETURN} a, b
+multi_assign_op = Change them one at a time: x {op} 1, then y {op} 1.
 
 [note]
 degrees_cost = Turned degrees into radians while running: a couple of CPU cycles, and an old sysadmin from the 70s is furious. Radians are free — and a number written with ° (like 90°) is turned once, before the program runs.

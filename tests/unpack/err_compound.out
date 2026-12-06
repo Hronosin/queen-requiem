@@ -1,0 +1,6 @@
+Error — err_compound.qn, line 3
+  3 │ x, y += 1
+           ^^
+  Several names at once take values only with '=', not with '+='.
+  Hint: Change them one at a time: x += 1, then y += 1.
+[exit 1]

@@ -228,6 +228,9 @@ typedef enum {
     OP_BNOT,            /* node            ~x, the bits flipped (1.4) */
     OP_LET_CONST,       /* sym node        [v] -> []           const NAME = v: a frozen copy (1.4) */
     OP_DUP,             /*                 [v] -> [v v]        (1.4: choose) */
+    OP_SWAP,            /*                 [a b] -> [b a]      (1.4: a, b = …) */
+    OP_ROT,             /*                 [a b c] -> [b c a]  (1.4: x[i], y = …) */
+    OP_UNPACK,          /* n node          [list] -> [x(n-1) … x0]   several names at once (1.4) */
     OP_CHOOSE_FAIL,     /* node            [v] -> error        no arm of a choose fit (1.4) */
     OP_IN,              /* node */
     OP_BOOL,            /* node            need_bool on the top value (kept) */

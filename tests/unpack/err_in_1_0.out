@@ -1,0 +1,6 @@
+Error — err_in_1_0.qn, line 3
+  3 │     return 1, 2
+                  ^
+  The line should have ended, but there's something more: ','.
+  Hint: Maybe a comma, + or quote is missing?
+[exit 1]

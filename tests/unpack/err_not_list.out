@@ -1,0 +1,9 @@
+Error — err_not_list.qn, line 3
+  3 │ let w, h = size()
+                     ^
+  2 names need a list of 2 values, not this number: 5
+  Hint: A function gives several values with return a, b
+
+  Autopsy — what was in memory at the moment of death:
+     size = <function size()>
+[exit 1]

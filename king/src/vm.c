@@ -1489,6 +1489,26 @@ static int run(VM *vm)
             break;
         case OP_POP: vm->sp--; break;
         case OP_DUP: { Value v = PEEK(0); push(vm, v); break; }
+        case OP_SWAP: { Value t = PEEK(0); PEEK(0) = PEEK(1); PEEK(1) = t; break; }
+        case OP_ROT: { Value a = PEEK(2); PEEK(2) = PEEK(1); PEEK(1) = PEEK(0); PEEK(0) = a; break; }
+        case OP_UNPACK: {                                /* let a, b = [1, 2] (1.4, D-070) */
+            int n = ip[0];
+            const Node *at = NODE(p, ip[1]);
+            ip += 2;
+            Value v = PEEK(0);
+            if (!is_list(v) || AS_LIST(v)->len != (size_t)n) {
+                rt_begin(vm, is_list(v) ? "unpack_count" : "unpack_not_list", at);
+                rt_param_long(vm, "n", n);
+                if (is_list(v)) rt_param_long(vm, "got", (long)AS_LIST(v)->len);
+                rt_param_cstr(vm, "type", type_name(v));
+                rt_param_val(vm, "val", v, true);
+                rt_throw(vm);
+            }
+            List *l = AS_LIST(v);
+            vm->sp--;
+            for (int i = n; i-- > 0;) push(vm, l->items[i]);
+            break;
+        }
         case OP_CHOOSE_FAIL: {                           /* choose x: nothing fit, and there's no else (1.4) */
             const Node *at = NODE(p, *ip++);
             f->ip = ip;

@@ -1698,3 +1698,28 @@ words. Language 1.4.
 стеке, только пока варианты его проверяют, и убирается до запуска блока, поэтому `прерви`/`продолжи`/`верни` внутри
 работают, как везде. Не добавлено: проверка типов (`это число`) — `это` по-прежнему берёт классы; её покрывает
 `если тип(x) == "число":`. QUEEN_LEVEL=1.0 этих слов не знает. Язык 1.4.
+
+### D-070 — Several values at once (1.4) · Несколько значений сразу (1.4) (2026-12-06)
+
+**EN.** Fifth step of the real-language core (D-066); a small one the author let go without asking. `return a, b`
+gives a list (QUEEN has no tuples and needs none: the list *is* the several values), `let x, y = …` / `const W, H =
+…` take a list apart, `a, b = b, a` swaps — Python's order: every value first, then the targets left to right
+(`i, xs[i] = 2, 99` indexes with the new `i`). The count must match exactly; anything but a list is an error whose
+hint shows `return a, b`. Only `=` for several targets. **Decimal comma:** a Russian speaker writes 1,5 for one and
+a half; with commas now making lists, `let price = 1,5` would silently become `[1, 5]`. So after `=` and `return`
+two whole numbers with a comma and no spaces (`1,5`) are an error that says QUEEN writes `1.5` and two numbers are
+`1, 5`; one name with several values is an error too (a list is written `[3, 4]`). `say 1,5` and `[1,5]` are left as
+they were — there programmers' `1,2,3` is common and the meaning didn't change. The subject list is on the stack
+only between OP_UNPACK and the stores (new OP_SWAP/OP_ROT put the value under a target's owner or object/key).
+QUEEN_LEVEL=1.0 keeps the old "the line should have ended" errors. Language 1.4.
+**RU.** Пятый шаг ядра-настоящего-языка (D-066); маленький, автор разрешил делать без спроса. `верни a, b` даёт
+список (кортежей в QUEEN нет и не нужно: список *и есть* несколько значений), `запомни x, y = …` / `константа Ш, В =
+…` разбирают список, `a, b = b, a` меняет местами — порядок как в Python: сначала все значения, потом цели слева
+направо (`i, xs[i] = 2, 99` берёт номер из нового `i`). Количество должно совпасть точно; не список — ошибка, чья
+подсказка показывает `верни a, b`. Для нескольких целей — только `=`. **Десятичная запятая:** по-русски полтора —
+это 1,5; раз запятые теперь делают списки, `запомни цена = 1,5` молча стало бы `[1, 5]`. Поэтому после `=` и `верни`
+два целых числа через запятую без пробелов (`1,5`) — ошибка, которая говорит, что QUEEN пишет `1.5`, а два числа —
+это `1, 5`; одно имя с несколькими значениями — тоже ошибка (список пишется `[3, 4]`). `скажи 1,5` и `[1,5]` оставлены
+как были: там программистское `1,2,3` обычно, а смысл не поменялся. Список лежит на стеке только между OP_UNPACK и
+записями (новые OP_SWAP/OP_ROT кладут значение под владельца или объект/ключ цели). QUEEN_LEVEL=1.0 сохраняет
+прежние ошибки «строка должна была закончиться». Язык 1.4.

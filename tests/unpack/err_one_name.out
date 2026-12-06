@@ -1,0 +1,6 @@
+Error — err_one_name.qn, line 1
+  1 │ let point = 3, 4
+                   ^
+  One name but several values after '=': a name holds one value.
+  Hint: Several names: let x, y = 1, 2 — or one list: let x = [1, 2]
+[exit 1]
