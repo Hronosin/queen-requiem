@@ -1,0 +1,32 @@
+// func(x): expression — a function without a name, right where it is needed
+let heroes = [{name: "Ann", hp: 30}, {name: "Bob", hp: 10}, {name: "Cid", hp: 20}]
+say sort(heroes, func(h): h.hp)[0].name
+say sort(heroes, func(h): -h.hp)[0].name
+
+// it is a value like any other function
+let double = func(x): x * 2
+say double(21), double, type(double)
+let steps = [func(x): x + 1, func(x): x * 10]
+say steps[1](steps[0](1))
+let tools = {shout: func(t): upper(t) + "!"}
+say tools.shout("hi")
+say (func(): "right away")()
+
+// it sees the names around it, like a function inside a function
+func adder(n):
+    return func(x): x + n
+let add5 = adder(5)
+say add5(1), adder(10)(1)
+let bonus = 1
+let with_bonus = func(x): x + bonus
+bonus = 100
+say with_bonus(1)
+
+// and it can be given to your own functions
+func apply_all(xs, f):
+    let out = []
+    for each x in xs:
+        push(out, f(x))
+    return out
+say apply_all([1, 2, 3], func(x): x * x)
+say apply_all(["a", "b"], func(t): t + t)

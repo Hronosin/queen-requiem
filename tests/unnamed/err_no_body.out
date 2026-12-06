@@ -1,0 +1,6 @@
+Error — err_no_body.qn, line 1
+  1 │ let f = func(x):
+                      ^
+  After func(...): there must be an expression on the same line — what the function gives back.
+  Hint: A function without a name is one expression. For more lines give it a name: func name(...): and a block.
+[exit 1]

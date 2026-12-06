@@ -1,0 +1,6 @@
+Error — err_no_colon.qn, line 1
+  1 │ let f = func(x) x * 2
+                      ^
+  After func(...) there must be a colon and what the function gives back.
+  Hint: For example: sort(heroes, func(h): h.hp)
+[exit 1]

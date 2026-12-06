@@ -1,0 +1,5 @@
+Error — err_statement.qn, line 1
+  1 │ func(x): x * 2
+          ^
+  After 'func' there must be a function name.
+[exit 1]

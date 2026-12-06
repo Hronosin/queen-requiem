@@ -1,0 +1,2 @@
+# in the language of 1.0 a function always had a name
+say sort([2, 1], func(x): x)

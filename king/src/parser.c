@@ -1107,10 +1107,51 @@ static Node *postfix(Parser *p)
 static Node *string_node(Parser *p, Token *tok);
 static Node *dict_literal(Parser *p);
 
+/* func(x, y): expression — a function without a name, its body one expression (1.4, D-068) */
+static Node *unnamed_func(Parser *p)
+{
+    Token *tok = next(p);
+    next(p);                                            /* ( */
+    Node *n = node(p, N_FUNC, tok);
+    n->flag = true;
+    n->s1 = str_cstr("");                             /* the empty name: no variable has it */
+    if (!is_op(p, ")", 0)) {
+        for (;;) {
+            AVEC_PUSH(p->ctx->arena, n->params, expect_name(p, "param_needs_name", NULL, (Str){0})->value);
+            if (is_op(p, ",", 0)) { next(p); continue; }
+            break;
+        }
+    }
+    expect_close(p, ")");
+    if (!is_op(p, ":", 0)) { param(p, "kw", tok->raw); fail(p, "unnamed_func_colon", peek(p, 0)); }
+    next(p);
+    if (peek(p, 0)->kind == T_NEWLINE || peek(p, 0)->kind == T_EOF) {
+        param(p, "kw", tok->raw);
+        fail(p, "unnamed_func_body", peek(p, 0));
+    }
+    int sf = p->func_depth, sl = p->loop_depth, sm = p->move_depth;
+    bool sr = p->in_rule;
+    p->func_depth = 1;
+    p->loop_depth = p->move_depth = 0;
+    p->in_rule = false;
+    Node *body = expression(p);
+    p->func_depth = sf;
+    p->loop_depth = sl;
+    p->move_depth = sm;
+    p->in_rule = sr;
+    Node *ret = node(p, N_RETURN, tok);
+    ret->n1 = body;
+    NodeList l = {0};
+    list_push(p, &l, ret);
+    n->l1 = l;
+    return n;
+}
+
 static Node *primary(Parser *p)
 {
     Token *tok = peek(p, 0);
     Node *n;
+    if (!g_level_1_0 && is_kw(p, "func", 0) && is_op(p, "(", 1)) return unnamed_func(p);
     switch (tok->kind) {
     case T_NUM:
         next(p);

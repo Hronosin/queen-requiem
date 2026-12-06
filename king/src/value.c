@@ -64,7 +64,7 @@ int sym_intern(VM *vm, const char *s, size_t n)
     if (strmap_get(&vm->symtab, s, n, &found)) return (int)(intptr_t)found - 1;
     char *copy = malloc(n + 1);
     if (!copy) vm_oom(vm);
-    memcpy(copy, s, n);
+    if (n) memcpy(copy, s, n);
     copy[n] = '\0';
     if (!VEC_PUSH(vm->names, copy)) { free(copy); vm_oom(vm); }
     int id = (int)vm->names.len - 1;
@@ -72,7 +72,12 @@ int sym_intern(VM *vm, const char *s, size_t n)
     return id;
 }
 
-const char *sym_name(VM *vm, int sym) { return sym >= 0 && (size_t)sym < vm->names.len ? vm->names.data[sym] : "?"; }
+const char *sym_name(VM *vm, int sym)
+{
+    if (sym < 0 || (size_t)sym >= vm->names.len) return "?";
+    const char *s = vm->names.data[sym];
+    return *s ? s : catalog_get("ui", "unnamed_func", g_display);   /* the name of func(x): ... (1.4) */
+}
 
 /* ====================================================================== texts */
 

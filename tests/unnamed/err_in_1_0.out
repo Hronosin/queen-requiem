@@ -1,0 +1,6 @@
+Error — err_in_1_0.qn, line 2
+  2 │ say sort([2, 1], func(x): x)
+                       ^^^^
+  'func' is a keyword; it can't be used as a value or a name.
+  Hint: If it's a name, pick another, e.g. 'func_'.
+[exit 1]

@@ -647,6 +647,21 @@ reaching the end of the body gives `nothing`. `return` outside a function is a c
 
 Nested calls deeper than 400 are a runtime error (runaway recursion).
 
+**A function without a name (since 1.4, D-068).** Where a value goes, `func(params): expression` is a function
+too — no name, and its body is that one expression, given back:
+
+```
+say sort(heroes, func(h): h.hp)
+let double = func(x): x * 2
+func adder(n):
+    return func(x): x + n
+```
+
+It is a closure like any function (§9.4), is displayed as `<function unnamed(x)>`, and is called `unnamed` in a
+path to death (§11.3). The expression stays on the `func` line (`unnamed_func_body`); a function that needs more
+lines, statements or a `return` of its own is a named `func`. `func(...)` without the colon is
+`unnamed_func_colon`. At the start of a line `func` is the statement, so `func(x): x` alone there asks for a name.
+
 ### §8.11 `use`
 
 ```
@@ -1118,8 +1133,8 @@ degrees: `sin(90°)`. A number written with `°` is turned into radians once, be
 nothing. Anything turned while the program runs (`a°`, `degrees(a)`) costs a couple of CPU cycles, and the Queen
 says so, once per line, with an old sysadmin's grief (a note, §12.1; `--no-mentor` hides it).
 
-QUEEN has no functions written inside an expression, so a `key` is a function you named: `func by_hp(h): return h.hp`,
-then `sort(party, by_hp)` — or a Weathergirl function: `sort(words, length)`.
+A `key` is any function: one without a name (since 1.4, §8.10) — `sort(party, func(h): h.hp)` — one you named
+(`func by_hp(h): return h.hp`, then `sort(party, by_hp)`), or a Weathergirl function: `sort(words, length)`.
 
 ### §12.2 Modules
 
@@ -1521,6 +1536,7 @@ index_suffix= "[" expression "]" ;
 attr_suffix = "." NAME ;
 primary     = NUMBER | TEXT | "true" | "false" | "nothing" | NAME
             | "self" | "super" "." NAME                   (* only inside a method *)
+            | "func" "(" [ NAME { "," NAME } ] ")" ":" expression   (* a function without a name: 1.4, §8.10 *)
             | "(" expression ")"
             | "[" [ expression { "," expression } [ "," ] ] "]"
             | "{" [ pair { "," pair } [ "," ] ] "}"

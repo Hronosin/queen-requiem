@@ -459,6 +459,13 @@ static void expr(Comp *c, const Node *n)
     case N_NAME:
         emit(c, OP_LOAD); emit(c, sym(c, n->s1)); emit(c, node_ref(c, n));
         break;
+    case N_FUNC: {                                      /* func(x): x * 2 — a value, no name (1.4) */
+        Proto *p = function(c, n);
+        size_t idx = 0;
+        while (c->vm->protos.data[idx] != p) idx++;
+        emit(c, OP_FUNC); emit(c, (int32_t)idx);
+        break;
+    }
     case N_CONST:
         emit(c, n->cval == 1 ? OP_TRUE : n->cval == 2 ? OP_FALSE : OP_NOTHING);
         break;

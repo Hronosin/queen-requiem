@@ -1647,3 +1647,27 @@ still works there). Language 1.4.
 что константы работают и с такими библиотеками. Слово: `const` — то самое, которое уже используют файлы .redo для той
 же идеи (в .redo и прототипах C оно остаётся их словом); по-русски `константа`. Не внутри класса. QUEEN_LEVEL=1.0 этого
 слова не знает (`запомни const = 5` там по-прежнему работает). Язык 1.4.
+
+### D-068 — Functions without a name: `func(x): expression` (1.4) · Функции без имени: `функция(x): выражение` (1.4) (2026-12-06)
+
+**EN.** Third step of the real-language core (D-066). A `key` for `sort`, a small rule passed to your own function,
+a function made by a function — each needed a named `func` somewhere else. Options were `func(x): x * 2`,
+`x -> x * 2` (but `->` is the result type in .redo files) and `(x) => x * 2` (a spell to a beginner); the author
+also weighed a special short word of its own ("Namonaki", nameless) and set it aside himself — a new word to learn
+where an old one does. Chosen: the same `func`, no name, a colon, **one expression** that is given back. One
+expression and not a block, because QUEEN's blocks are lines and indentation: a block inside an expression would
+need a second way to write blocks; a function that needs lines gets a name, and the error says so. At the start
+of a line `func` stays the statement (it asks for a name), so nothing written before changes. A closure like
+every function; shown `<function unnamed(x)>` / `<функция без имени(x)>`, `unnamed` in a path to death (the name
+is the empty name, which no variable can have). QUEEN_LEVEL=1.0 keeps the old error (`func` is a keyword there).
+Language 1.4.
+**RU.** Третий шаг ядра-настоящего-языка (D-066). Ключ для `отсортируй`, маленькое правило для собственной функции,
+функция, которую делает функция, — каждому нужна была `функция` с именем где-то в другом месте. Варианты:
+`функция(x): x * 2`, `x -> x * 2` (но `->` — тип результата в файлах .redo) и `(x) => x * 2` (заклинание для
+новичка); автор ещё взвесил особое короткое слово («Namonaki», безымянная) и сам от него отказался — новое слово
+там, где справляется старое. Выбрано: то же `функция`, без имени, двоеточие и **одно выражение**, которое
+возвращается. Одно выражение, а не блок, потому что блоки QUEEN — это строки и отступы: блоку внутри выражения
+понадобился бы второй способ писать блоки; функции, которой нужны строки, дают имя, и ошибка так и говорит. В
+начале строки `функция` остаётся командой (просит имя), так что ничего написанное раньше не меняется. Замыкание,
+как любая функция; показывается `<функция без имени(x)>`, в пути до смерти — `без имени` (имя — пустое, такого не
+бывает ни у одной переменной). QUEEN_LEVEL=1.0 сохраняет прежнюю ошибку (там `функция` — служебное слово). Язык 1.4.

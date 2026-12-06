@@ -1,0 +1,8 @@
+Error — err_arity.qn, line 2
+  2 │ say double(1, 2)
+                ^
+  Function 'unnamed' expects 1 value(s) (x), got 2.
+
+  Autopsy — what was in memory at the moment of death:
+     double = <function unnamed(x)>
+[exit 1]

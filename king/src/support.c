@@ -553,7 +553,7 @@ static const char *const KEYWORD_PARAMS[][2] = {
     {"USE_FILE", "use_file"}, {"USE_LIBRARY", "use_library"}, {"NAMED", "named"}, {"POINTER", "pointer"},
     {"VERSION", "version"}, {"USE_MODULE", "use_module"}, {"RESIGN", "resign"},
     {"OR", "or"}, {"NOT", "not"}, {"DIV", "div"}, {"ROUND", "round"}, {"FLOOR", "floor"},
-    {"CONST", "const"}, {"COPY", "copy"},
+    {"CONST", "const"}, {"COPY", "copy"}, {"SORT", "sort"},
 };
 
 static const char *lookup_param(const char *name, size_t n, const Param *params, int nparams, size_t *len)

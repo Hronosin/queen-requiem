@@ -1,0 +1,2 @@
+let heroes = [{hp: 3}, {name: "Bob"}]
+say sort(heroes, func(h): h.hp)
