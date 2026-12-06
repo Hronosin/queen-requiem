@@ -1,0 +1,4 @@
+let lo = 10
+let hp: from lo to 100 = 50
+lo = 200
+hp = 60

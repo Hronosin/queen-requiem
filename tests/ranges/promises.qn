@@ -1,0 +1,33 @@
+# a promise on a variable (D-071): the value stays between the edges, both included
+let max_hp = 100
+let hp: from 0 to max_hp = 100
+hp -= 30
+say hp
+# the edges are live: they are worked out again at every check
+max_hp = 150
+hp += 50
+say hp
+# an edge can be any expression; one edge is enough
+let level = 3
+let mana: from 0 to level * 10 = 25
+let gold: from 0 = 5
+gold += 1000000
+say mana, gold
+# the edges themselves may be anything that gives a number
+func cap():
+    return level * 2
+let stamina: to cap() = 6
+level = 10
+stamina = 20
+say stamina
+# a promise stays through unpacking and loops
+let a: from 1 to 9 = 1
+let b = 0
+a, b = 9, 4
+say a, b
+for each a in [2, 3, 4]:
+    b += a
+say a, b
+# a fresh let drops the promise
+let hp = -5
+say hp

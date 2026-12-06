@@ -1,0 +1,6 @@
+let max_hp = 100
+let hp: from 0 to max_hp = 100
+
+hp -= 30
+max_hp = 50
+hp += 10

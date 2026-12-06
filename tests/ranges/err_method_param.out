@@ -1,0 +1,13 @@
+70
+Error — err_method_param.qn, line 8
+  8 │ s.buy(90)
+            ^^
+  'price' got 90, but it was promised: from 1 to self.gold (now 70).
+  The promise was made here — line 3:
+   3 │     func buy(price: from 1 to self.gold):
+  Hint: The call gave the function a value it doesn't accept: look at what was passed.
+
+  Autopsy — what was in memory at the moment of death:
+     Shop = <class Shop>
+     s = Shop{gold: 70}
+[exit 1]

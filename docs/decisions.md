@@ -1723,3 +1723,40 @@ QUEEN_LEVEL=1.0 keeps the old "the line should have ended" errors. Language 1.4.
 как были: там программистское `1,2,3` обычно, а смысл не поменялся. Список лежит на стеке только между OP_UNPACK и
 записями (новые OP_SWAP/OP_ROT кладут значение под владельца или объект/ключ цели). QUEEN_LEVEL=1.0 сохраняет
 прежние ошибки «строка должна была закончиться». Язык 1.4.
+
+### D-071 — Ranges and promises: `from … to …` (1.4) · Диапазоны и обещания: `от … до …` (1.4) (2026-12-07)
+
+**EN.** Sixth step of the real-language core (D-066), and D-031's idea made real — with the author's design, not
+`0..100`. **Words:** `from … to …` / `от … до …` (the author: plain words, like everything else in QUEEN); both ends
+included, either may be left out. **Three uses of one shape:** a promise (`let hp: from 0 to max_hp = 100`), a count
+(`for each i from 1 to 10:`, down if the start is bigger, whole numbers, ends worked out once), a test (`if x from 0
+to 100:`, at the comparisons' level, numbers or texts). **Promises go on `let`, on parameters and on class fields**,
+and are kept by every write: `=`, `+=`…, unpacking, `for each`, pointers, another file, `self.hp -= n`, constructor
+arguments. **Live edges (the author's option "a"):** an edge is an expression compiled into a small function over the
+place the promise was made, worked out again at every check — `hp: from 0 to max_hp` follows `max_hp` with no extra
+code (his example: `max_hp = start_hp * level`). Changing an edge doesn't move the value; the next write is checked.
+**Two kinds:** an error by default, or `clamped` / `прижать` — pulled to the nearest edge. The English word is
+`clamped`, not `clamp`: `clamp(x, lo, hi)` has been a Weathergirl function since 1.1, and a keyword can't share its
+word with a function. **The error shows both sides** (the author's ask): the line that broke it with the new value
+and the edges as they are now ("from 0 to max_hp (now 50)"), plus the line where the promise was made; for a
+parameter the caret is on the caller's argument — the caller passed the bad value — while the excerpt shows the
+function's promise. Crossed edges and non-number edges are their own errors. Not added: promises on texts or lists
+(a range of numbers is what people mean), promises on `const` (it can't change anyway), on several names at once.
+QUEEN_LEVEL=1.0 keeps `from`, `to`, `clamped` as names; in C prototypes and .redo files they stay words. Language 1.4.
+**RU.** Шестой шаг ядра-настоящего-языка (D-066) и воплощённая идея D-031 — по замыслу автора, а не `0..100`.
+**Слова:** `от … до …` / `from … to …` (автор: обычные слова, как всё в QUEEN); оба конца включены, любой можно не
+писать. **Одна форма — три применения:** обещание (`запомни здоровье: от 0 до макс = 100`), счёт (`для каждого i от 1
+до 10:`, вниз, если начало больше, целые числа, концы вычисляются один раз), проверка (`если x от 0 до 100:`, на уровне
+сравнений, числа или тексты). **Обещания — у `запомни`, у параметров и у полей класса** и соблюдаются при любой
+записи: `=`, `+=`…, разбор списка, `для каждого`, указатели, другой файл, `сам.здоровье -= n`, аргументы конструктора.
+**Живые края (вариант автора «а»):** край — это выражение, скомпилированное в маленькую функцию над местом, где дано
+обещание, и вычисляемое заново при каждой проверке — `здоровье: от 0 до макс` следует за `макс` без лишнего кода
+(его пример: `макс_здоровье = старт_здоровье * уровень`). Изменение края значение не двигает; проверяется следующая
+запись. **Два вида:** по умолчанию ошибка, или `прижать` / `clamped` — к ближайшему краю. Английское слово —
+`clamped`, а не `clamp`: `clamp(x, низ, верх)` — функция Weathergirl с 1.1, а служебное слово не может делить слово с
+функцией. **Ошибка показывает обе стороны** (просьба автора): строку, которая нарушила, с новым значением и краями как
+они есть сейчас («от 0 до макс (сейчас 50)»), и строку, где дано обещание; для параметра галочка стоит на аргументе
+вызывающего — неверное значение передал он, — а выдержка показывает обещание функции. Перепутанные края и края не
+числа — отдельные ошибки. Не добавлено: обещания для текстов и списков (диапазон чисел — то, что имеют в виду),
+обещания у `константа` (её и так не изменить), у нескольких имён сразу. QUEEN_LEVEL=1.0 оставляет `from`, `to`,
+`clamped` именами; в прототипах C и файлах .redo они остаются словами. Язык 1.4.

@@ -142,7 +142,7 @@ static void unpack(Comp *c, const Node *n)
             int32_t s = sym(c, tgt->s1);
             emit(c, OP_FIND); emit(c, s); emit(c, node_ref(c, tgt));
             emit(c, OP_SWAP);                                  /* [value owner] -> [owner value] */
-            emit(c, OP_STORE_OWNER); emit(c, s);
+            emit(c, OP_STORE_OWNER); emit(c, s); emit(c, node_ref(c, tgt));
         } else {
             expr(c, tgt->n1);
             if (tgt->kind == N_DEREF) { emit(c, OP_DEREF_CHECK); emit(c, node_ref(c, tgt)); }
@@ -158,6 +158,18 @@ static void unpack(Comp *c, const Node *n)
     }
 }
 
+static Proto *function(Comp *c, const Node *n);
+
+static int32_t proto_index(Comp *c, const Proto *p)
+{
+    size_t idx = 0;
+    while (c->vm->protos.data[idx] != p) idx++;
+    return (int32_t)idx;
+}
+
+/* an edge of a promise: the parser made it a function without a name (1.4, D-071) */
+static int32_t edge(Comp *c, const Node *e) { return e ? proto_index(c, function(c, e)) : -1; }
+
 static void assign(Comp *c, const Node *n)
 {
     const Node *tgt = n->n1;
@@ -169,7 +181,7 @@ static void assign(Comp *c, const Node *n)
         if (!plain) { emit(c, OP_LOAD_OWNER); emit(c, s); }
         expr(c, n->n2);
         if (!plain) { emit(c, OP_BIN); emit(c, op); emit(c, node_ref(c, n)); }
-        emit(c, OP_STORE_OWNER); emit(c, s);
+        emit(c, OP_STORE_OWNER); emit(c, s); emit(c, node_ref(c, n));
         return;
     }
     expr(c, tgt->n1);                                          /* the object */
@@ -247,6 +259,11 @@ static void stmt(Comp *c, const Node *n)
     switch (n->kind) {
     case N_LET:                                         /* flag: const NAME = ... (1.4) */
         expr(c, n->n1);
+        if (n->n2) {                                    /* let x: from … to … = v (1.4, D-071) */
+            int32_t lo = edge(c, n->n2->n1), hi = edge(c, n->n2->n2);
+            emit(c, OP_LET_PROMISE); emit(c, sym(c, n->s1)); emit(c, node_ref(c, n)); emit(c, lo); emit(c, hi);
+            break;
+        }
         emit(c, n->flag ? OP_LET_CONST : OP_LET); emit(c, sym(c, n->s1)); emit(c, node_ref(c, n));
         break;
     case N_ASSIGN:
@@ -284,7 +301,11 @@ static void stmt(Comp *c, const Node *n)
         break;
     }
     case N_FOR: {
-        expr(c, n->n1);
+        if (n->n1->kind == N_RANGE) {                   /* for each i from 1 to 10 (1.4, D-071) */
+            expr(c, n->n1->n1);
+            expr(c, n->n1->n2);
+            emit(c, OP_RANGE_INCL); emit(c, node_ref(c, n->n1));
+        } else expr(c, n->n1);
         emit(c, OP_FOR_PREP); emit(c, node_ref(c, n->n1));
         size_t next = here(c);
         emit(c, OP_FOR_NEXT); emit(c, sym(c, n->s1)); emit(c, n->has_s2 ? sym(c, n->s2) : -1); emit(c, -1);
@@ -482,6 +503,11 @@ static void class_stmt(Comp *c, const Node *n)
         if (!info.fields[i]) vm_oom(c->vm);
         info.fields[i]->node = n->l1.data[i];
         info.fields[i]->p = c->p;
+        const Node *pr = n->l1.data[i]->n2;              /* hp: from 0 to max_hp = … (1.4) */
+        if (pr) {
+            if (pr->n1) info.fields[i]->lo = function(c, pr->n1);
+            if (pr->n2) info.fields[i]->hi = function(c, pr->n2);
+        }
     }
     if (!VEC_PUSH(c->p->classes, info)) vm_oom(c->vm);
     size_t idx = c->p->classes.len - 1;
@@ -502,6 +528,19 @@ static Proto *function(Comp *c, const Node *n)
     p->params = calloc(n->params.len ? n->params.len : 1, sizeof(int));
     if (!p->params) vm_oom(c->vm);
     for (size_t i = 0; i < n->params.len; i++) p->params[i] = sym(c, n->params.data[i]);
+    if (n->l2.len && n->kind == N_FUNC) {                /* func heal(amount: from 0 to 50) (1.4, D-071) */
+        p->pp = calloc(n->params.len, sizeof *p->pp);
+        p->pp_lo = calloc(n->params.len, sizeof *p->pp_lo);
+        p->pp_hi = calloc(n->params.len, sizeof *p->pp_hi);
+        if (!p->pp || !p->pp_lo || !p->pp_hi) vm_oom(c->vm);
+        for (size_t i = 0; i < n->params.len && i < n->l2.len; i++) {
+            const Node *pr = n->l2.data[i];
+            if (!pr) continue;
+            p->pp[i] = pr;
+            if (pr->n1) p->pp_lo[i] = function(c, pr->n1);
+            if (pr->n2) p->pp_hi[i] = function(c, pr->n2);
+        }
+    }
     p->nstmts = n->l1.len;
     Comp inner;
     memset(&inner, 0, sizeof inner);
@@ -533,6 +572,12 @@ static void expr(Comp *c, const Node *n)
         break;
     case N_NAME:
         emit(c, OP_LOAD); emit(c, sym(c, n->s1)); emit(c, node_ref(c, n));
+        break;
+    case N_BETWEEN:                                     /* x from A to B: a test (1.4, D-071) */
+        expr(c, n->n1);
+        if (n->n2->n1) expr(c, n->n2->n1);
+        if (n->n2->n2) expr(c, n->n2->n2);
+        emit(c, OP_BETWEEN); emit(c, node_ref(c, n)); emit(c, n->n2->n1 != NULL); emit(c, n->n2->n2 != NULL);
         break;
     case N_FUNC: {                                      /* func(x): x * 2 — a value, no name (1.4) */
         Proto *p = function(c, n);

@@ -1,0 +1,12 @@
+21
+Error — err_param.qn, line 5
+  5 │ say heal(1, 80)
+                  ^^
+  'amount' got 80, but it was promised: from 0 to 50.
+  The promise was made here — line 1:
+   1 │ func heal(who, amount: from 0 to 50):
+  Hint: The call gave the function a value it doesn't accept: look at what was passed.
+
+  Autopsy — what was in memory at the moment of death:
+     heal = <function heal(who, amount)>
+[exit 1]

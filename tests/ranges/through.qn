@@ -1,0 +1,13 @@
+# a promise holds whichever way the variable is written: through a pointer, or from another file
+let hp: from 0 to 100 clamped = 50
+let p = pointer to hp
+*p = 500
+say hp
+as file use "parts/stats.qn" named stats
+stats.power = 99
+say stats.power
+stats.power -= 1000
+say stats.power
+let mp: from 0 to 10 = 5
+let q = pointer to mp
+*q = 11

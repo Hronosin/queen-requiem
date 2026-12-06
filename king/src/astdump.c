@@ -11,7 +11,7 @@ static const char *const KIND_NAMES[N_KIND_COUNT] = {
     "Say", "Inspect", "Use", "Plan", "Move", "Resign", "Need", "When", "Tactic", "Switch", "Class", "Field",
     "Num", "Str", "Interp", "Name", "Const", "List", "Dict", "Bin", "Logic", "Not", "Neg", "In", "Is",
     "Index", "Attr", "Call", "Ask", "Self", "Super", "Deg", "Pointer", "Deref", "CDecl", "CParam", "Redo", "CStruct",
-    "CConst", "CValue", "CVersion", "CMark", "BNot", "Choose", "Arm", "Unpack",
+    "CConst", "CValue", "CVersion", "CMark", "BNot", "Choose", "Arm", "Unpack", "Range", "Between",
 };
 
 static void text(StrBuf *o, Str s)
@@ -160,6 +160,12 @@ static void dump_node(StrBuf *o, const Node *n)
         field(o, "targets"); list(o, &n->l1); field(o, "value"); dump_node(o, n->n1);
         break;
     }
+    case N_RANGE:                                       /* from … to … (1.4, D-071); flag: clamp */
+        if (n->n1) { field(o, "from"); dump_node(o, n->n1); }
+        if (n->n2) { field(o, "to"); dump_node(o, n->n2); }
+        if (n->flag) { field(o, "clamp"); sb_append_cstr(o, "true"); }
+        break;
+    case N_BETWEEN: field(o, "value"); dump_node(o, n->n1); field(o, "range"); dump_node(o, n->n2); break;
     case N_CHOOSE: field(o, "subject"); dump_node(o, n->n1); field(o, "arms"); list(o, &n->l1); break;
     case N_ARM: {
         static const char *const KINDS[] = {"values", "is", "if", "else"};

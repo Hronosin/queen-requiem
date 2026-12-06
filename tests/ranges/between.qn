@@ -1,0 +1,13 @@
+# x from a to b: is x between a and b, both included
+let x = 7
+say x from 0 to 10, x from 8 to 10, x to 5, x from 7
+if x from 1 to 9:
+    say "in"
+if not x from 1 to 5:
+    say "out"
+# works with fractions and text too
+say 2.5 from 2 to 3, "b" from "a" to "c", "z" from "a" to "c"
+# a range of the conditions mixes with and/or
+let age = 30
+if age from 18 to 65 and x to 10:
+    say "both"

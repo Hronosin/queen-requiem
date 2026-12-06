@@ -231,6 +231,13 @@ static Value number_in_base(VM *vm, Value v, int base, const Node *at, const cha
 
 static Value f_number(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 static Value f_text(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+static Value f_range(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+Value wg_range(VM *vm, Value a, Value b, const Node *at)
+{
+    Value args[2] = {a, b};
+    return f_range(vm, args, 2, at, maps_word_for("range", g_display));
+}
+
 int wg_max_args(const BuiltinDef *b)
 {
     if (g_level_1_0 && (b->fn == f_number || b->fn == f_text)) return 1;   /* the base came in 1.4 */

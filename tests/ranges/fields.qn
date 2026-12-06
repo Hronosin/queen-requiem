@@ -1,0 +1,16 @@
+# a promise on a class field; the edges see the other fields
+class Hero:
+    max_hp = 100
+    hp: from 0 to max_hp = 100
+    xp: from 0 clamped = 0
+    func hurt(n):
+        self.hp -= n
+let h = Hero()
+h.hurt(30)
+say h.hp, h
+h.max_hp = 200
+h.hp = 180
+h.xp -= 50
+say h
+let k = Hero(150, 120)
+say k

@@ -59,6 +59,10 @@ is = is
 [1.4] const = const
 # one of several ways (1.4, D-069): choose weapon: … — match works too
 [1.4] choose = choose | match
+# ranges and promises (1.4, D-071): let hp: from 0 to max_hp = 100 · for each i from 1 to 10 · if x from 0 to 9 · hp: from 0 to 100 clamped
+[1.4] from = from
+[1.4] to = to
+[1.4] clamped = clamped
 
 
 # --- word forms (1.3, D-061) ---

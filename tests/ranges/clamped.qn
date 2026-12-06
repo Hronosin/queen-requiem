@@ -1,0 +1,14 @@
+# clamped: instead of an error, the value is pulled to the nearest edge
+let mana: from 0 to 50 clamped = 10
+mana += 100
+say mana
+mana -= 999
+say mana
+let max_hp = 100
+let hp: from 0 to max_hp clamped = 500
+say hp
+max_hp = 40
+hp -= 1
+say hp
+# the stdlib's clamp() is still there
+say clamp(15, 0, 10)

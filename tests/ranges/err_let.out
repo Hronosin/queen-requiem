@@ -1,0 +1,6 @@
+Error — err_let.qn, line 1
+  1 │ let hp: from 0 to 100 = 150
+                              ^^^
+  'hp' became 150, but it was promised: from 0 to 100.
+  Hint: If it may go further, widen the promise; to stop at the edge instead, add clamped after it.
+[exit 1]

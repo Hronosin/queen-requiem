@@ -1,0 +1,18 @@
+100
+10
+0
+Error — through.qn, line 13
+  13 │ *q = 11
+       ^
+  'mp' became 11, but it was promised: from 0 to 10.
+  The promise was made here — line 11:
+   11 │ let mp: from 0 to 10 = 5
+  Hint: If it may go further, widen the promise; to stop at the edge instead, add clamped after it.
+
+  Autopsy — what was in memory at the moment of death:
+     hp = 100
+     p = <pointer → hp>
+     stats = <file parts/stats.qn>
+     mp = 5
+     q = <pointer → mp>
+[exit 1]

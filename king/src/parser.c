@@ -34,7 +34,9 @@ static Node *statement(Parser *p);
 static Node *expression(Parser *p);
 static Node *postfix(Parser *p);
 static Node *unary(Parser *p);
+static Node *bit_or(Parser *p);
 static NodeList block(Parser *p, bool loop);
+static Node *range_of(Parser *p, bool promise);
 
 /* ---------- helpers ---------- */
 
@@ -272,6 +274,13 @@ static Node *statement(Parser *p)
                 n->s2 = expect_name(p, "for_needs_name", "kw", tok->raw)->value;
                 n->has_s2 = true;
             }
+            if (is_kw(p, "from", 0) && !n->has_s2) {     /* for each i from 1 to 10 (1.4, D-071) */
+                Token *from = peek(p, 0);
+                n->n1 = range_of(p, false);
+                if (!n->n1->n1 || !n->n1->n2) { param(p, "kw", tok->raw); fail(p, "for_range_edges", from); }
+                n->l1 = block(p, true);
+                return n;
+            }
             if (!is_kw(p, "in", 0)) fail(p, "for_needs_in", peek(p, 0));
             next(p);
             n->n1 = expression(p);
@@ -300,7 +309,12 @@ static Node *statement(Parser *p)
             next(p);
             Token *name = expect_name(p, fixed ? "const_needs_name" : "let_needs_name", "kw", tok->raw);
             NodeList names = {0};
-            if (is_op(p, ",", 0) && !g_level_1_0) {    /* let x, y = …: several names at once (1.4) */
+            Node *promise = NULL;
+            if (!fixed && is_op(p, ":", 0) && !g_level_1_0) {   /* let hp: from 0 to 100 = … (1.4, D-071) */
+                next(p);
+                promise = range_of(p, true);
+            }
+            if (!promise && is_op(p, ",", 0) && !g_level_1_0) {    /* let x, y = …: several names at once (1.4) */
                 Node *first = node(p, N_NAME, name);
                 first->s1 = name->value;
                 list_push(p, &names, first);
@@ -324,6 +338,7 @@ static Node *statement(Parser *p)
                 n->s1 = name->value;
                 n->flag = fixed;
                 n->n1 = values(p, false);
+                n->n2 = promise;
             }
         } else if (str_eq(v, "return")) {
             if (p->func_depth == 0) { param(p, "kw", tok->raw); fail(p, p->in_rule ? "flow_in_rule" : "return_outside", tok); }
@@ -726,11 +741,21 @@ static Node *func_statement(Parser *p)
     Node *n = node(p, N_FUNC, tok);
     n->s1 = name->value;
     if (!is_op(p, ")", 0)) {
+        NodeList promises = {0};
+        bool any = false;
         for (;;) {
             AVEC_PUSH(p->ctx->arena, n->params, expect_name(p, "param_needs_name", NULL, (Str){0})->value);
+            Node *pr = NULL;
+            if (is_op(p, ":", 0) && !g_level_1_0) {     /* amount: from 0 to 50 (1.4, D-071) */
+                next(p);
+                pr = range_of(p, true);
+                any = true;
+            }
+            list_push(p, &promises, pr);
             if (is_op(p, ",", 0)) { next(p); continue; }
             break;
         }
+        if (any) n->l2 = promises;
     }
     expect_close(p, ")");
     p->func_depth++;
@@ -745,6 +770,48 @@ static Node *func_statement(Parser *p)
     p->move_depth = saved_move;
     p->in_rule = saved_rule;
     return n;
+}
+
+/* an edge of a promise: a function without a name over the promise's scope, worked out at every check */
+static Node *edge_func(Parser *p, Node *e, Token *tok)
+{
+    Node *f = node(p, N_FUNC, tok);
+    f->flag = true;
+    f->s1 = str_cstr("");
+    Node *ret = node(p, N_RETURN, tok);
+    ret->n1 = e;
+    NodeList l = {0};
+    list_push(p, &l, ret);
+    f->l1 = l;
+    return f;
+}
+
+/* from A to B, or only one of them (1.4, D-071). The edges sit above the comparisons, so `= 100` after a
+ * promise is not swallowed. promise: the edges become live functions, and `clamp` may follow. s1/s2: their text */
+static Node *range_of(Parser *p, bool promise)
+{
+    Token *tok = peek(p, 0);
+    Node *r = node(p, N_RANGE, tok);
+    if (is_kw(p, "from", 0)) {
+        Token *k = next(p);
+        size_t start = p->pos;
+        if (at_end(p) || is_op(p, ":", 0) || is_op(p, "=", 0)) { param(p, "kw", k->raw); fail(p, "range_edge_missing", peek(p, 0)); }
+        Node *e = bit_or(p);
+        r->s1 = source_text(p, start);
+        r->n1 = promise ? edge_func(p, e, k) : e;
+    }
+    if (is_kw(p, "to", 0)) {
+        Token *k = next(p);
+        size_t start = p->pos;
+        if (at_end(p) || is_op(p, ":", 0) || is_op(p, "=", 0)) { param(p, "kw", k->raw); fail(p, "range_edge_missing", peek(p, 0)); }
+        Node *e = bit_or(p);
+        r->s2 = source_text(p, start);
+        r->has_s2 = true;
+        r->n2 = promise ? edge_func(p, e, k) : e;
+    }
+    if (!r->n1 && !r->n2) fail(p, "range_needs_edges", tok);
+    if (promise && is_kw(p, "clamped", 0)) { next(p); r->flag = true; }
+    return r;
 }
 
 /* choose x: — one of several ways, the first that fits (1.4, D-069). Arms: values (a, b:), `is Class:`, `if cond:`,
@@ -826,14 +893,20 @@ static Node *class_statement(Parser *p)
             member = m->s1;
             mtok = t;
             list_push(p, &n->l2, m);
-        } else if (is_kw(p, "let", 0) || (t->kind == T_NAME && is_op(p, "=", 1))) {
+        } else if (is_kw(p, "let", 0) || (t->kind == T_NAME && (is_op(p, "=", 1) || (is_op(p, ":", 1) && !g_level_1_0)))) {
             if (is_kw(p, "let", 0)) next(p);
             mtok = expect_name(p, "field_needs_name", NULL, (Str){0});
+            Node *promise = NULL;
+            if (is_op(p, ":", 0) && !g_level_1_0) {     /* hp: from 0 to max_hp = 100 (1.4, D-071) */
+                next(p);
+                promise = range_of(p, true);
+            }
             if (!is_op(p, "=", 0)) { param(p, "name", mtok->value); fail(p, "let_needs_eq", peek(p, 0)); }
             next(p);
             Node *f = node(p, N_FIELD, mtok);
             f->s1 = mtok->value;
             f->n1 = expression(p);
+            f->n2 = promise;
             end_statement(p);
             member = mtok->value;
             list_push(p, &n->l1, f);
@@ -1058,6 +1131,13 @@ static Node *not_expr(Parser *p)
 static Node *comparison(Parser *p)
 {
     Node *left = bit_or(p);
+    if (is_kw(p, "from", 0) || is_kw(p, "to", 0)) {     /* x from 0 to 100: a test, both edges in (1.4, D-071) */
+        Token *t = peek(p, 0);
+        Node *n = node(p, N_BETWEEN, t);
+        n->n1 = left;
+        n->n2 = range_of(p, false);
+        return n;
+    }
     for (;;) {
         Token *t = peek(p, 0);
         if (t->kind == T_OP && (str_eq(t->value, "==") || str_eq(t->value, "=") || str_eq(t->value, "!=") ||

@@ -1,0 +1,5 @@
+Error — err_edge_missing.qn, line 1
+  1 │ let hp: from 0 to = 5
+                        ^
+  After 'to' there must be the edge: a number or what to work it out from.
+[exit 1]

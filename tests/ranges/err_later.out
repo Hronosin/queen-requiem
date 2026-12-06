@@ -1,0 +1,12 @@
+Error — err_later.qn, line 6
+  6 │ hp += 10
+      ^^
+  'hp' became 80, but it was promised: from 0 to max_hp (now 50).
+  The promise was made here — line 2:
+   2 │ let hp: from 0 to max_hp = 100
+  Hint: If it may go further, widen the promise; to stop at the edge instead, add clamped after it.
+
+  Autopsy — what was in memory at the moment of death:
+     max_hp = 50
+     hp = 70
+[exit 1]

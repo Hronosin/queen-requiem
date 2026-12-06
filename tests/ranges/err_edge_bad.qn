@@ -1,0 +1,2 @@
+let top = "a lot"
+let hp: from 0 to top = 5

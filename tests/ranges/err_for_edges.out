@@ -1,0 +1,6 @@
+Error — err_for_edges.qn, line 1
+  1 │ for each i from 1:
+                 ^^^^
+  'for each … from … to …' needs both edges: where to start and where to stop.
+  Hint: For example: for each i from 1 to 10:
+[exit 1]

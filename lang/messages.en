@@ -276,6 +276,17 @@ unpack_count = {n} names, but {got} values: {val}
 unpack_not_list = {n} names need a list of {n} values, not this {type}: {val}
 multi_assign_op = Several names at once take values only with '=', not with '{op}'.
 
+# ranges and promises (1.4, D-071)
+range_needs_edges = Here there must be a range: {FROM} … {TO} … — or at least one of the two.
+range_edge_missing = After '{kw}' there must be the edge: a number or what to work it out from.
+for_range_edges = '{kw} … {FROM} … {TO} …' needs both edges: where to start and where to stop.
+for_range_whole = Counting {FROM} … {TO} … goes by whole numbers, not this {type}: {val}
+promise_broken = '{name}' became {val}, but it was promised: {range}.
+param_promise_broken = '{name}' got {val}, but it was promised: {range}.
+promise_not_number = '{name}' got {val}, but it was promised a number: {range}.
+promise_crossed = The promise for '{name}' can't be kept: {range} — the lower edge is above the upper one.
+promise_edge_bad = The edge '{text}' of the promise for '{name}' is {val}, not a number.
+
 [hint]
 pointer_needs_place = Like pointer to score, pointer to party[0] or pointer to hero.hp.
 pointer_attr = To reach inside what it points at: p.value.{name}.
@@ -442,6 +453,12 @@ unpack_count = There must be as many names as values — or keep the whole list 
 unpack_not_list = A function gives several values with {RETURN} a, b
 multi_assign_op = Change them one at a time: x {op} 1, then y {op} 1.
 
+range_needs_edges = For example: {LET} hp: {FROM} 0 {TO} 100 = 100
+for_range_edges = For example: {FOR} i {FROM} 1 {TO} 10:
+promise_widen = If it may go further, widen the promise; to stop at the edge instead, add {CLAMP} after it.
+param_promise_broken = The call gave the function a value it doesn't accept: look at what was passed.
+promise_crossed = An edge that moves (like max_hp) went past the other one: look at what changed it.
+
 [note]
 degrees_cost = Turned degrees into radians while running: a couple of CPU cycles, and an old sysadmin from the 70s is furious. Radians are free — and a number written with ° (like 90°) is turned once, before the program runs.
 move_false_ignored = This line gave {F}, but the move went on: {F} by itself doesn't fail a move. To make it fail, put '{NEED}' in front of it.
@@ -492,6 +509,8 @@ repl_block =    A block (after ':') ends with an empty line.
 usage = Queen Requiem v{v} — KING v1 engine, Weathergirl stdlib\n\n  queen                       interactive mode (try commands one by one)\n  queen file.qn               run a program\n  queen run file.qn           same thing\n  queen show file.qn --to ru  show a program in another language (en / ru)\n  queen check file.qn [--ast] only parse the program (don't run it); --ast prints the tree\n  queen test [dir|file]       run the tests (--update rewrites expected output;\n                              --engine PATH runs them with another engine, e.g. prototype/queen)\n  queen version               version\n\n  --lang en|ru                language of error messages (default: the system language)\n  --quiet                     hide the Queen's advice notes\n  --no-mentor                 no hints and no advice, just the errors (also --i-dont-need-a-mentor)\n
 const_mark = (constant)
 unnamed_func = unnamed
+promise_here = The promise was made here — {where}:
+now = now
 hint_mark = Hint:
 brought_in = brought in: {chain}
 inside_library = It happened inside {file}, line {line} ({fn}) — shown here at your line, the one that called it.

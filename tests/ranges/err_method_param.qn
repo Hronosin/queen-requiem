@@ -1,0 +1,8 @@
+class Shop:
+    gold = 100
+    func buy(price: from 1 to self.gold):
+        self.gold -= price
+let s = Shop()
+s.buy(30)
+say s.gold
+s.buy(90)

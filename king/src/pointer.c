@@ -104,6 +104,11 @@ void ptr_write(VM *vm, Pointer *p, Value v, const Node *at)
         {
             Var *var = scope_get_local(p->scope, p->sym);
             if (var && var->fixed) const_error(vm, "const_assign", p->sym, var, at);
+            if (var && var->promise) {                   /* a promise is kept through a pointer too (1.4) */
+                vm_push(vm, v_obj(p->scope));
+                v = promise_keep(vm, var->promise, p->sym, v, at, false);
+                vm->sp--;
+            }
         }
         scope_set(vm, p->scope, p->sym, v);
         return;

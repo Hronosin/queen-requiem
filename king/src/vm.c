@@ -398,7 +398,8 @@ static inline bool need_bool(VM *vm, Value v, const Node *at)
 /* the name a call is shown with: callee.name for Name / Attr / Super, else "?" */
 static void call_name(const Node *call, const char **s, size_t *n)
 {
-    const Node *c = call->n1;
+    const Node *c = call->kind == N_CALL ? call->n1 : NULL;          /* an edge of a promise runs without a call */
+    if (!c) { *s = "?"; *n = 1; return; }
     if (c->kind == N_NAME || c->kind == N_ATTR || c->kind == N_SUPER) { *s = c->s1.s; *n = c->s1.n; }
     else { *s = "?"; *n = 1; }
 }
@@ -655,6 +656,158 @@ _Noreturn void frozen_change(VM *vm, Value box, const Node *at)
     rt_param_cstr(vm, "type", type_name(box));
     rt_param_val(vm, "val", box, true);
     rt_throw(vm);
+}
+
+
+/* ---------------------------------------------------------------- promises (1.4, D-071) */
+
+void vm_push(VM *vm, Value v) { push(vm, v); }
+
+Promise *promise_new(VM *vm, const Node *range, Proto *lo, Proto *hi, Scope *where)
+{
+    Promise *pr = (Promise *)vm_new_obj(vm, O_PROMISE, sizeof(Promise));
+    pr->at = range;
+    pr->lo = v_nothing();
+    pr->hi = v_nothing();
+    push(vm, v_obj(pr));                             /* alive while its edges are made */
+    if (lo) pr->lo = func_new(vm, lo, where);
+    if (hi) pr->hi = func_new(vm, hi, where);
+    vm->sp--;
+    return pr;
+}
+
+/* "from 0 to max_hp (now 150)": the promise in words, with the edges as they are now */
+static void promise_words(VM *vm, StrBuf *b, const Promise *pr, Value lo, Value hi)
+{
+    for (int k = 0; k < 2; k++) {
+        const Node *e = k ? pr->at->n2 : pr->at->n1;
+        if (!e) continue;
+        if (b->len) sb_append_char(b, ' ');
+        sb_append_cstr(b, maps_word_for(k ? "to" : "from", g_display));
+        sb_append_char(b, ' ');
+        Str text = k ? pr->at->s2 : pr->at->s1;
+        sb_append(b, text.s, text.n);
+        StrBuf d;
+        sb_init(&d);
+        fmt_value(vm, &d, k ? hi : lo, false);
+        if (d.len != text.n || memcmp(d.data, text.s, text.n)) {     /* a live edge: say what it is now */
+            sb_append_cstr(b, " (");
+            sb_append_cstr(b, ui("now"));
+            sb_append_char(b, ' ');
+            sb_append(b, d.data, d.len);
+            sb_append_char(b, ')');
+        }
+        sb_free(&d);
+    }
+}
+
+/* under the message: where the promise was made, with its line — unless that is the line already shown */
+static void promise_detail(VM *vm, const Promise *pr)
+{
+    const Node *r = pr->at;
+    if (r->line == vm->err.line && r->file == vm->err.file) return;
+    StrBuf b, w;
+    sb_init(&b);
+    sb_init(&w);
+    if (vm->err.details) sb_append_cstr(&b, vm->err.details);
+    where_tail(vm, &w, "line_word", r->line, r->file);
+    /* where_tail gives " (line 3)": the text inside the brackets is what the line names */
+    Str inner = {w.data, w.len};
+    if (inner.n >= 3 && inner.s[0] == ' ' && inner.s[1] == '(') { inner.s += 2; inner.n -= 3; }
+    Param ps[1] = {{"where", inner.s, inner.n}};
+    sb_append_cstr(&b, "\n  ");
+    fill(&b, ui("promise_here"), ps, 1);
+    const SrcFile *sf = &vm->files.data[r->file];
+    int ln = 1;
+    size_t start = 0;
+    for (size_t i = 0; i < sf->len && ln < r->line; i++) if (sf->src[i] == '\n') { ln++; start = i + 1; }
+    if (ln == r->line) {
+        size_t end = start;
+        while (end < sf->len && sf->src[end] != '\n') end++;
+        while (end > start && sf->src[end - 1] == '\r') end--;
+        char num[16];
+        snprintf(num, sizeof num, "%d", r->line);
+        sb_append_cstr(&b, "\n   ");
+        sb_append_cstr(&b, num);
+        sb_append_cstr(&b, " │ ");
+        for (size_t i = start; i < end; i++) {
+            if (sf->src[i] == '\t') sb_append_cstr(&b, "    ");
+            else sb_append_char(&b, sf->src[i]);
+        }
+    }
+    vm->err.details = arena_copy(vm, b.data, b.len);
+    sb_free(&b);
+    sb_free(&w);
+}
+
+static _Noreturn void promise_error(VM *vm, const char *key, const Promise *pr, int sym, Value v, Value lo, Value hi,
+                                    const Node *at)
+{
+    StrBuf words;
+    sb_init(&words);
+    promise_words(vm, &words, pr, lo, hi);
+    rt_begin(vm, key, at);
+    rt_param_cstr(vm, "name", sym_name(vm, sym));
+    rt_param_val(vm, "val", v, true);
+    rt_param_cstr(vm, "type", type_name(v));
+    rt_param(vm, "range", words.data, words.len);
+    sb_free(&words);
+    if (!strcmp(key, "promise_broken")) {
+        rt_hints(vm);
+        rt_hint(vm, pr->at->flag ? "promise_broken" : "promise_widen");
+    }
+    promise_detail(vm, pr);
+    rt_throw(vm);
+}
+
+/* v is about to be kept under the promise: the value to keep (pulled to the edge for `clamp`), or an error.
+ * param: a call gave it — the error then speaks of what the parameter got */
+Value promise_keep(VM *vm, Promise *pr, int sym, Value v, const Node *at, bool param)
+{
+    size_t sp = vm->sp;
+    push(vm, v_obj(pr));                             /* the edges run QUEEN code: keep everything alive */
+    push(vm, v);
+    Value edges[2] = {v_nothing(), v_nothing()};
+    for (int k = 0; k < 2; k++) {
+        Value e = k ? pr->hi : pr->lo;
+        if (!is_obj(e, O_FUNC)) continue;
+        Value now = vm_call(vm, e, NULL, 0, at);
+        push(vm, now);
+        if (!is_num(now)) {
+            rt_begin(vm, "promise_edge_bad", at);
+            rt_param_cstr(vm, "name", sym_name(vm, sym));
+            Str text = k ? pr->at->s2 : pr->at->s1;
+            rt_param(vm, "text", text.s, text.n);
+            rt_param_val(vm, "val", now, true);
+            rt_param_cstr(vm, "type", type_name(now));
+            promise_detail(vm, pr);
+            rt_throw(vm);
+        }
+        edges[k] = now;
+    }
+    Value lo = edges[0], hi = edges[1];
+    bool has_lo = pr->at->n1 != NULL, has_hi = pr->at->n2 != NULL;
+    if (!is_num(v)) promise_error(vm, "promise_not_number", pr, sym, v, lo, hi, at);
+    if (has_lo && has_hi && num_cmp(lo, hi) > 0) promise_error(vm, "promise_crossed", pr, sym, v, lo, hi, at);
+    bool below = has_lo && num_cmp(v, lo) < 0, above = has_hi && num_cmp(v, hi) > 0;
+    if (below || above) {
+        if (pr->at->flag) v = below ? lo : hi;       /* clamp: stop at the edge */
+        else promise_error(vm, param ? "param_promise_broken" : "promise_broken", pr, sym, v, lo, hi, at);
+    }
+    vm->sp = sp;
+    return v;
+}
+
+/* a name gets a new value; a promise on it is kept first */
+static void store_var(VM *vm, Scope *s, int sym, Value v, const Node *at)
+{
+    Var *var = scope_get_local(s, sym);
+    if (var && var->promise) {
+        push(vm, v_obj(s));
+        v = promise_keep(vm, var->promise, sym, v, at, false);
+        vm->sp--;
+    }
+    scope_set(vm, s, sym, v);
 }
 
 /* sequence * n (Python's repeat, with its overflow checks) */
@@ -1542,6 +1695,67 @@ static int run(VM *vm)
             ip += 2;
             const_guard(vm, f->scope, sym, at);
             scope_set(vm, f->scope, sym, POP());
+            scope_get_local(f->scope, sym)->promise = NULL;      /* let makes it anew: no promise (1.4) */
+            break;
+        }
+        case OP_LET_PROMISE: {                           /* let x: from … to … = v (1.4, D-071) */
+            int sym = ip[0];
+            const Node *at = NODE(p, ip[1]);
+            int lo = ip[2], hi = ip[3];
+            ip += 4;
+            const_guard(vm, f->scope, sym, at);
+            Promise *pr = promise_new(vm, at->n2, lo >= 0 ? vm->protos.data[lo] : NULL,
+                                      hi >= 0 ? vm->protos.data[hi] : NULL, f->scope);
+            push(vm, v_obj(pr));
+            Value v = promise_keep(vm, pr, sym, PEEK(1), at->n1, false);
+            scope_set(vm, f->scope, sym, v);
+            Var *var = scope_get_local(f->scope, sym);
+            var->promise = pr;
+            var->fixed = NULL;
+            vm->sp -= 2;
+            break;
+        }
+        case OP_BETWEEN: {                               /* x from A to B (1.4) */
+            const Node *at = NODE(p, ip[0]);
+            bool has_lo = ip[1] != 0, has_hi = ip[2] != 0;
+            ip += 3;
+            Value hi = has_hi ? POP() : v_nothing();
+            Value lo = has_lo ? POP() : v_nothing();
+            Value x = PEEK(0);
+            bool in = true;
+            for (int k = 0; k < 2 && in; k++) {
+                if (!(k ? has_hi : has_lo)) continue;
+                Value e = k ? hi : lo;
+                int c;
+                if (is_num(x) && is_num(e)) c = num_cmp(x, e);
+                else if (is_text(x) && is_text(e)) c = text_cmp(AS_TEXT(x), AS_TEXT(e));
+                else {
+                    const char *word = maps_word_for(k ? "to" : "from", g_display);
+                    rt_begin(vm, "cant_compare", at);
+                    rt_param_cstr(vm, "a_type", type_name(x));
+                    rt_param_cstr(vm, "b_type", type_name(e));
+                    rt_param_cstr(vm, "op", word);
+                    rt_throw(vm);
+                }
+                if (k ? c > 0 : c < 0) in = false;
+            }
+            PEEK(0) = v_bool(in);
+            break;
+        }
+        case OP_RANGE_INCL: {                            /* for each i from a to b: a, a±1, …, b (1.4) */
+            const Node *at = NODE(p, *ip++);
+            for (int k = 1; k >= 0; k--) {
+                Value e = PEEK(k);
+                if (!is_int(e)) {
+                    rt_begin(vm, "for_range_whole", at);
+                    rt_param_cstr(vm, "type", type_name(e));
+                    rt_param_val(vm, "val", e, true);
+                    rt_throw(vm);
+                }
+            }
+            Value r = wg_range(vm, PEEK(1), PEEK(0), at);
+            vm->sp -= 2;
+            push(vm, r);
             break;
         }
         case OP_LET_CONST: {                             /* const NAME = v (1.4) */
@@ -1553,6 +1767,7 @@ static int run(VM *vm)
             vm->sp--;
             scope_set(vm, f->scope, sym, v);
             scope_get_local(f->scope, sym)->fixed = at;
+            scope_get_local(f->scope, sym)->promise = NULL;
             break;
         }
         case OP_FIND: {
@@ -1583,9 +1798,13 @@ static int run(VM *vm)
             break;
         }
         case OP_STORE_OWNER: {
-            Value v = POP();
-            Scope *owner = (Scope *)POP().as.o;
-            scope_set(vm, owner, *ip++, v);
+            Value v = PEEK(0);
+            Scope *owner = (Scope *)PEEK(1).as.o;
+            int sym = ip[0];
+            const Node *at = NODE(p, ip[1]);
+            ip += 2;
+            store_var(vm, owner, sym, v, at);        /* both stay on the stack while a promise is checked */
+            vm->sp -= 2;
             break;
         }
         case OP_BIN: {
@@ -1807,6 +2026,7 @@ static int run(VM *vm)
                 break;
             }
             if (is_obj(PEEK(0), O_MODULE)) {             /* enemies.count = ...: only a name the file made */
+                vm->set_at = at;
                 Var *mv = module_var(vm, (Module *)PEEK(0).as.o, at);
                 if (mv->fixed) const_error(vm, "const_assign", mv->sym, mv, at);
                 push(vm, text_new(vm, at->s1.s, at->s1.n));
@@ -1815,6 +2035,7 @@ static int run(VM *vm)
             if (is_obj(PEEK(0), O_INSTANCE)) {           /* object.field = ... */
                 Instance *o = (Instance *)PEEK(0).as.o;
                 if (o->h.frozen) frozen_change(vm, PEEK(0), at);
+                vm->set_at = at;                         /* a promise on the field speaks here (1.4) */
                 int sym = sym_intern(vm, at->s1.s, at->s1.n);
                 if (!scope_get_local(o->fields, sym)) {
                     if (find_method(o->cls, sym, NULL)) {
@@ -1865,9 +2086,11 @@ static int run(VM *vm)
             Value v = PEEK(0), key = PEEK(1), obj = PEEK(2);
             if (is_obj(obj, O_POINTER)) ptr_write(vm, (Pointer *)obj.as.o, v, vm->ptr_at);
             else if (is_obj(obj, O_INSTANCE))
-                scope_set(vm, ((Instance *)obj.as.o)->fields, sym_intern(vm, AS_TEXT(key)->s, AS_TEXT(key)->len), v);
+                store_var(vm, ((Instance *)obj.as.o)->fields, sym_intern(vm, AS_TEXT(key)->s, AS_TEXT(key)->len), v,
+                          vm->set_at);
             else if (is_obj(obj, O_MODULE))
-                scope_set(vm, ((Module *)obj.as.o)->scope, sym_intern(vm, AS_TEXT(key)->s, AS_TEXT(key)->len), v);
+                store_var(vm, ((Module *)obj.as.o)->scope, sym_intern(vm, AS_TEXT(key)->s, AS_TEXT(key)->len), v,
+                          vm->set_at);
             else if (is_dict(obj)) dict_set(vm, AS_DICT(obj), key, v);
             else {
                 List *l = AS_LIST(obj);
@@ -2008,8 +2231,13 @@ static int run(VM *vm)
             ip += 4;
             const_guard(vm, f->scope, s1, for_at);
             if (s2 >= 0) const_guard(vm, f->scope, s2, for_at);
-            if (s2 < 0) scope_set(vm, f->scope, s1, it->mode == IT_DICT ? a : b);
-            else { scope_set(vm, f->scope, s1, a); scope_set(vm, f->scope, s2, b); }
+            if (s2 < 0) store_var(vm, f->scope, s1, it->mode == IT_DICT ? a : b, for_at);   /* promises (1.4) */
+            else {
+                push(vm, b);                             /* alive while a's promise is checked */
+                store_var(vm, f->scope, s1, a, for_at);
+                store_var(vm, f->scope, s2, PEEK(0), for_at);
+                vm->sp--;
+            }
             break;
         }
         case OP_REPEAT_PREP: {
@@ -2326,6 +2554,18 @@ static void enter_function(VM *vm, Func *fn, size_t base, int argc, const Node *
     local->self_obj = self;
     local->owner = owner;
     for (int i = 0; i < argc; i++) scope_set(vm, local, p->params[i], vm->stack[base + 1 + (size_t)i]);
+    if (p->pp) {                                     /* heal(amount: from 0 to 50): the call must keep it (1.4) */
+        push(vm, v_obj(local));
+        for (int i = 0; i < argc; i++) {
+            if (!p->pp[i]) continue;
+            Promise *pr = promise_new(vm, p->pp[i], p->pp_lo[i], p->pp_hi[i], local);
+            Var *var = scope_get_local(local, p->params[i]);
+            var->promise = pr;                       /* kept for the rest of the call too */
+            const Node *arg = at->kind == N_CALL && at->l1.len == (size_t)argc ? at->l1.data[i] : at;
+            var->val = promise_keep(vm, pr, p->params[i], var->val, arg, true);   /* the caret on what was passed */
+        }
+        vm->sp--;
+    }
     push_frame(vm, (Frame){p, p->code.data, local, fn, base, label, at->line, VISIBLE, ctor, at->file, false, at});
     vm->sp = base + 1;                               /* keep the callee on the stack while it runs */
 }
@@ -2732,6 +2972,15 @@ static void instantiate(VM *vm, ClassV *cls, size_t base, int argc, const Node *
         for (size_t k = 0; k < obj->fields->n; k++) scope_set(vm, above, obj->fields->vars[k].sym, obj->fields->vars[k].val);
         scope_set(vm, obj->fields, f->sym, field_default(vm, cls, f, above));
     }
+    for (int i = 0; i < cls->nfields; i++) {         /* hp: from 0 to max_hp — once every field is there (1.4) */
+        const ClassField *f = &cls->fields[i];
+        if (!f->info->lo && !f->info->hi) continue;
+        if (!obj->fields->parent) obj->fields->parent = f->scope;    /* edges see the fields, then the class's world */
+        Promise *pr = promise_new(vm, f->info->node->n2, f->info->lo, f->info->hi, obj->fields);
+        Var *var = scope_get_local(obj->fields, f->sym);
+        var->promise = pr;
+        var->val = promise_keep(vm, pr, f->sym, var->val, f->info->node->n1, false);
+    }
     for (ClassV *c = cls; c; c = c->parent)
         for (int i = 0; i < c->nmethods; i++)
             if (is_constructor(vm, c->methods[i].sym)) {
@@ -2753,7 +3002,7 @@ static void instantiate(VM *vm, ClassV *cls, size_t base, int argc, const Node *
         sb_free(&names);
         rt_throw(vm);
     }
-    for (int i = 0; i < argc; i++) scope_set(vm, obj->fields, cls->fields[i].sym, vm->stack[base + 1 + (size_t)i]);
+    for (int i = 0; i < argc; i++) store_var(vm, obj->fields, cls->fields[i].sym, vm->stack[base + 1 + (size_t)i], at);
     vm->sp = base;
     push(vm, v_obj(obj));
 }

@@ -1,0 +1,16 @@
+# for each … from … to …: both ends included
+for each i from 1 to 5:
+    say i
+# backwards
+for each i from 3 to 1:
+    say i
+# edges are expressions, worked out once before the loop
+let n = 3
+for each i from n - 1 to n * 2:
+    say i
+let total = 0
+for each i from 1 to 100:
+    total += i
+say total
+for each i from 7 to 7:
+    say "once", i

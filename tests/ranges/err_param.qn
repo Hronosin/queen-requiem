@@ -1,0 +1,5 @@
+func heal(who, amount: from 0 to 50):
+    return who + amount
+
+say heal(1, 20)
+say heal(1, 80)

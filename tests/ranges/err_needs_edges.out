@@ -1,0 +1,6 @@
+Error — err_needs_edges.qn, line 1
+  1 │ let hp: = 5
+              ^
+  Here there must be a range: from … to … — or at least one of the two.
+  Hint: For example: let hp: from 0 to 100 = 100
+[exit 1]

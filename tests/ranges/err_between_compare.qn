@@ -1,0 +1,2 @@
+let x = "seven"
+say x from 0 to 10

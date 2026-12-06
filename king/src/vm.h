@@ -39,7 +39,7 @@ typedef struct {
 } Value;
 
 typedef enum { O_BIG, O_TEXT, O_LIST, O_DICT, O_SCOPE, O_FUNC, O_BUILTIN, O_ITER, O_GAME, O_TACTIC, O_WATCHER,
-              O_CLASS, O_INSTANCE, O_BOUND, O_POINTER, O_MODULE, O_CFUNC, O_CSTRUCT } ObjType;
+              O_CLASS, O_INSTANCE, O_BOUND, O_POINTER, O_MODULE, O_CFUNC, O_CSTRUCT, O_PROMISE } ObjType;
 
 struct Obj {
     Obj *next;          /* every managed object is on one list (Episode X sweeps it) */
@@ -69,7 +69,9 @@ typedef struct {
     size_t icap;        /* power of two */
 } Dict;
 
-typedef struct { int sym; Value val; const struct Node *fixed; } Var;   /* fixed: the `const` line (1.4) */
+struct Promise;
+typedef struct { int sym; Value val; const struct Node *fixed; struct Promise *promise; } Var;
+/* fixed: the `const` line (1.4, D-067); promise: `name: from … to …` (1.4, D-071) */
 typedef struct Scope {
     Obj h;
     struct Scope *parent;   /* NULL only for the Weathergirl scope */
@@ -84,6 +86,9 @@ typedef struct Scope {
 
 typedef struct Proto Proto;
 typedef struct { Obj h; Proto *p; Scope *closure; } Func;
+/* name: from A to B — a promise kept by a variable, a parameter or a field (1.4, D-071). The edges are
+ * functions over the scope where the promise lives, worked out at every check: live edges; nothing = no edge. */
+typedef struct Promise { Obj h; const struct Node *at; Value lo, hi; } Promise;   /* at: the N_RANGE */
 
 typedef struct { Obj h; int id; } Builtin;
 
@@ -221,7 +226,7 @@ typedef enum {
     OP_LET,             /* sym node        [v] -> []           current scope */
     OP_FIND,            /* sym node        [] -> [owner]       the scope that has the name */
     OP_LOAD_OWNER,      /* sym             [owner] -> [owner v] */
-    OP_STORE_OWNER,     /* sym             [owner v] -> [] */
+    OP_STORE_OWNER,     /* sym node        [owner v] -> []     (node: 1.4, for promises) */
     OP_BIN,             /* opcode node     [a b] -> [r] */
     OP_NOT,             /* node */
     OP_NEG,             /* node */
@@ -231,6 +236,9 @@ typedef enum {
     OP_SWAP,            /*                 [a b] -> [b a]      (1.4: a, b = …) */
     OP_ROT,             /*                 [a b c] -> [b c a]  (1.4: x[i], y = …) */
     OP_UNPACK,          /* n node          [list] -> [x(n-1) … x0]   several names at once (1.4) */
+    OP_LET_PROMISE,     /* sym node lo hi  [v] -> []           let x: from … to … = v (lo/hi: proto, -1 none) */
+    OP_BETWEEN,         /* node lo? hi?    [x lo hi] -> [bool] x from A to B (only the edges given are there) */
+    OP_RANGE_INCL,      /* node            [a b] -> [list]     for each i from a to b (1.4) */
     OP_CHOOSE_FAIL,     /* node            [v] -> error        no arm of a choose fit (1.4) */
     OP_IN,              /* node */
     OP_BOOL,            /* node            need_bool on the top value (kept) */
@@ -308,6 +316,7 @@ typedef struct {
 
 struct FieldInfo {
     const Node *node;       /* the Field node */
+    Proto *lo, *hi;         /* its promise's edges (1.4), NULL: none */
     Proto *p;
     size_t code;            /* the default's code, ends with OP_FIELD_END */
 };
@@ -336,6 +345,8 @@ struct Proto {
     int name_sym;           /* -1 for the main program */
     int *params;
     int nparams;
+    const Node **pp;        /* the parameters' promises (N_RANGE or NULL), NULL if none has one (1.4) */
+    Proto **pp_lo, **pp_hi; /* their edges */
     size_t nstmts;          /* commands in the body (inspect shows it) */
     struct { int32_t *data; size_t len, cap; } code;
     struct { Value *data; size_t len, cap; } consts;
@@ -404,6 +415,7 @@ typedef struct VM {
     struct { void **data; size_t len, cap; } ctemps;         /* memory one C call lends to C; freed after it */
     bool repl;              /* interactive mode: expression commands show their value */
     const Node *ptr_at;     /* where the pointer being written was written: for errors in OP_SETITEM */
+    const Node *set_at;     /* obj.field = …: where, for a promise on the field (1.4) */
     size_t stop_frames;     /* vm_call: a return that leaves this many frames ends the nested run (0: none) */
     bool started;           /* vm_begin done: builtins and the main scope exist */
 
@@ -569,7 +581,11 @@ void weathergirl_install(VM *vm, Scope *s, const char *module);
 Value frozen_copy(VM *vm, Value v);       /* const: a deep copy, frozen all the way down (1.4) */
 _Noreturn void frozen_change(VM *vm, Value box, const Node *at);   /* changing what belongs to a constant */
 void const_guard(VM *vm, Scope *s, int sym, const Node *at);
-_Noreturn void const_error(VM *vm, const char *key, int sym, const Var *var, const Node *at);        /* binding a name that is a constant here */
+_Noreturn void const_error(VM *vm, const char *key, int sym, const Var *var, const Node *at);
+void vm_push(VM *vm, Value v);
+Promise *promise_new(VM *vm, const Node *range, Proto *lo, Proto *hi, Scope *where);
+Value promise_keep(VM *vm, Promise *pr, int sym, Value v, const Node *at, bool param);   /* 1.4, D-071 */
+Value wg_range(VM *vm, Value a, Value b, const Node *at);                                /* range(a, b) */        /* binding a name that is a constant here */
 int wg_max_args(const BuiltinDef *b);     /* max_args, as the language level knows it */
 void weathergirl_seed(VM *vm);
 const char *module_canonical(const char *name, size_t n);   /* NULL if unknown */

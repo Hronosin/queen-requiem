@@ -1,0 +1,12 @@
+Error — err_crossed.qn, line 4
+  4 │ hp = 60
+      ^^
+  The promise for 'hp' can't be kept: from lo (now 200) to 100 — the lower edge is above the upper one.
+  The promise was made here — line 2:
+   2 │ let hp: from lo to 100 = 50
+  Hint: An edge that moves (like max_hp) went past the other one: look at what changed it.
+
+  Autopsy — what was in memory at the moment of death:
+     lo = 200
+     hp = 50
+[exit 1]

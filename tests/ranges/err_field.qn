@@ -1,0 +1,7 @@
+class Hero:
+    max_hp = 100
+    hp: from 0 to max_hp = 100
+    func hurt(n):
+        self.hp -= n
+let h = Hero()
+h.hurt(130)

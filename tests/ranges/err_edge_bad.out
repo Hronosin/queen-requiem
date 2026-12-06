@@ -1,0 +1,8 @@
+Error — err_edge_bad.qn, line 2
+  2 │ let hp: from 0 to top = 5
+                              ^
+  The edge 'top' of the promise for 'hp' is "a lot", not a number.
+
+  Autopsy — what was in memory at the moment of death:
+     top = "a lot"
+[exit 1]

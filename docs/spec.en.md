@@ -279,6 +279,9 @@ not reserved on their own: `each` and `каждого` are ordinary names.
 | `div` | `div` | `нацело` (since 1.4) |
 | `const` | `const` | `константа` (since 1.4) |
 | `choose` | `choose`, `match` | `выбери` (since 1.4) |
+| `from` | `from` | `от` (since 1.4) |
+| `to` | `to` | `до` (since 1.4) |
+| `clamped` | `clamped` | `прижать` (since 1.4) |
 
 The constructor name `init` (§8.17) is also mapped (`создать` in Russian) but is not a keyword.
 Weathergirl function names are listed in §12. Unlike keywords, they are **not** reserved:
@@ -344,7 +347,7 @@ From lowest to highest:
 | 1 | `or` | left |
 | 2 | `and` | left |
 | 3 | `not` (prefix) | — |
-| 4 | `=` `==` `!=` `<` `>` `<=` `>=` `in` `not in` `is` | left, see §6.6 |
+| 4 | `=` `==` `!=` `<` `>` `<=` `>=` `in` `not in` `is`, `from … to …` (1.4) | left, see §6.6 |
 | 5 | `\|` | left |
 | 6 | `~` (exclusive or) | left |
 | 7 | `&` | left |
@@ -409,7 +412,7 @@ evaluated only when needed.
 - `<`, `>`, `<=`, `>=` work only on two numbers or two texts (texts compare by character codes).
   Any other combination is a runtime error.
 - Comparisons do not chain: `1 < x < 5` compares the result of `1 < x` with `5` and fails.
-  Write `1 < x and x < 5`.
+  Write `1 < x and x < 5` — or, since 1.4, `x from 1 to 5` (both ends included, §8.23).
 
 ### §6.7 Membership
 
@@ -612,6 +615,8 @@ index and item (character) for a list (text). The loop walks over a
 **copy** taken when the loop starts, so changing the list inside the loop doesn't affect the
 rounds. Before each round the item is bound to the name in the current scope, as by `let`; the
 name keeps its last value after the loop.
+
+`for each i from 1 to 10:` counts over whole numbers (since 1.4, §8.23).
 
 ### §8.8 `repeat`
 
@@ -991,6 +996,53 @@ const W, H = 800, 600
 - One name with several values (`let point = 3, 4`) is a compile-time error (`one_name_many_values`): a list is
   `[3, 4]`. And `1,5` without a space after the comma there is read as a decimal comma — QUEEN writes `1.5`
   (`decimal_comma`); two numbers are `1, 5`.
+
+### §8.23 Ranges and promises: `from … to …` (since 1.4)
+
+```
+let max_hp = 100
+let hp: from 0 to max_hp = 100       # a promise: hp stays from 0 to max_hp
+let mana: from 0 to 50 clamped = 10  # clamped: pulled to the edge instead of an error
+func heal(amount: from 0 to 50): ...
+class Hero:
+    max_hp = 100
+    hp: from 0 to max_hp = 100
+for each i from 1 to 10: ...         # counting, both ends included
+if x from 0 to 100: ...              # is x between them
+```
+
+A **range** is `from a to b`: both ends are included. One end may be left out — `from 0` has no top, `to 10`
+no bottom. A range is used in three places:
+
+- **A promise** — after the name in `let NAME: range = value`, after a parameter of a function or method
+  (`func f(x: range)`), or after a class field (`field: range = default`). From then on, every value the name gets
+  MUST be a number between the edges: by `let`, `=`, `+=` and the others, by taking a list apart (§8.22), as the
+  name of `for each`, through a pointer (§8.18), from another file (§8.19), as an object's field (`self.hp -= n`,
+  `hero.hp = 5`, a constructor's argument). Not a number is an error (`promise_not_number`); out of range is an
+  error (`promise_broken`, for a parameter `param_promise_broken`) that shows the new value, the edges with what
+  they are now, and **the line where the promise was made**. For a parameter the error is at the call, on the
+  argument that broke it — the caller is who passed the wrong value.
+- **A count** — `for each NAME from a to b:` goes over the whole numbers from `a` to `b`, both included; if `a` is
+  above `b` it counts down (`from 3 to 1` is 3, 2, 1). Both ends are needed (`for_range_edges`) and they MUST be
+  whole numbers (`for_range_whole`); they are worked out once, before the loop. The name gets no promise.
+- **A test** — `x from a to b` inside an expression is `true` when `a <= x and x <= b` (with one edge, only that
+  side is checked). It stands where comparisons stand (§6.1, level 4) and works on two numbers or two texts, like
+  `<` (§6.6); anything else is an error (`cant_compare`).
+
+**The edges are live.** An edge of a promise is an expression (`max_hp`, `level * 10`, `self.gold`, a call), worked
+out again **every time** the promise is checked, where the promise was made: a `let`'s edges see the names around
+that line, a parameter's edges see the function's earlier parameters, a field's edges see the object's other
+fields. So `max_hp = 150` makes room for `hp` from the next write on. Changing an edge doesn't touch the value by
+itself — the check happens when the name is written. An edge that is not a number is an error
+(`promise_edge_bad`); a bottom edge above the top one is an error (`promise_crossed`).
+
+**`clamped`** after a promise (`прижать` in Russian) changes what happens out of range: the value is pulled to the
+nearest edge instead of an error (`mana += 100` gives 50). A value that is not a number is still an error.
+`clamped` belongs to promises only; the function `clamp(x, lo, hi)` (§12.1) is a different, older thing.
+
+A new `let` of the name drops its promise, as it makes a new variable. A promise needs one name: not with `const`
+(a constant can't change anyway) and not with several names. In C prototypes and .redo files (§15) `from`, `to`
+and `clamped` stay ordinary words.
 
 ## §9 Names and scopes
 
@@ -1541,9 +1593,11 @@ if_stmt     = "if" expression block [ "else" ( if_stmt | block ) ] ;
 choose_stmt = "choose" expression ":" NEWLINE INDENT choice { choice } DEDENT ;   (* 1.4, §8.21; "match" too *)
 choice      = ( expression { "," expression } | "is" expression | "if" expression | "else" ) block ;
 while_stmt  = "while" expression block ;
-for_stmt    = "for" NAME [ "," NAME ] "in" expression block ;
+for_stmt    = "for" NAME [ "," NAME ] "in" expression block
+            | "for" NAME "from" bit_or "to" bit_or block ;      (* 1.4, §8.23 *)
 repeat_stmt = "repeat" expression [ "times" ] block ;
-func_stmt   = "func" NAME "(" [ NAME { "," NAME } ] ")" block ;
+func_stmt   = "func" NAME "(" [ fparam { "," fparam } ] ")" block ;
+fparam      = NAME [ ":" promise ] ;                     (* promise: 1.4, §8.23 *)
 plan_stmt   = "plan" NAME ":" NEWLINE INDENT
                 { "move" block } "move" block [ "fail" block ]
               DEDENT ;                                (* at least one move *)
@@ -1552,9 +1606,10 @@ when_stmt   = "when" expression block ;
 tactic_stmt = "tactic" NAME ":" NEWLINE INDENT when_stmt { when_stmt } DEDENT ;
 switch_stmt = ( "enable" | "disable" ) NAME ;
 class_stmt  = "class" NAME [ "(" NAME ")" ] ":" NEWLINE INDENT member { member } DEDENT ;
-member      = [ "let" ] NAME "=" expression NEWLINE | func_stmt ;
+member      = [ "let" ] NAME [ ":" promise ] "=" expression NEWLINE | func_stmt ;
 
 let_stmt    = ( "let" | "const" ) NAME { "," NAME } "=" values ;   (* const, several names: 1.4, §8.20, §8.22 *)
+            | "let" NAME ":" promise "=" expression ;              (* 1.4, §8.23 *)
 assign      = target ( "=" | "+=" | "-=" | "*=" | "/=" | "|=" | "&=" | "<<=" | ">>=" ) expression   (* the last four: 1.4 *)
             | target "," target { "," target } "=" values ;              (* 1.4, §8.22 *)
 values      = expression { "," expression } ;            (* several: a list (1.4) *)
@@ -1575,7 +1630,9 @@ expression  = or_expr ;
 or_expr     = and_expr { "or" and_expr } ;
 and_expr    = not_expr { "and" not_expr } ;
 not_expr    = "not" not_expr | comparison ;
-comparison  = bit_or { ( "==" | "=" | "!=" | "<" | ">" | "<=" | ">=" | "in" | "not" "in" | "is" ) bit_or } ;
+comparison  = bit_or ( range | { ( "==" | "=" | "!=" | "<" | ">" | "<=" | ">=" | "in" | "not" "in" | "is" ) bit_or } ) ;
+range       = "from" bit_or [ "to" bit_or ] | "to" bit_or ;   (* 1.4, §8.23 *)
+promise     = range [ "clamped" ] ;
 bit_or      = bit_xor { "|" bit_xor } ;                  (* bits: 1.4, §6.13 *)
 bit_xor     = bit_and { "~" bit_and } ;
 bit_and     = shift { "&" shift } ;

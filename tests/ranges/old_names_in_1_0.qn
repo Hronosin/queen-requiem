@@ -1,0 +1,5 @@
+# in the language of 1.0, from, to and clamped were just names
+let from = 1
+let to = 2
+let clamped = from + to
+say from, to, clamped

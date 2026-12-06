@@ -1,0 +1,2 @@
+let top = 10
+let power: from 0 to top clamped = 5

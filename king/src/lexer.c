@@ -485,7 +485,9 @@ void lex(FrontCtx *ctx, const char *src, size_t srclen, TokenList *out)
                              && out->data[line_tok].kind == T_KW                      /* after what as … use */
                              && use_kind_of(out->data[line_tok].value)))              /* brings in, or after */
                         found = false;              /* the other one; elsewhere they stay names, as in 1.0 */
-                    if (found && nc == 1 && !strcmp(canon[0], "const") && (ctx->redo || cblock >= 0))
+                    if (found && nc == 1 && (!strcmp(canon[0], "const") || !strcmp(canon[0], "from") ||
+                                             !strcmp(canon[0], "to") || !strcmp(canon[0], "clamped")) &&
+                        (ctx->redo || cblock >= 0))
                         found = false;              /* C's const and a .redo file's own const stay words (1.4) */
                     if (found) {
                         size_t s = ws_[0], e = we_[size - 1];

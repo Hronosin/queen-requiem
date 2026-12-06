@@ -1,0 +1,13 @@
+# a promise on a parameter is checked at every call
+func heal(who, amount: from 0 to 50):
+    return who + amount
+say heal(1, 20), heal(1, 0), heal(1, 50)
+# and it stays inside the function
+func drain(mp: from 0 to 100 clamped):
+    mp -= 500
+    return mp
+say drain(70)
+# an edge may use an earlier parameter
+func pick(n, i: from 1 to n):
+    return i * 10
+say pick(5, 5)

@@ -1,0 +1,4 @@
+70 Hero{max_hp: 100, hp: 70, xp: 0}
+Hero{max_hp: 200, hp: 180, xp: 0}
+Hero{max_hp: 150, hp: 120, xp: 0}
+[exit 0]

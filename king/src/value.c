@@ -382,7 +382,7 @@ void scope_set(VM *vm, Scope *s, int sym, Value v)
         s->vars = vm_realloc_raw(vm, s->vars, s->cap * sizeof(Var), nc * sizeof(Var));
         s->cap = nc;
     }
-    s->vars[s->n++] = (Var){sym, v, NULL};
+    s->vars[s->n++] = (Var){sym, v, NULL, NULL};
     if (s->n > SCOPE_INDEX_FROM && s->n * 3 >= s->icap * 2) {
         size_t ic = s->icap ? s->icap * 2 : 32;
         while (s->n * 3 >= ic * 2) ic *= 2;
@@ -435,9 +435,13 @@ static void blacken(VM *vm, Obj *o)
         if (s->parent) gray(vm, &s->parent->h);
         if (s->self_obj) gray(vm, &s->self_obj->h);
         if (s->owner) gray(vm, &s->owner->h);
-        for (size_t i = 0; i < s->n; i++) gc_mark_value(vm, s->vars[i].val);
+        for (size_t i = 0; i < s->n; i++) {
+            gc_mark_value(vm, s->vars[i].val);
+            if (s->vars[i].promise) gray(vm, &s->vars[i].promise->h);
+        }
         break;
     }
+    case O_PROMISE: gc_mark_value(vm, ((Promise *)o)->lo); gc_mark_value(vm, ((Promise *)o)->hi); break;
     case O_FUNC: gray(vm, &((Func *)o)->closure->h); break;
     case O_ITER: gc_mark_value(vm, ((Iter *)o)->src); break;
     case O_GAME: {
@@ -504,6 +508,7 @@ static size_t obj_size(Obj *o)
     case O_MODULE: return sizeof(Module);
     case O_CFUNC: return sizeof(CFunc);
     case O_CSTRUCT: return sizeof(CMaker);
+    case O_PROMISE: return sizeof(Promise);
     }
     return 0;
 }
@@ -587,6 +592,7 @@ void vm_free(VM *vm)
     for (size_t p = 0; p < vm->protos.len; p++) {
         Proto *pr = vm->protos.data[p];
         free(pr->params);
+        free(pr->pp); free(pr->pp_lo); free(pr->pp_hi);
         for (size_t k = 0; k < pr->plans.len; k++) free(pr->plans.data[k].moves);
         VEC_FREE(pr->plans);
         for (size_t k = 0; k < pr->rules.len; k++) free(pr->rules.data[k]);
