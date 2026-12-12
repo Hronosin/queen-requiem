@@ -131,7 +131,10 @@ static char **test_env(const char *level)
 {
     size_t n = 0;
     while (environ[n]) n++;
-    char **env = calloc(n + 8, sizeof *env);
+    const char *pinned[] = {"LANG=C", "LC_ALL=C", "NO_COLOR=1", "QUEEN_SEED=42", "TZ=UTC", "PYTHONIOENCODING=utf-8",
+                            "PYTHONDONTWRITEBYTECODE=1"};
+    size_t npin = sizeof pinned / sizeof *pinned;
+    char **env = calloc(n + npin + 2, sizeof *env);   /* + the level + NULL */
     size_t k = 0;
     for (size_t i = 0; i < n; i++) {
         const char *v = environ[i];
@@ -140,9 +143,7 @@ static char **test_env(const char *level)
             || !strncmp(v, "PYTHONDONTWRITEBYTECODE=", 24)) continue;
         env[k++] = (char *)v;
     }
-    const char *pinned[] = {"LANG=C", "LC_ALL=C", "NO_COLOR=1", "QUEEN_SEED=42", "TZ=UTC", "PYTHONIOENCODING=utf-8",
-                            "PYTHONDONTWRITEBYTECODE=1"};
-    for (size_t i = 0; i < sizeof pinned / sizeof *pinned; i++) env[k++] = (char *)pinned[i];
+    for (size_t i = 0; i < npin; i++) env[k++] = (char *)pinned[i];
     if (level) env[k++] = (char *)level;
     env[k] = NULL;
     return env;
