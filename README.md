@@ -143,6 +143,39 @@ let goblin = Unit("goblin", 40)   # no init? values fill the fields in order
 
 Inherit more than 3 levels deep and the Queen gives advice (a note, never an error; `--quiet` hides it).
 
+### The core as a real language (1.4)
+
+What C, Rust and Lua have, in QUEEN's words. Old programs keep working, unless they used one of the new words as a name.
+
+```
+const SIZE = 16                      # never changes — nor anything inside it
+let flags = 0xff & ~4                # bits: & | ~ << >>, numbers 0xff 0b101 0o17
+say 17 div 5, 17 % 5                 # 3 2 — whole-number division
+
+func min_max(xs):
+    return min(xs), max(xs)          # several values at once
+let lo, hi = min_max([4, 1, 9])
+lo, hi = hi, lo                      # swap
+
+let max_hp = 100
+let hp: from 0 to max_hp = 100       # a promise: an error if hp ever leaves it
+let mana: from 0 to 50 clamped = 10  # …or pulled back to the edge
+for each i from 1 to 3:              # counting, both ends included
+    say i
+if hp from 50 to 100:
+    say "fine"
+
+let command = "bow"
+choose command:                      # or: match
+    "bow", "crossbow":
+        say "from afar"
+    else:
+        say "up close"
+
+let heroes = [{name: "Rem", hp: 30}, {name: "Ram", hp: 70}]
+say sort(heroes, func(h): -h.hp)     # a function without a name
+```
+
 ### Weathergirl, the standard library (no `use` needed)
 
 A text and a list are both sequences: where it makes sense, one function takes either, and gives back a
@@ -290,7 +323,7 @@ Show the same program in another language:
 6. ~~Freeze v0.x — spec + tests become the contract~~ 🧊 v0.7 (D-025, D-027)
 7. ~~KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test~~ 👑 **v1.0** — [how](king/README.md) · ~~comments `//`, `/* */`~~ ✅
 8. ~~Redo files: C libraries with structs, in QUEEN's shape~~ ✅ · ~~`window` — graphics via raylib, mini-games~~ ✅ · ~~version trees~~ ✅ · ~~sound~~ ✅ 👑 **v1.3** · OpenGL (`as api use`)
-9. The core as a real language: ~~bits `& | ~ << >>`, `div`, `0xff`~~ ✅ · ~~constants~~ ✅ · ~~unnamed functions~~ ✅ · ~~`choose`/`match`~~ ✅ · ~~several values at once~~ ✅ · ~~ranges and promises (`let hp: from 0 to max_hp`)~~ ✅ (1.4) · goals (`find … where …`)
+9. The core as a real language: ~~bits `& | ~ << >>`, `div`, `0xff`~~ ✅ · ~~constants~~ ✅ · ~~unnamed functions~~ ✅ · ~~`choose`/`match`~~ ✅ · ~~several values at once~~ ✅ · ~~ranges and promises (`let hp: from 0 to max_hp`)~~ ✅ 👑 **v1.4** · goals (`find … where …`)
 10. ~~Several files (`as file use`), pointers, C libraries (`as library use`)~~ 👑 **v1.2** · manual memory with a watching allocator (D-017)
 11. QRDK — the Queen Requiem Development Kit (D-037), with `.qro` build orders
 12. BRAIN — JIT. Someday. The Queen is patient.

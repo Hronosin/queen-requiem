@@ -17,7 +17,7 @@
 #ifndef PATH_MAX
 #define PATH_MAX 4096
 #endif
-#define QUEEN_VERSION "1.3.0"   /* the language version (the prototype stays at 1.0.0) */
+#define QUEEN_VERSION "1.4.0"   /* the language version (the prototype stays at 1.0.0) */
 
 
 /* Under AddressSanitizer a huge malloc must fail like it does in a normal build (QUEEN reports
