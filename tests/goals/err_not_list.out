@@ -1,0 +1,10 @@
+Error — err_not_list.qn, line 1
+  1 │ say find x in 5
+                    ^
+  A list, a text or a dictionary is needed here, got a number.
+  Hint: To loop over numbers: for each i in range(1, 10):
+
+  Autopsy — what was in memory at the moment of death:
+     (memory was empty)
+  Path to death: main program → find (called on line 1)
+[exit 1]

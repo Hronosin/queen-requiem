@@ -1,0 +1,5 @@
+Error — err_range_one_name.qn, line 1
+  1 │ say find a, b from 1 to 3
+                  ^
+  Each name gets its own range: a from …, b from …
+[exit 1]

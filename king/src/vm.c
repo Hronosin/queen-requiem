@@ -762,6 +762,40 @@ static _Noreturn void promise_error(VM *vm, const char *key, const Promise *pr, 
 
 /* v is about to be kept under the promise: the value to keep (pulled to the edge for `clamp`), or an error.
  * param: a call gave it — the error then speaks of what the parameter got */
+/* find … by KEY (1.5, D-072): `found` holds [key value] pairs; a stable merge sort by key (equal keys keep the order
+ * they were found in), then only the values stay */
+static void goal_sort(VM *vm, List *found, const Node *at)
+{
+    size_t n = found->len;
+    Value *a = found->items, *t = malloc((n ? n : 1) * sizeof *t);
+    if (!t) vm_oom(vm);
+    for (size_t width = 1; width < n; width *= 2) {
+        for (size_t lo = 0; lo < n; lo += 2 * width) {
+            size_t mid = lo + width < n ? lo + width : n, hi = lo + 2 * width < n ? lo + 2 * width : n;
+            size_t i = lo, j = mid, k = lo;
+            while (i < mid && j < hi) {
+                bool ok;
+                Value ki = AS_LIST(a[i])->items[0], kj = AS_LIST(a[j])->items[0];
+                int c = vm_order(kj, ki, &ok);
+                if (!ok) {
+                    free(t);
+                    rt_begin(vm, "goal_by_mixed", at->n3);
+                    rt_param(vm, "by", at->s2.s, at->s2.n);
+                    rt_param_cstr(vm, "a", type_name(ki));
+                    rt_param_cstr(vm, "b", type_name(kj));
+                    rt_throw(vm);
+                }
+                t[k++] = c < 0 ? a[j++] : a[i++];
+            }
+            while (i < mid) t[k++] = a[i++];
+            while (j < hi) t[k++] = a[j++];
+        }
+        memcpy(a, t, n * sizeof *a);
+    }
+    free(t);
+    for (size_t i = 0; i < n; i++) a[i] = AS_LIST(a[i])->items[1];
+}
+
 Value promise_keep(VM *vm, Promise *pr, int sym, Value v, const Node *at, bool param)
 {
     size_t sp = vm->sp;
@@ -1758,6 +1792,67 @@ static int run(VM *vm)
             push(vm, r);
             break;
         }
+        case OP_GOAL_BEGIN: {                            /* find … (1.5, D-072): [limit] -> [found tried limit] */
+            const Node *at = NODE(p, *ip++);
+            Value lim = PEEK(0);
+            if (lim.tag != V_NOTHING && (!is_int(lim) || num_cmp(lim, v_int(0)) < 0)) {
+                rt_begin(vm, "goal_limit_bad", at->l2.data[0]);
+                rt_param_cstr(vm, "type", type_name(lim));
+                rt_param_val(vm, "val", lim, true);
+                rt_throw(vm);
+            }
+            if (lim.tag != V_INT) lim = v_nothing();     /* more than any list can hold: no limit */
+            if (lim.tag == V_NOTHING && at->flag && !at->n3) lim = v_int(1);   /* `find first`: one is enough */
+            PEEK(0) = lim;
+            Value found = list_new(vm, 0);
+            PEEK(0) = found;
+            push(vm, v_int(0));
+            push(vm, lim);
+            break;
+        }
+        case OP_GOAL_TRY: {
+            int32_t k = *ip++;
+            PEEK(k + 1).as.i++;
+            break;
+        }
+        case OP_GOAL_ADD: {
+            int32_t k = ip[0], keyed = ip[1], full = ip[2];
+            ip += 3;
+            if (keyed) {                                 /* by: [key value] pairs, sorted at the end */
+                Value pair = list_new(vm, 2);
+                push(vm, pair);
+                list_push(vm, AS_LIST(pair), PEEK(2));
+                list_push(vm, AS_LIST(pair), PEEK(1));
+                PEEK(2) = pair;
+                vm->sp -= 2;
+            }
+            List *found = AS_LIST(PEEK(k + 3));
+            list_push(vm, found, PEEK(0));
+            vm->sp--;
+            Value lim = PEEK(k);
+            if (!keyed && lim.tag == V_INT && (int64_t)found->len >= lim.as.i) ip = p->code.data + full;
+            break;
+        }
+        case OP_GOAL_END: {
+            const Node *at = NODE(p, ip[0]);
+            bool early = ip[1] != 0;
+            ip += 2;
+            Value lim = PEEK(0), fv = PEEK(2);
+            int64_t tried = PEEK(1).as.i;
+            List *found = AS_LIST(fv);
+            size_t fit = found->len;
+            if (at->n3) goal_sort(vm, found, at);
+            if (lim.tag == V_INT && (int64_t)found->len > lim.as.i) found->len = (size_t)lim.as.i;
+            Value r = fv;
+            if (at->flag) r = found->len ? found->items[0] : v_nothing();
+            vm->last_goal.at = at;
+            vm->last_goal.tried = tried;
+            vm->last_goal.fit = fit;
+            vm->last_goal.early = early;
+            vm->sp -= 2;
+            PEEK(0) = r;
+            break;
+        }
         case OP_LET_CONST: {                             /* const NAME = v (1.4) */
             int sym = ip[0];
             const Node *at = NODE(p, ip[1]);
@@ -2153,6 +2248,19 @@ static int run(VM *vm)
             out_write(vm, b->data, b->len);
             if (vm->out_tty) out_flush(vm);
             vm->sp -= n;
+            break;
+        }
+        case OP_INSPECT_GOAL: {                          /* inspect find …: the value, then how it was found */
+            const Node *g = NODE(p, *ip++);
+            StrBuf *b = &vm->scratch[0];
+            sb_clear(b);
+            inspect_value(vm, b, PEEK(0));
+            if (vm->last_goal.at == g)
+                goal_review(vm, b, g, vm->last_goal.tried, vm->last_goal.fit, vm->last_goal.early);
+            sb_append_char(b, '\n');
+            out_write(vm, b->data, b->len);
+            if (vm->out_tty) out_flush(vm);
+            vm->sp--;
             break;
         }
         case OP_INSPECT: {

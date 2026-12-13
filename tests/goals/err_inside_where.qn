@@ -1,0 +1,2 @@
+let hs = [{hp: 1}, {name: 2}]
+say find h in hs where h.hp > 0

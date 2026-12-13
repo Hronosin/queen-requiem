@@ -1,0 +1,6 @@
+Error — err_needs_in.qn, line 2
+  2 │ say find x xs where x > 0
+                 ^^
+  When 'find' first says what to take, then comes for each and the name: find h.name for each h in heroes.
+  Hint: Or without it, to take each one whole: find h in heroes
+[exit 1]

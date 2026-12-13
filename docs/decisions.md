@@ -1760,3 +1760,47 @@ QUEEN_LEVEL=1.0 keeps `from`, `to`, `clamped` as names; in C prototypes and .red
 числа — отдельные ошибки. Не добавлено: обещания для текстов и списков (диапазон чисел — то, что имеют в виду),
 обещания у `константа` (её и так не изменить), у нескольких имён сразу. QUEEN_LEVEL=1.0 оставляет `from`, `to`,
 `clamped` именами; в прототипах C и файлах .redo они остаются словами. Язык 1.4.
+
+### D-072 — Goals: `find … where …` (1.5) · Цели: `найди … где …` (1.5) (2026-12-13)
+
+**EN.** The third piece of QUEEN's signature (D-013: plans, watchers, goals) and the first of two steps the author
+asked for — "like C++ templates mixed with SQL", read as SQL's part now (this decision) and named, parameterised
+goals next. A goal is an expression: `find [first] [what for each] sources [where cond] [by key] [first N]`. Sources
+are `name in list/text/dictionary` (two names as in `for each`) or `name from a to b` (D-071's ranges, so a search
+over numbers needs no list); several sources give every combination, the first changing slowest — so `find a from 1
+to 20, b from 1 to 20 where a*a + b*b == 25` is a small Prolog without new ideas. Choices: **(1) a list by
+default, `first` for one** (the author's choice): `find first …` gives the first that fits or `nothing` and stops
+looking — work not done is visible in the review. **(2) Nothing found is an empty list / `nothing`, not an error**
+(the author's choice): "not found" is an answer; in a plan's move `need` turns it into a failed move. **(3) `by`
+ascending and stable, `first N` at the end** (SQL's ORDER BY and LIMIT); no `descending` word yet — `by -x` or
+`reverse(…)`. **(4) The words live only in a goal** (the author: tell `find` the function from `find` the goal by the
+bracket): `find`, `where`, `by`, `first` / `найди`, `где`, `по`, `первый` are names everywhere else, so neither
+`find(t, "a")` nor anyone's `let first = …` breaks — the lesson of `clamp` (D-071). A goal starts where `find` is
+followed by a name, `[` or `{`. **(5) Its names are its own:** the parser wraps the goal in a function without a name,
+called at once (named `find` / `найди`, so a path to death says where it died); nothing leaks, everything around can
+be read, and the autopsy shows the candidate that broke it. **(6) Reviewable** (D-013): `inspect find …` adds the
+goal's text, tries, fits, an early stop and the order. Inside, a goal is nested `for each` loops (OP_FOR_PREP/NEXT)
+around four new opcodes: GOAL_BEGIN (the list, the try counter, the limit), GOAL_TRY, GOAL_ADD (stops every loop at
+once when enough are found) and GOAL_END (sort by key, cut, one or a list). Each name gets its own range (`a, b from
+1 to 20` is an error that says so). Not now: templates — the next step. QUEEN_LEVEL=1.0 has no goals. Language 1.5.
+**RU.** Третья часть фирменного почерка QUEEN (D-013: планы, наблюдатели, цели) и первый из двух шагов, о которых
+просил автор, — «как шаблоны C++ в смеси с SQL», прочитано как SQL-часть сейчас (это решение) и именованные цели с
+параметрами следом. Цель — это выражение: `найди [первый] [что для каждого] источники [где условие] [по ключ]
+[первые N]`. Источники — `имя в список/текст/словарь` (два имени, как в `для каждого`) или `имя от a до b` (отрезки
+D-071, так что поиску по числам не нужен список); несколько источников дают все сочетания, первый меняется медленнее
+всех — так `найди a от 1 до 20, b от 1 до 20 где a*a + b*b == 25` становится маленьким Прологом без новых идей.
+Выбор: **(1) по умолчанию список, `первый` — для одного** (выбор автора): `найди первый …` даёт первое подходящее или
+`ничего` и прекращает поиск — несделанная работа видна в разборе. **(2) Ничего не нашлось — пустой список /
+`ничего`, а не ошибка** (выбор автора): «не нашлось» — это ответ; в ходе плана `нужно` превращает его в проваленный
+ход. **(3) `по` — по возрастанию и устойчиво, `первые N` — в конце** (ORDER BY и LIMIT из SQL); слова «по убыванию»
+пока нет — `по -x` или `переверни(…)`. **(4) Слова живут только в цели** (автор: отличать функцию `найди` от цели
+`найди` по скобке): `найди`, `где`, `по`, `первый` / `find`, `where`, `by`, `first` в остальных местах — имена, так
+что не ломаются ни `найди(т, "а")`, ни чьё-то `запомни первый = …` — урок `clamp` (D-071). Цель начинается там, где
+за `найди` идёт имя, `[` или `{`. **(5) Её имена — её собственные:** парсер заворачивает цель в функцию без имени и
+сразу её вызывает (под именем `найди` / `find`, чтобы путь до смерти говорил, где умерло); ничего не утекает, всё
+вокруг можно читать, а вскрытие показывает кандидата, на котором сломалось. **(6) Разбираемо** (D-013): `лупа
+найди …` добавляет текст цели, сколько перебрано, сколько подошло, раннюю остановку и порядок. Внутри цель — это
+вложенные циклы `для каждого` (OP_FOR_PREP/NEXT) вокруг четырёх новых операций: GOAL_BEGIN (список, счётчик попыток,
+предел), GOAL_TRY, GOAL_ADD (сразу выходит из всех циклов, когда набрано достаточно) и GOAL_END (упорядочить по
+ключу, обрезать, одно или список). У каждого имени свой отрезок (`a, b от 1 до 20` — ошибка, которая так и говорит).
+Не сейчас: шаблоны — следующий шаг. В QUEEN_LEVEL=1.0 целей нет. Язык 1.5.

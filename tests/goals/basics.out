@@ -1,0 +1,11 @@
+[{"name": "Rem", "hp": 30, "cls": "mage"}, {"name": "Subaru", "hp": 5, "cls": "none"}]
+[]
+["Rem", "Ram", "Emilia"]
+[1, 4, 9]
+["q", "u", "n"]
+["a", "c"]
+[["b", 2], ["c", 3]]
+[1, 2, 3]
+[1, 2]
+mine
+[exit 0]

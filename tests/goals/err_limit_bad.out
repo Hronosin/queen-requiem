@@ -1,0 +1,9 @@
+Error — err_limit_bad.qn, line 1
+  1 │ say find x in [1, 2] first -1
+                                 ^
+  How many to keep must be a whole number, 0 or more — not this number: -1
+
+  Autopsy — what was in memory at the moment of death:
+     (memory was empty)
+  Path to death: main program → find (called on line 1)
+[exit 1]

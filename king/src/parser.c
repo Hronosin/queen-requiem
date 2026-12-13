@@ -1366,11 +1366,140 @@ static Node *unnamed_func(Parser *p)
     return n;
 }
 
+/* a name that is QUEEN's word only in its place (1.5): find / where / by / first are names everywhere else, so
+ * nobody's `first` or `where` breaks; the maps give their spellings (canon: the English word) */
+static bool is_word(Parser *p, const char *canon, size_t k)
+{
+    Token *t = peek(p, k);
+    if (t->kind != T_NAME) return false;
+    const char *c = maps_alias_canon(t->value.s, t->value.n);
+    return c && !strcmp(c, canon);
+}
+
+/* find … : a goal starts with `find` and then a name, [ or { — `find(t, "a")` stays the text function */
+static bool goal_starts(Parser *p)
+{
+    if (g_level_1_0 || !is_word(p, "find", 0)) return false;
+    Token *t = peek(p, 1);
+    return t->kind == T_NAME || (t->kind == T_OP && (str_eq(t->value, "[") || str_eq(t->value, "{")));
+}
+
+static bool source_follows(Parser *p, size_t k)       /* NAME in … / NAME from … / NAME to … / NAME, NAME in … */
+{
+    return peek(p, k)->kind == T_NAME && (is_kw(p, "in", k + 1) || is_kw(p, "from", k + 1) || is_kw(p, "to", k + 1) ||
+                                          is_op(p, ",", k + 1));
+}
+
+/* find [first] [what for each] sources [where cond] [by key] [first N] (1.5, D-072). A goal is a function
+ * without a name, called at once: its names are its own, and a path to death says `find`.
+ * N_GOAL: l1 sources (N_FOR: s1/s2 names, n1 list or N_RANGE), n1 what to take, n2 where, n3 by (text in s2),
+ * l2 how many (first N), flag: `first` at the start — one thing, not a list; s1: the goal's text */
+static Node *goal(Parser *p)
+{
+    size_t start = p->pos;
+    Token *tok = next(p);
+    Node *g = node(p, N_GOAL, tok);
+    if (is_word(p, "first", 0) && !(is_kw(p, "in", 1) || is_kw(p, "from", 1) || is_kw(p, "to", 1) ||
+                                    is_kw(p, "for", 1) || is_op(p, ",", 1) || is_op(p, ".", 1))) {
+        next(p);
+        g->flag = true;
+    }
+    if (!source_follows(p, 0)) {                        /* find h.name for each h in heroes */
+        g->n1 = expression(p);
+        if (!is_kw(p, "for", 0)) { param(p, "word", tok->raw); fail(p, "goal_needs_for", peek(p, 0)); }
+        next(p);
+    }
+    size_t names = 0;
+    for (;;) {
+        Token *nt = peek(p, 0);
+        if (nt->kind != T_NAME) { param(p, "word", tok->raw); fail(p, "goal_needs_name", nt); }
+        next(p);
+        Node *src = node(p, N_FOR, nt);
+        src->s1 = nt->value;
+        names++;
+        if (is_op(p, ",", 0) && peek(p, 1)->kind == T_NAME && (is_kw(p, "from", 2) || is_kw(p, "to", 2))) {
+            param(p, "a", nt->raw);
+            param(p, "b", peek(p, 1)->raw);
+            fail(p, "goal_range_one_name", peek(p, 1));
+        }
+        if (is_op(p, ",", 0) && peek(p, 1)->kind == T_NAME && is_kw(p, "in", 2)) {   /* k, v in a dictionary */
+            next(p);
+            src->s2 = next(p)->value;
+            src->has_s2 = true;
+            names++;
+        }
+        if (is_kw(p, "in", 0)) {
+            next(p);
+            if (at_end(p)) { param(p, "name", nt->raw); fail(p, "goal_needs_in", peek(p, 0)); }
+            src->n1 = bit_or(p);
+        } else if (is_kw(p, "from", 0) || is_kw(p, "to", 0)) {
+            src->n1 = range_of(p, false);
+            if (!src->n1->n1 || !src->n1->n2) { param(p, "kw", nt->raw); fail(p, "for_range_edges", peek(p, 0)); }
+        } else {
+            param(p, "name", nt->raw);
+            fail(p, "goal_needs_in", peek(p, 0));
+        }
+        list_push(p, &g->l1, src);
+        if (is_op(p, ",", 0) && source_follows(p, 1)) { next(p); continue; }
+        break;
+    }
+    if (!g->n1) {                                       /* what is taken: the name, or all of them as a list */
+        Node *only = g->l1.data[0];
+        if (names == 1) {
+            g->n1 = node(p, N_NAME, tok);
+            g->n1->s1 = only->s1;
+        } else {
+            Node *l = node(p, N_LIST, tok);
+            l->l1.present = true;
+            for (size_t i = 0; i < g->l1.len; i++) {
+                const Node *s = g->l1.data[i];
+                for (int k = 0; k < (s->has_s2 ? 2 : 1); k++) {
+                    Node *nm = node(p, N_NAME, tok);
+                    nm->s1 = k ? s->s2 : s->s1;
+                    list_push(p, &l->l1, nm);
+                }
+            }
+            g->n1 = l;
+        }
+    }
+    if (is_word(p, "where", 0)) {
+        Token *w = next(p);
+        if (at_end(p)) { param(p, "word", w->raw); fail(p, "goal_clause_empty", peek(p, 0)); }
+        g->n2 = expression(p);
+    }
+    if (is_word(p, "by", 0)) {
+        Token *w = next(p);
+        if (at_end(p)) { param(p, "word", w->raw); fail(p, "goal_clause_empty", peek(p, 0)); }
+        size_t ks = p->pos;
+        g->n3 = expression(p);
+        g->s2 = source_text(p, ks);
+        g->has_s2 = true;
+    }
+    if (is_word(p, "first", 0)) {
+        Token *w = next(p);
+        if (g->flag) { param(p, "word", w->raw); fail(p, "goal_first_twice", w); }
+        if (at_end(p)) { param(p, "word", w->raw); fail(p, "goal_clause_empty", peek(p, 0)); }
+        list_push(p, &g->l2, bit_or(p));
+    }
+    g->s1 = source_text(p, start);
+    Node *f = node(p, N_FUNC, tok);                     /* the goal runs in a function of its own */
+    f->flag = true;
+    f->s1 = tok->value;
+    Node *ret = node(p, N_RETURN, tok);
+    ret->n1 = g;
+    list_push(p, &f->l1, ret);
+    Node *call = node(p, N_CALL, tok);
+    call->n1 = f;
+    call->l1.present = true;
+    return call;
+}
+
 static Node *primary(Parser *p)
 {
     Token *tok = peek(p, 0);
     Node *n;
     if (!g_level_1_0 && is_kw(p, "func", 0) && is_op(p, "(", 1)) return unnamed_func(p);
+    if (goal_starts(p)) return goal(p);
     switch (tok->kind) {
     case T_NUM:
         next(p);

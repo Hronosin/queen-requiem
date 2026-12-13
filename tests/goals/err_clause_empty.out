@@ -1,0 +1,5 @@
+Error — err_clause_empty.qn, line 1
+  1 │ say find x in [1, 2] where
+                                ^
+  After 'where' something must follow.
+[exit 1]

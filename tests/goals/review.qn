@@ -1,0 +1,4 @@
+# inspect a goal: the answer, then how it was found
+let heroes = [{name: "Rem", hp: 30}, {name: "Ram", hp: 70}, {name: "Subaru", hp: 5}]
+inspect find h.name for each h in heroes where h.hp < 80 by h.hp first 1
+inspect find first a for each a from 1 to 1000 where a * a > 50

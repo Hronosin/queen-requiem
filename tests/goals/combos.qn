@@ -1,0 +1,9 @@
+# several names: every combination, the first name changing slowest
+say find a from 1 to 3, b from 1 to 3 where a + b == 4
+say find [a, b, c] for each a from 1 to 20, b from 1 to 20, c from 1 to 20 where a < b and a*a + b*b == c*c
+# ranges count down too, and mix with lists
+say find [n, s] for each n from 3 to 1, s in ["x", "y"] where n != 2
+# a goal inside a goal
+say find x in [1, 2, 3, 4] where x in find y from 2 to 3
+let primes = find n from 2 to 30 where (find first d from 2 to n where d < n and n % d == 0) == nothing
+say primes

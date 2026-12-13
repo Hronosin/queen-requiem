@@ -1,0 +1,18 @@
+# first, by, first N
+let heroes = [{name: "Rem", hp: 30}, {name: "Ram", hp: 70}, {name: "Subaru", hp: 5}, {name: "Emilia", hp: 90}]
+# first at the start: one thing, or nothing
+say find first h.name for each h in heroes where h.hp > 50
+say find first h in heroes where h.hp > 1000
+# by: in order, equal keys keep the order they were found in
+say find h.name for each h in heroes by h.hp
+say find h.name for each h in heroes by -h.hp
+say find h.name for each h in heroes by h.name
+say find w for each w in ["bb", "a", "cc", "d"] by length(w)
+# first N at the end: a list of at most N
+say find h.name for each h in heroes by h.hp first 2
+say find h.name for each h in heroes first 10
+say find h in heroes first 0
+let n = 1
+say find h.name for each h in heroes first n + 1
+# the smallest: first with by
+say find first h.name for each h in heroes by h.hp

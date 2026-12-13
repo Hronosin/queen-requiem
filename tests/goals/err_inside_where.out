@@ -1,0 +1,11 @@
+Error — err_inside_where.qn, line 2
+  2 │ say find h in hs where h.hp > 0
+                               ^^
+  The dictionary has no key "hp".
+  Hint: Check first: "hp" in dict — or get(dict, "hp", fallback)
+
+  Autopsy — what was in memory at the moment of death:
+     h = {"name": 2}
+     hs = [{"hp": 1}, {"name": 2}]
+  Path to death: main program → find (called on line 2)
+[exit 1]

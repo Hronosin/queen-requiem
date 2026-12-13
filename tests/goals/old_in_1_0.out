@@ -1,0 +1,6 @@
+Error — old_in_1_0.qn, line 1
+  1 │ say find x in [1, 2]
+               ^
+  The line should have ended, but there's something more: 'x'.
+  Hint: Maybe a comma, + or quote is missing?
+[exit 1]

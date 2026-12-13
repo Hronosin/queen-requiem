@@ -119,6 +119,17 @@ enable careful        # disable careful to switch it off
 inspect careful       # how many times each rule fired
 ```
 
+### Goals (1.5)
+
+Say what you want found, not how to look for it. `inspect` shows how it was found.
+
+```
+find h in heroes where h.hp < 30                   # every one that fits — a list
+find first h in heroes where h.role == "mage"      # one, or nothing
+find h.name for each h in heroes by h.hp first 3   # what to take, in order, at most 3
+find a from 1 to 20, b from 1 to 20 where a*a + b*b == 25   # every combination
+```
+
 Loops support `break` and `continue`. Logic: `and`, `or`, `not`, `in`, `not in`.
 Values: `true`, `false`, `nothing`. Numbers: `+ - * / % **`.
 Text: `+` joins, `*` repeats (`"a" * 3` → `aaa`). Lists: `[1, 2, 3]`, `list[0]` (numbering starts at 0, `list[-1]` is the last).
@@ -323,7 +334,7 @@ Show the same program in another language:
 6. ~~Freeze v0.x — spec + tests become the contract~~ 🧊 v0.7 (D-025, D-027)
 7. ~~KING v1: the engine rewritten in C (C11) as a bytecode VM, passing every test~~ 👑 **v1.0** — [how](king/README.md) · ~~comments `//`, `/* */`~~ ✅
 8. ~~Redo files: C libraries with structs, in QUEEN's shape~~ ✅ · ~~`window` — graphics via raylib, mini-games~~ ✅ · ~~version trees~~ ✅ · ~~sound~~ ✅ 👑 **v1.3** · OpenGL (`as api use`)
-9. The core as a real language: ~~bits `& | ~ << >>`, `div`, `0xff`~~ ✅ · ~~constants~~ ✅ · ~~unnamed functions~~ ✅ · ~~`choose`/`match`~~ ✅ · ~~several values at once~~ ✅ · ~~ranges and promises (`let hp: from 0 to max_hp`)~~ ✅ 👑 **v1.4** · goals (`find … where …`)
+9. The core as a real language: ~~bits `& | ~ << >>`, `div`, `0xff`~~ ✅ · ~~constants~~ ✅ · ~~unnamed functions~~ ✅ · ~~`choose`/`match`~~ ✅ · ~~several values at once~~ ✅ · ~~ranges and promises (`let hp: from 0 to max_hp`)~~ ✅ 👑 **v1.4** · ~~goals (`find … where …`)~~ ✅ · goal templates
 10. ~~Several files (`as file use`), pointers, C libraries (`as library use`)~~ 👑 **v1.2** · manual memory with a watching allocator (D-017)
 11. QRDK — the Queen Requiem Development Kit (D-037), with `.qro` build orders
 12. BRAIN — JIT. Someday. The Queen is patient.

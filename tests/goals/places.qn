@@ -1,0 +1,23 @@
+# a goal is an expression: wherever a value goes
+class Team:
+    people = []
+    func weak(limit):
+        return find p.name for each p in self.people where p.hp < limit
+let t = Team([{name: "a", hp: 1}, {name: "b", hp: 9}])
+say t.weak(5)
+let pick = func(xs): find first x in xs where x > 2
+say pick([1, 5, 3])
+say length(find c in "abracadabra" where c == "a")
+const SMALL = find n from 1 to 5 where n < 3
+say SMALL
+plan get:
+    move: need find first x in [1, 2] where x > 5
+    move: say "fallback"
+# the old function is still there: find(text, piece)
+say find("hello", "l")
+# and the words are only words in a goal
+let where = 1
+let by = 2
+let first = 3
+say where + by + first
+say find x in [first, by] where x > where

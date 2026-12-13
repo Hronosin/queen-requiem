@@ -1,0 +1,10 @@
+Error — err_where_not_bool.qn, line 1
+  1 │ say find x in [1, 2] where x
+                                 ^
+  A 'true' or 'false' answer is needed here, but got number: 1.
+  Hint: Compare it with something, e.g.: x > 0  or  x = "yes"
+
+  Autopsy — what was in memory at the moment of death:
+     x = 1
+  Path to death: main program → find (called on line 1)
+[exit 1]

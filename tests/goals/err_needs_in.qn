@@ -1,0 +1,2 @@
+let xs = [1]
+say find x xs where x > 0

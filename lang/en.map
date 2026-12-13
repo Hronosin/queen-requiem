@@ -103,6 +103,10 @@ replace = replace
 starts = starts
 ends = ends
 find = find
+# 1.5 (D-072): words of a goal — find h in heroes where … by … first 3; names everywhere else
+[1.5] where = where
+[1.5] by = by
+[1.5] first = first
 count = count
 pad = pad
 pad_left = pad_left

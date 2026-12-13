@@ -284,6 +284,7 @@ not reserved on their own: `each` and `каждого` are ordinary names.
 | `clamped` | `clamped` | `прижать` (since 1.4) |
 
 The constructor name `init` (§8.17) is also mapped (`создать` in Russian) but is not a keyword.
+So are the words of a goal, `find`, `where`, `by`, `first` (since 1.5, §8.24): QUEEN's words only inside a goal.
 Weathergirl function names are listed in §12. Unlike keywords, they are **not** reserved:
 they are ordinary names that may be shadowed with `let` (§9.2).
 
@@ -1044,6 +1045,47 @@ A new `let` of the name drops its promise, as it makes a new variable. A promise
 (a constant can't change anyway) and not with several names. In C prototypes and .redo files (§15) `from`, `to`
 and `clamped` stay ordinary words.
 
+### §8.24 Goals: `find … where …` (since 1.5)
+
+```
+let heroes = [{name: "Rem", hp: 30}, {name: "Ram", hp: 70}, {name: "Subaru", hp: 5}]
+find h in heroes where h.hp < 50                    # every one that fits: a list
+find h.name for each h in heroes where h.hp < 50    # what to take, then "for each"
+find first h in heroes where h.hp > 60              # one: the first that fits, or nothing
+find h.name for each h in heroes by h.hp first 2    # in order, at most 2
+find a from 1 to 20, b from 1 to 20 where a*a + b*b == 25   # every combination
+```
+
+A **goal** says what is wanted, not how to look for it (D-013). It is an expression: `find`, then — in this order,
+each optional except the sources — `first`, what to take followed by `for each`, the sources, `where` and a
+condition, `by` and a key, `first` and how many.
+
+- **A source** is `NAME in X` — the items of a list, the characters of a text, the keys of a dictionary; with two
+  names (`k, v in dictionary`, `i, x in list`) as in `for each` (§8.7) — or `NAME from a to b`, whole numbers with
+  both edges, as in §8.23. Each name gets its own range: `a, b from 1 to 20` is an error (`goal_range_one_name`).
+  Several sources, separated by commas, give **every combination**, the first source changing slowest — like
+  `for each` loops one inside the other, in the order written.
+- **`where`** keeps the combinations whose condition is `true`; it MUST give `true` or `false`, as in `if`. Without
+  `where` every combination fits.
+- **What is taken** is the expression before `for each`; without it, the name — or, with several names, the list of
+  them in the order written (`[a, b]`).
+- **The result** is the list of what was taken from every combination that fits, in the order found; nothing fits —
+  an empty list, not an error. `first` at the start gives one thing instead: the first that fits, or `nothing`, and
+  the goal stops looking as soon as it has it. `by KEY` puts the result in order of the key, smallest first, equal
+  keys in the order found; keys MUST be all numbers or all texts (`goal_by_mixed`). Largest first: `by -x` for
+  numbers, or `reverse(…)`. `first N` at the end keeps at most N (a whole number, 0 or more — `goal_limit_bad`);
+  without `by` the goal stops as soon as it has N. `first` at the start and at the end together is an error
+  (`goal_first_twice`).
+- **The names of a goal are its own.** A goal runs like a function without a name, called at once: its names don't
+  touch variables of the same name around it, while every name around it can be read. In a path to death it is
+  called `find`.
+- **`inspect find …`** shows the answer as `inspect` does (§8.12), then the goal's review: its text, how many
+  combinations were tried, how many fit, whether it stopped early, what it was put in order by.
+- **Words.** `find`, `where`, `by` and `first` (Russian: `найди`, `где`, `по`, `первый` / `первые` / `первое` /
+  `первую`) are QUEEN's words only inside a goal: everywhere else they are names, so `let first = 1` works, and
+  `find(text, piece)` is still the function of §12. A goal begins where `find` is followed by a name, `[` or `{`.
+  `QUEEN_LEVEL=1.0` has no goals.
+
 ## §9 Names and scopes
 
 ### §9.1 Scopes
@@ -1651,7 +1693,11 @@ primary     = NUMBER | TEXT | "true" | "false" | "nothing" | NAME
             | "(" expression ")"
             | "[" [ expression { "," expression } [ "," ] ] "]"
             | "{" [ pair { "," pair } [ "," ] ] "}"
-            | "ask" [ unary ] ;
+            | "ask" [ unary ]
+            | goal ;                                     (* 1.5, §8.24 *)
+goal        = "find" [ "first" ] [ expression "for" ] source { "," source }
+              [ "where" expression ] [ "by" expression ] [ "first" bit_or ] ;   (* find/where/by/first: words only here *)
+source      = NAME [ "," NAME ] "in" bit_or | NAME "from" bit_or "to" bit_or ;
 pair        = ( NAME | expression ) ":" expression ;   (* a bare NAME before ":" is a text key *)
 
 (* a .redo file, §15.1 (since 1.3); its words are the format's own: library/библиотека, struct/структура,

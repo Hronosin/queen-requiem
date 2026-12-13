@@ -239,6 +239,11 @@ typedef enum {
     OP_LET_PROMISE,     /* sym node lo hi  [v] -> []           let x: from … to … = v (lo/hi: proto, -1 none) */
     OP_BETWEEN,         /* node lo? hi?    [x lo hi] -> [bool] x from A to B (only the edges given are there) */
     OP_RANGE_INCL,      /* node            [a b] -> [list]     for each i from a to b (1.4) */
+    OP_GOAL_BEGIN,      /* node            [limit] -> [found tried limit]   find … (1.5, D-072) */
+    OP_GOAL_TRY,        /* k               counts one more try (k iterators above the three) */
+    OP_GOAL_ADD,        /* k keyed full    [(key) value] -> []  into found; enough found: jump to full */
+    OP_GOAL_END,        /* node early      [found tried limit] -> [result]  sort, keep N, one or a list */
+    OP_INSPECT_GOAL,    /* node            like OP_INSPECT, then the goal's review */
     OP_CHOOSE_FAIL,     /* node            [v] -> error        no arm of a choose fit (1.4) */
     OP_IN,              /* node */
     OP_BOOL,            /* node            need_bool on the top value (kept) */
@@ -416,6 +421,7 @@ typedef struct VM {
     bool repl;              /* interactive mode: expression commands show their value */
     const Node *ptr_at;     /* where the pointer being written was written: for errors in OP_SETITEM */
     const Node *set_at;     /* obj.field = …: where, for a promise on the field (1.4) */
+    struct { const Node *at; int64_t tried; size_t fit; bool early; } last_goal;   /* for inspect find … (1.5) */
     size_t stop_frames;     /* vm_call: a return that leaves this many frames ends the nested run (0: none) */
     bool started;           /* vm_begin done: builtins and the main scope exist */
 
@@ -508,6 +514,7 @@ bool is_key(Value v);
 uint32_t key_hash(Value k);
 bool key_eq(Value a, Value b);
 void inspect_value(VM *vm, StrBuf *out, Value v);
+void goal_review(VM *vm, StrBuf *out, const Node *goal, int64_t tried, size_t fit, bool early);   /* 1.5 */
 void review_lines(VM *vm, Game *g, StrBuf *out, const char *indent);
 
 /* ---- errors (vm.c) ---- */

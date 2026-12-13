@@ -1,0 +1,10 @@
+Error — err_by_mixed.qn, line 1
+  1 │ say find x in [1, "a"] by x
+                                ^
+  Can't put them in order by 'x': it gave number for one and text for another — only numbers with numbers, or texts with texts.
+  Hint: Make 'x' give a number for every one, or a text for every one.
+
+  Autopsy — what was in memory at the moment of death:
+     x = "a"
+  Path to death: main program → find (called on line 1)
+[exit 1]

@@ -286,6 +286,15 @@ param_promise_broken = '{name}' got {val}, but it was promised: {range}.
 promise_not_number = '{name}' got {val}, but it was promised a number: {range}.
 promise_crossed = The promise for '{name}' can't be kept: {range} — the lower edge is above the upper one.
 promise_edge_bad = The edge '{text}' of the promise for '{name}' is {val}, not a number.
+# goals (1.5, D-072)
+goal_needs_name = After '{word}' comes a name for each thing it looks through: {FIND} h {IN} heroes.
+goal_needs_in = '{name}' needs a place to look: {name} {IN} a list, or {name} {FROM} 1 {TO} 10.
+goal_needs_for = When '{word}' first says what to take, then comes {FOR} and the name: {FIND} h.name {FOR} h {IN} heroes.
+goal_range_one_name = Each name gets its own range: {a} {FROM} …, {b} {FROM} …
+goal_clause_empty = After '{word}' something must follow.
+goal_first_twice = '{word}' twice: at the start it gives one thing, at the end it keeps the first few — choose one.
+goal_limit_bad = How many to keep must be a whole number, 0 or more — not this {type}: {val}
+goal_by_mixed = Can't put them in order by '{by}': it gave {a} for one and {b} for another — only numbers with numbers, or texts with texts.
 
 [hint]
 pointer_needs_place = Like pointer to score, pointer to party[0] or pointer to hero.hp.
@@ -458,6 +467,10 @@ for_range_edges = For example: {FOR} i {FROM} 1 {TO} 10:
 promise_widen = If it may go further, widen the promise; to stop at the edge instead, add {CLAMP} after it.
 param_promise_broken = The call gave the function a value it doesn't accept: look at what was passed.
 promise_crossed = An edge that moves (like max_hp) went past the other one: look at what changed it.
+goal_needs_name = For example: {FIND} h {IN} heroes {WHERE} h.hp < 30
+goal_needs_for = Or without it, to take each one whole: {FIND} h {IN} heroes
+goal_first_twice = One: {FIND} {FIRST} h {IN} heroes … — a few: {FIND} h {IN} heroes … {FIRST} 3
+goal_by_mixed = Make '{by}' give a number for every one, or a text for every one.
 
 [note]
 degrees_cost = Turned degrees into radians while running: a couple of CPU cycles, and an old sysadmin from the 70s is furious. Radians are free — and a number written with ° (like 90°) is turned once, before the program runs.
@@ -498,6 +511,10 @@ on = on
 off = off
 rule_line = rule {n} (line {line}): {WHEN} {cond} — fired {fired} time(s)
 more_vars = ... and {n} more
+goal_title = goal review: {goal}
+goal_tried = tried {tried}, fit {fit}
+goal_early = stopped early: that was enough
+goal_sorted = put in order by {by}
 cli_file_missing = Error — file not found: {path}
 cli_file_not_utf8 = Error — file {path} is not UTF-8.
 advice = The Queen's advice

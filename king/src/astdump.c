@@ -166,6 +166,11 @@ static void dump_node(StrBuf *o, const Node *n)
         if (n->flag) { field(o, "clamp"); sb_append_cstr(o, "true"); }
         break;
     case N_BETWEEN: field(o, "value"); dump_node(o, n->n1); field(o, "range"); dump_node(o, n->n2); break;
+    case N_GOAL:
+        field(o, "first"); sb_append_cstr(o, n->flag ? "true" : "false");
+        field(o, "pick"); dump_node(o, n->n1); field(o, "sources"); list(o, &n->l1);
+        field(o, "where"); dump_node(o, n->n2); field(o, "by"); dump_node(o, n->n3); field(o, "limit"); list(o, &n->l2);
+        break;
     case N_CHOOSE: field(o, "subject"); dump_node(o, n->n1); field(o, "arms"); list(o, &n->l1); break;
     case N_ARM: {
         static const char *const KINDS[] = {"values", "is", "if", "else"};

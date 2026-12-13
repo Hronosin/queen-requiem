@@ -427,10 +427,15 @@ static void stmt(Comp *c, const Node *n)
         for (size_t i = 0; i < n->l1.len; i++) { expr(c, n->l1.data[i]); emit(c, OP_SHOW); }
         emit(c, OP_SAY); emit(c, (int32_t)n->l1.len);
         break;
-    case N_INSPECT:
+    case N_INSPECT: {
+        const Node *g = n->n1;                          /* inspect find …: the value, then the goal's review */
+        g = g->kind == N_CALL && g->n1->kind == N_FUNC && g->n1->l1.len == 1 && g->n1->l1.data[0]->kind == N_RETURN
+            && g->n1->l1.data[0]->n1 && g->n1->l1.data[0]->n1->kind == N_GOAL ? g->n1->l1.data[0]->n1 : NULL;
         expr(c, n->n1);
-        emit(c, OP_INSPECT);
+        if (g) { emit(c, OP_INSPECT_GOAL); emit(c, node_ref(c, g)); }
+        else emit(c, OP_INSPECT);
         break;
+    }
     case N_USE:
         emit(c, OP_USE); emit(c, node_ref(c, n));
         break;
@@ -579,6 +584,54 @@ static void expr(Comp *c, const Node *n)
         if (n->n2->n2) expr(c, n->n2->n2);
         emit(c, OP_BETWEEN); emit(c, node_ref(c, n)); emit(c, n->n2->n1 != NULL); emit(c, n->n2->n2 != NULL);
         break;
+    case N_GOAL: {                                      /* find … (1.5, D-072): runs inside its own function */
+        size_t k = n->l1.len;
+        if (n->l2.len) expr(c, n->l2.data[0]);
+        else emit(c, OP_NOTHING);
+        emit(c, OP_GOAL_BEGIN); emit(c, node_ref(c, n));    /* [limit] -> [found tried limit] */
+        size_t *next = calloc(k, sizeof *next), *done = calloc(k, sizeof *done);
+        if (!next || !done) vm_oom(c->vm);
+        for (size_t i = 0; i < k; i++) {                /* one loop inside another, like nested for each */
+            const Node *src = n->l1.data[i];
+            if (src->n1->kind == N_RANGE) {
+                expr(c, src->n1->n1);
+                expr(c, src->n1->n2);
+                emit(c, OP_RANGE_INCL); emit(c, node_ref(c, src->n1));
+            } else expr(c, src->n1);
+            emit(c, OP_FOR_PREP); emit(c, node_ref(c, src->n1));
+            next[i] = here(c);
+            emit(c, OP_FOR_NEXT); emit(c, sym(c, src->s1)); emit(c, src->has_s2 ? sym(c, src->s2) : -1); emit(c, -1);
+            done[i] = here(c) - 1;
+            emit(c, node_ref(c, src));
+        }
+        emit(c, OP_GOAL_TRY); emit(c, (int32_t)k);
+        size_t skip = 0;
+        if (n->n2) {
+            expr(c, n->n2);
+            emit(c, OP_COND); emit(c, node_ref(c, n->n2)); emit(c, -1);
+            skip = here(c) - 1;
+        }
+        if (n->n3) expr(c, n->n3);
+        expr(c, n->n1);
+        emit(c, OP_GOAL_ADD); emit(c, (int32_t)k); emit(c, n->n3 != NULL); emit(c, -1);
+        size_t full = here(c) - 1;
+        emit(c, OP_JUMP); emit(c, (int32_t)next[k - 1]);
+        if (n->n2) patch(c, skip, next[k - 1]);
+        for (size_t i = k; i-- > 0;) {
+            patch(c, done[i], here(c));
+            emit(c, OP_POP);                            /* this loop's iterator */
+            if (i) { emit(c, OP_JUMP); emit(c, (int32_t)next[i - 1]); }
+        }
+        emit(c, OP_GOAL_END); emit(c, node_ref(c, n)); emit(c, 0);
+        size_t to_end = emit_jump(c, OP_JUMP);
+        patch(c, full, here(c));                        /* enough found: leave every loop at once */
+        for (size_t i = 0; i < k; i++) emit(c, OP_POP);
+        emit(c, OP_GOAL_END); emit(c, node_ref(c, n)); emit(c, 1);
+        patch(c, to_end, here(c));
+        free(next);
+        free(done);
+        break;
+    }
     case N_FUNC: {                                      /* func(x): x * 2 — a value, no name (1.4) */
         Proto *p = function(c, n);
         size_t idx = 0;

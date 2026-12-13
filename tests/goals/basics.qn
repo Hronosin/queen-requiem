@@ -1,0 +1,19 @@
+# find … (D-072): say what you want, not how to look for it
+let heroes = [{name: "Rem", hp: 30, cls: "mage"}, {name: "Ram", hp: 70, cls: "mage"},
+              {name: "Subaru", hp: 5, cls: "none"}, {name: "Emilia", hp: 90, cls: "mage"}]
+# all that fit — a list, maybe empty
+say find h in heroes where h.hp < 50
+say find h in heroes where h.hp > 1000
+# what to take: before "for each"
+say find h.name for each h in heroes where h.cls == "mage"
+# no where: every one
+say find x * x for each x in [1, 2, 3]
+# a text gives its letters, a dictionary its keys — or keys and values
+say find c in "queen" where c != "e"
+say find k in {a: 1, b: 2, c: 3} where k != "b"
+say find k, v in {a: 1, b: 2, c: 3} where v > 1
+say find v for each k, v in {a: 1, b: 2, c: 3}
+# the names of a goal are its own
+let h = "mine"
+say find h in [1, 2]
+say h

@@ -683,3 +683,27 @@ void inspect_value(VM *vm, StrBuf *out, Value v)
 #undef RESET
     for (int i = 0; i < INS_MAX; i++) sb_free(&val[i]);
 }
+
+/* inspect find …: how the answer was found (1.5, D-072) — the goal, how many tries and fits, the order, the cut */
+void goal_review(VM *vm, StrBuf *out, const Node *g, int64_t tried, size_t fit, bool early)
+{
+    (void)vm;
+    char t[32], f[32];
+    snprintf(t, sizeof t, "%lld", (long long)tried);
+    snprintf(f, sizeof f, "%zu", fit);
+    Param p1 = {"goal", g->s1.s, g->s1.n};
+    sb_append_cstr(out, "\n   ");
+    fill(out, catalog_get("ui", "goal_title", g_lang), &p1, 1);
+    Param p2[2] = {{"tried", t, strlen(t)}, {"fit", f, strlen(f)}};
+    sb_append_cstr(out, "\n   ");
+    fill(out, catalog_get("ui", "goal_tried", g_lang), p2, 2);
+    if (early) {
+        sb_append_cstr(out, "\n   ");
+        fill(out, catalog_get("ui", "goal_early", g_lang), NULL, 0);
+    }
+    if (g->n3) {
+        Param p3 = {"by", g->s2.s, g->s2.n};
+        sb_append_cstr(out, "\n   ");
+        fill(out, catalog_get("ui", "goal_sorted", g_lang), &p3, 1);
+    }
+}

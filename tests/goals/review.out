@@ -1,0 +1,14 @@
+inspect: ["Subaru"]
+   type: list, items: 1
+   [0] = "Subaru"  (text)
+   goal review: find h.name for each h in heroes where h.hp < 80 by h.hp first 1
+   tried 3, fit 3
+   put in order by h.hp
+inspect: 8
+   type: number (whole)
+   in binary: 1000
+   in memory (8 bytes, little-endian): 08 00 00 00 00 00 00 00
+   goal review: find first a for each a from 1 to 1000 where a * a > 50
+   tried 8, fit 1
+   stopped early: that was enough
+[exit 0]

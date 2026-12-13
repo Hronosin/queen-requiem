@@ -189,6 +189,7 @@ static void own_names(const Node *n, Names *out)
     switch (n->kind) {
     case N_FUNC: {                                  /* init / создать is QUEEN's word, not the program's */
         const char *c = maps_alias_canon(n->s1.s, n->s1.n);
+        if (n->flag) break;                         /* a function with no name of its own (a goal's is `find`) */
         if (!c || strcmp(c, "init")) VEC_PUSH(*out, n->s1);
         break;
     }

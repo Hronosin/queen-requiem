@@ -555,7 +555,8 @@ static const char *const KEYWORD_PARAMS[][2] = {
     {"OR", "or"}, {"NOT", "not"}, {"DIV", "div"}, {"ROUND", "round"}, {"FLOOR", "floor"},
     {"CONST", "const"}, {"COPY", "copy"}, {"SORT", "sort"},
     {"CHOOSE", "choose"}, {"NOTHING", "nothing"},
-    {"FROM", "from"}, {"TO", "to"}, {"CLAMP", "clamped"}, {"FOR", "for"},
+    {"FROM", "from"}, {"TO", "to"}, {"CLAMP", "clamped"},
+    {"FIND", "find"}, {"WHERE", "where"}, {"BY", "by"}, {"FIRST", "first"},
 };
 
 static const char *lookup_param(const char *name, size_t n, const Param *params, int nparams, size_t *len)

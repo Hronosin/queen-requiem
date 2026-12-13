@@ -1,0 +1,6 @@
+Error — err_first_twice.qn, line 1
+  1 │ say find first x in [1] first 2
+                              ^^^^^
+  'first' twice: at the start it gives one thing, at the end it keeps the first few — choose one.
+  Hint: One: find first h in heroes … — a few: find h in heroes … first 3
+[exit 1]
