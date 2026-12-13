@@ -232,6 +232,27 @@ static Value number_in_base(VM *vm, Value v, int base, const Node *at, const cha
 static Value f_number(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 static Value f_text(VM *vm, Value *a, int argc, const Node *at, const char *fn);
 static Value f_range(VM *vm, Value *a, int argc, const Node *at, const char *fn);
+
+/* a number written as it is (5, -5): its value can't surprise anyone */
+static bool written_number(const Node *n)
+{
+    return n && (n->kind == N_NUM || (n->kind == N_NEG && n->n1 && n->n1->kind == N_NUM));
+}
+
+/* range(1, n) with n = 0 gives [1, 0], and for each i from 1 to n runs twice: QUEEN's ranges count down when the
+ * start is bigger (1.0). Where a worked-out edge lands exactly one below the start — the place where other languages
+ * give an empty list — QUEEN says so, once per line (1.5, D-073). Written numbers (from 10 to 9) are meant. */
+void wg_range_note(VM *vm, Value a, Value b, const Node *ea, const Node *eb, int line)
+{
+    if (g_level_1_0 || a.tag != V_INT || b.tag != V_INT || b.as.i == INT64_MAX || a.as.i != b.as.i + 1) return;
+    if (written_number(ea) && written_number(eb)) return;
+    char sa[32], sb[32];
+    snprintf(sa, sizeof sa, "%lld", (long long)a.as.i);
+    snprintf(sb, sizeof sb, "%lld", (long long)b.as.i);
+    Param np[2] = {{"a", sa, strlen(sa)}, {"b", sb, strlen(sb)}};
+    vm_note(vm, "range_counts_down", line, np, 2);
+}
+
 Value wg_range(VM *vm, Value a, Value b, const Node *at)
 {
     Value args[2] = {a, b};
@@ -499,6 +520,8 @@ static Value f_range(VM *vm, Value *a, int argc, const Node *at, const char *fn)
     if (argc == 1) {
         count = int_sign(a[0]) > 0 ? a[0] : v_int(0);
     } else {
+        if (at && at->kind == N_CALL && at->l1.len == 2)
+            wg_range_note(vm, a[0], a[1], at->l1.data[0], at->l1.data[1], at->line);
         step = num_cmp(a[1], a[0]) >= 0 ? 1 : -1;
         count = step > 0 ? int_sub(vm, a[1], a[0]) : int_sub(vm, a[0], a[1]);
         count = int_add(vm, count, v_int(1));

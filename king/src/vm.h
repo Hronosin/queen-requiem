@@ -592,6 +592,7 @@ _Noreturn void const_error(VM *vm, const char *key, int sym, const Var *var, con
 void vm_push(VM *vm, Value v);
 Promise *promise_new(VM *vm, const Node *range, Proto *lo, Proto *hi, Scope *where);
 Value promise_keep(VM *vm, Promise *pr, int sym, Value v, const Node *at, bool param);   /* 1.4, D-071 */
+void wg_range_note(VM *vm, Value a, Value b, const Node *ea, const Node *eb, int line);   /* 1.5 */
 Value wg_range(VM *vm, Value a, Value b, const Node *at);                                /* range(a, b) */        /* binding a name that is a constant here */
 int wg_max_args(const BuiltinDef *b);     /* max_args, as the language level knows it */
 void weathergirl_seed(VM *vm);

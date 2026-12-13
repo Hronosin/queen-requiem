@@ -1,0 +1,19 @@
+# ranges count down when the start is bigger; where a worked-out edge lands one below the start —
+# the place where other languages give nothing — QUEEN says so, once per line (1.5, D-073)
+let n = 0
+for each i from 1 to n:
+    say i
+say range(1, n)
+let xs = []
+for each i in range(0, length(xs) - 1):
+    say "item", i
+say find d from 2 to n + 1 where d > 100
+# no advice: written numbers are meant, and a longer count down is meant too
+for each i from 10 to 9:
+    say i
+let top = 3
+for each i from top to 1:
+    say i
+# once per line, however many times it runs
+for each k in [1, 2, 3]:
+    say range(k, k - 1)

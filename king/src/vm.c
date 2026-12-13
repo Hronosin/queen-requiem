@@ -1787,6 +1787,7 @@ static int run(VM *vm)
                     rt_throw(vm);
                 }
             }
+            wg_range_note(vm, PEEK(1), PEEK(0), at->n1, at->n2, at->line);
             Value r = wg_range(vm, PEEK(1), PEEK(0), at);
             vm->sp -= 2;
             push(vm, r);

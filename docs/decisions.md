@@ -1804,3 +1804,22 @@ D-071, так что поиску по числам не нужен список
 предел), GOAL_TRY, GOAL_ADD (сразу выходит из всех циклов, когда набрано достаточно) и GOAL_END (упорядочить по
 ключу, обрезать, одно или список). У каждого имени свой отрезок (`a, b от 1 до 20` — ошибка, которая так и говорит).
 Не сейчас: шаблоны — следующий шаг. В QUEEN_LEVEL=1.0 целей нет. Язык 1.5.
+
+### D-073 — Advice for a range that counts one step down (1.5) · Совет для отрезка, который считает на шаг вниз (1.5) (2026-12-13)
+
+**EN.** Found while testing goals (D-072): QUEEN's ranges count down when the start is bigger — `range(5, 1)` since
+1.0, `from … to …` since 1.4 — so `for each i from 1 to n` with n = 0 runs twice (1, 0), and `find d from 2 to n - 1`
+with n = 2 checks d = 2. Python and Lua give nothing there. Options: count down only with a word (`down`), changing
+what 1.0 programs do; or keep it and say so. The author chose an explicit warning. Advice (§11.5, never an error, once
+per line, `--quiet` hides it) comes exactly where the trap is: the start is one above the end — the "nothing to count"
+case of a loop — and at least one edge is worked out, not a written number (`from 10 to 9` is meant). A longer count
+down (`from top to 1`) is meant too and stays quiet. For `for each … from … to …`, a goal's sources and `range(a, b)`.
+QUEEN_LEVEL=1.0 is silent, as the prototype.
+**RU.** Найдено при тестах целей (D-072): отрезки QUEEN считают вниз, когда начало больше, — `диапазон(5, 1)` с 1.0,
+`от … до …` с 1.4, — поэтому `для каждого i от 1 до n` при n = 0 выполняется дважды (1, 0), а `найди d от 2 до n - 1`
+при n = 2 проверяет d = 2. В Python и Lua там ничего. Варианты: считать вниз только со словом (`вниз`), меняя то, что
+делают программы 1.0; или оставить и сказать об этом. Автор выбрал явное предупреждение. Совет (§11.5, никогда не
+ошибка, один раз на строку, `--quiet` его прячет) появляется ровно там, где ловушка: начало на единицу больше конца —
+случай «считать нечего» у цикла — и хотя бы один край вычислен, а не записан числом (`от 10 до 9` — это намеренно).
+Более длинный счёт вниз (`от верх до 1`) тоже намеренный и молчит. Для `для каждого … от … до …`, источников цели и
+`диапазон(a, b)`. QUEEN_LEVEL=1.0 молчит, как прототип.

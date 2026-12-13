@@ -1,0 +1,20 @@
+The Queen's advice (line 4): This counts down: 1, then 0 — two numbers, not none. QUEEN counts down when the start is bigger; if "nothing to count" was meant, check the edges before it.
+1
+0
+The Queen's advice (line 6): This counts down: 1, then 0 — two numbers, not none. QUEEN counts down when the start is bigger; if "nothing to count" was meant, check the edges before it.
+[1, 0]
+The Queen's advice (line 8): This counts down: 0, then -1 — two numbers, not none. QUEEN counts down when the start is bigger; if "nothing to count" was meant, check the edges before it.
+item 0
+item -1
+The Queen's advice (line 10): This counts down: 2, then 1 — two numbers, not none. QUEEN counts down when the start is bigger; if "nothing to count" was meant, check the edges before it.
+[]
+10
+9
+3
+2
+1
+The Queen's advice (line 19): This counts down: 1, then 0 — two numbers, not none. QUEEN counts down when the start is bigger; if "nothing to count" was meant, check the edges before it.
+[1, 0]
+[2, 1]
+[3, 2]
+[exit 0]

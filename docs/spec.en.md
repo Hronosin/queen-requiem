@@ -1026,6 +1026,9 @@ no bottom. A range is used in three places:
 - **A count** — `for each NAME from a to b:` goes over the whole numbers from `a` to `b`, both included; if `a` is
   above `b` it counts down (`from 3 to 1` is 3, 2, 1). Both ends are needed (`for_range_edges`) and they MUST be
   whole numbers (`for_range_whole`); they are worked out once, before the loop. The name gets no promise.
+  Counting down is a trap where other languages count nothing: `from 1 to n` with `n` = 0 runs twice (1, 0). So when
+  an edge that isn't a written number makes the start exactly one above the end, QUEEN gives advice
+  (`range_counts_down`, §11.5), once per line; `range(a, b)` (§12) does the same. Since 1.5 (D-073).
 - **A test** — `x from a to b` inside an expression is `true` when `a <= x and x <= b` (with one edge, only that
   side is checked). It stands where comparisons stand (§6.1, level 4) and works on two numbers or two texts, like
   `<` (§6.6); anything else is an error (`cant_compare`).
@@ -1192,7 +1195,8 @@ libraries: their errors stay where they are.
 Some things are allowed but discouraged. For those the language prints **advice** (once per place,
 to the error stream, starting with *The Queen's advice*) and keeps running. Advice is never an error and never changes
 what a program does. It can be silenced with `--quiet` or `QUEEN_QUIET=1`. Currently advice is given
-for class inheritance chains deeper than 3 classes.
+for class inheritance chains deeper than 3 classes, and (since 1.5) for a worked-out range that counts one step
+down, where an empty one was likely meant (§8.23).
 
 ### §11.6 No mentor
 
@@ -1226,7 +1230,7 @@ number of arguments or an argument of a wrong type is a runtime error.
 | `remove(list, x)` | `убери` | list, any | removes the first item equal to `x`; an error if there is none |
 | `remove(dict, key)` | | dictionary, key | removes the key; an error if there is none |
 | `range(n)` | `диапазон` | integer | `[0, 1, …, n-1]` — exactly `n` numbers, matching list indices; a list too long to fit in memory is an out-of-memory error at the call |
-| `range(a, b)` | | two integers | from `a` to `b` **inclusive**; descending if `b < a` |
+| `range(a, b)` | | two integers | from `a` to `b` **inclusive**; descending if `b < a` (advice when it is one step down, §8.23) |
 | `round(x)` / `round(x, d)` | `округли` | number[, integer ≥ 0] | rounded half away from zero (`2.5` → `3`, `-2.5` → `-3`), working on the number as displayed (`2.675` → `2.68`); without `d` the result is an integer (an integer comes back unchanged), with `d` a fraction |
 | `min(...)` / `max(...)` | `минимум` / `максимум` | one list, or several values | smallest / largest; all numbers or all texts |
 | `sum(list)` | `сумма` | list of numbers | the sum, added left to right with `+` (`sum([])` is `0`) |

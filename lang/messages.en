@@ -477,6 +477,7 @@ degrees_cost = Turned degrees into radians while running: a couple of CPU cycles
 move_false_ignored = This line gave {F}, but the move went on: {F} by itself doesn't fail a move. To make it fail, put '{NEED}' in front of it.
 move_unknown_name = Move {n} of plan '{plan}' failed because there's no '{name}'. If that's a typo, the move never had a chance.
 deep_inheritance = Class {cls} inherits {depth} levels deep ({chain}). Allowed, but painful to read. Consider putting what you need into a field (composition) instead of another parent.
+range_counts_down = This counts down: {a}, then {b} — two numbers, not none. QUEEN counts down when the start is bigger; if "nothing to count" was meant, check the edges before it.
 system_library_path = {name} is a library of the system: it lives next to the system and is found by its name — as library use "{name}" — not by a path that only works on this machine.
 
 [ui]
